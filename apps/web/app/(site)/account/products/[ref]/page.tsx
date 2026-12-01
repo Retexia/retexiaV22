@@ -55,7 +55,10 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
   const cardReady = payhereReady() && PAYHERE_CURRENCIES.has(payCurrency) && (order.price_amount ?? 0) > 0;
   const pendingSlip = payments.find((p) => p.status === "pending" && p.method === "bank_transfer");
   const rejectedSlip = !pendingSlip ? payments.find((p) => p.status === "failed" && p.method === "bank_transfer") : undefined;
-  const firstPayment = (order.setup_fee ?? 0) + (order.price_amount ?? 0);
+  // A paid trial not started yet: its fee. Then the plan plus the setup fee (negative = the trial fee taken off the first month).
+  const trialFeeDue = !order.trial_ends_at && Number(order.trial_fee ?? 0) > 0;
+  const paidTrial = Number(order.trial_fee ?? 0) > 0;
+  const firstPayment = trialFeeDue ? Number(order.trial_fee) : (order.setup_fee ?? 0) + (order.price_amount ?? 0);
   const status = statuses.find((s) => s.key === order.status);
   const statusLabel = (key: string | null) => statuses.find((s) => s.key === key)?.label ?? key ?? "";
   const currency = order.currency ?? settings.currency_code;
@@ -103,14 +106,24 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
       {trial ? (
         <Card as="section" aria-labelledby="trial-title" className="flex flex-col gap-3 border-success/40!">
           <h2 id="trial-title" className="type-h2 text-ink">
-            {t("order.trial.title", "Free trial: {days} days left", { days: String(trialDaysLeft(order)) })}
+            {paidTrial
+              ? t("order.trial.title_paid", "Trial: {days} days left", { days: String(trialDaysLeft(order)) })
+              : t("order.trial.title", "Free trial: {days} days left", { days: String(trialDaysLeft(order)) })}
           </h2>
           <p className="type-body text-ink-muted">
-            {t("order.trial.body", "Nothing to pay now. Use everything until {date}. After that it is {price} {cycle}, paid from this page; your setup is kept.", {
-              date: formatDate(order.trial_ends_at, settings.currency_locale),
-              price: fmt(order.price_amount),
-              cycle: order.billing_cycle === "yearly" ? t("order.pay.yearly", "a year") : t("order.pay.monthly", "a month"),
-            })}
+            {paidTrial
+              ? t("order.trial.body_paid", "Use everything until {date}. To continue, pay {first} for the first month (your {fee} trial fee is taken off), then {price} {cycle}, from this page; your setup is kept.", {
+                  date: formatDate(order.trial_ends_at, settings.currency_locale),
+                  first: fmt(firstPayment),
+                  fee: fmt(order.trial_fee),
+                  price: fmt(order.price_amount),
+                  cycle: order.billing_cycle === "yearly" ? t("order.pay.yearly", "a year") : t("order.pay.monthly", "a month"),
+                })
+              : t("order.trial.body", "Nothing to pay now. Use everything until {date}. After that it is {price} {cycle}, paid from this page; your setup is kept.", {
+                  date: formatDate(order.trial_ends_at, settings.currency_locale),
+                  price: fmt(order.price_amount),
+                  cycle: order.billing_cycle === "yearly" ? t("order.pay.yearly", "a year") : t("order.pay.monthly", "a month"),
+                })}
           </p>
         </Card>
       ) : null}
@@ -119,16 +132,30 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
         <Card as="section" aria-labelledby="pay-title" className="flex flex-col gap-5 border-warning/40!">
           <div className="flex flex-col gap-1">
             <h2 id="pay-title" className="type-h2 text-ink">
-              {trialEnded ? t("order.pay.title_trial", "Your free trial has ended: pay to continue") : t("order.pay.title", "Pay to start")}
+              {trialFeeDue
+                ? t("order.pay.title_trial_fee", "Pay to start your trial")
+                : trialEnded
+                  ? paidTrial
+                    ? t("order.pay.title_trial_paid", "Your trial has ended: pay to continue")
+                    : t("order.pay.title_trial", "Your free trial has ended: pay to continue")
+                  : t("order.pay.title", "Pay to start")}
             </h2>
             <p className="type-body text-ink-muted">
-              {t("order.pay.amount", "{plan}: {total} to start{setup}, then {price} {cycle}.", {
-                plan: order.package_name ?? "",
-                total: fmt(firstPayment),
-                setup: (order.setup_fee ?? 0) > 0 ? t("order.pay.with_setup", " (setup fee and first period)") : "",
-                price: fmt(order.price_amount),
-                cycle: order.billing_cycle === "yearly" ? t("order.pay.yearly", "a year") : t("order.pay.monthly", "a month"),
-              })}
+              {trialFeeDue
+                ? t("order.pay.amount_trial_fee", "{plan}: {total} for the trial. If you continue, it comes off your first month ({first}), then {price} {cycle}.", {
+                    plan: order.package_name ?? "",
+                    total: fmt(firstPayment),
+                    first: fmt((order.price_amount ?? 0) - Number(order.trial_fee ?? 0)),
+                    price: fmt(order.price_amount),
+                    cycle: order.billing_cycle === "yearly" ? t("order.pay.yearly", "a year") : t("order.pay.monthly", "a month"),
+                  })
+                : t("order.pay.amount", "{plan}: {total} to start{setup}, then {price} {cycle}.", {
+                    plan: order.package_name ?? "",
+                    total: fmt(firstPayment),
+                    setup: (order.setup_fee ?? 0) > 0 ? t("order.pay.with_setup", " (setup fee and first period)") : (order.setup_fee ?? 0) < 0 ? t("order.pay.with_trial_credit", " (your trial fee is taken off the first period)") : "",
+                    price: fmt(order.price_amount),
+                    cycle: order.billing_cycle === "yearly" ? t("order.pay.yearly", "a year") : t("order.pay.monthly", "a month"),
+                  })}
             </p>
           </div>
 
@@ -286,8 +313,8 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-ink-muted">{t("order.setup_fee", "Setup fee")}</dt>
-              <dd className="text-right text-ink">{order.setup_fee ? fmt(order.setup_fee) : t("order.none", "None")}</dd>
+              <dt className="text-ink-muted">{(order.setup_fee ?? 0) < 0 ? t("order.trial_credit", "Trial fee taken off") : paidTrial ? t("order.trial_fee", "Trial fee") : t("order.setup_fee", "Setup fee")}</dt>
+              <dd className="text-right text-ink">{(order.setup_fee ?? 0) < 0 ? fmt(-(order.setup_fee ?? 0)) : paidTrial ? fmt(order.trial_fee) : order.setup_fee ? fmt(order.setup_fee) : t("order.none", "None")}</dd>
             </div>
             <div className="flex justify-between gap-4 border-t border-line pt-3">
               <dt className="text-ink-muted">{t("order.submitted", "Submitted")}</dt>

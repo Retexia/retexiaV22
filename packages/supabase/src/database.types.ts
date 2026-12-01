@@ -913,6 +913,7 @@ export type Database = {
           starts_at: string | null
           status: string
           status_note: string | null
+          trial_fee: number
           trial_ends_at: string | null
           trial_phone_keys: string[] | null
           trial_reminders: number
@@ -948,6 +949,7 @@ export type Database = {
           starts_at?: string | null
           status?: string
           status_note?: string | null
+          trial_fee?: number
           trial_ends_at?: string | null
           trial_phone_keys?: string[] | null
           trial_reminders?: number
@@ -983,6 +985,7 @@ export type Database = {
           starts_at?: string | null
           status?: string
           status_note?: string | null
+          trial_fee?: number
           trial_ends_at?: string | null
           trial_phone_keys?: string[] | null
           trial_reminders?: number
@@ -1080,6 +1083,7 @@ export type Database = {
           description: string | null
           fine_print: string | null
           id: string
+          includes: string[]
           is_active: boolean
           is_featured: boolean
           is_visible: boolean
@@ -1093,6 +1097,7 @@ export type Database = {
           sort_order: number
           tagline: string | null
           trial_days: number
+          trial_price: number
           updated_at: string
         }
         Insert: {
@@ -1103,6 +1108,7 @@ export type Database = {
           description?: string | null
           fine_print?: string | null
           id?: string
+          includes?: string[]
           is_active?: boolean
           is_featured?: boolean
           is_visible?: boolean
@@ -1116,6 +1122,7 @@ export type Database = {
           sort_order?: number
           tagline?: string | null
           trial_days?: number
+          trial_price?: number
           updated_at?: string
         }
         Update: {
@@ -1126,6 +1133,7 @@ export type Database = {
           description?: string | null
           fine_print?: string | null
           id?: string
+          includes?: string[]
           is_active?: boolean
           is_featured?: boolean
           is_visible?: boolean
@@ -1139,6 +1147,7 @@ export type Database = {
           sort_order?: number
           tagline?: string | null
           trial_days?: number
+          trial_price?: number
           updated_at?: string
         }
         Relationships: [

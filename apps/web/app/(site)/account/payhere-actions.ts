@@ -28,7 +28,7 @@ export async function startPayhere(input: { ref: string }): Promise<Result<Payhe
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { ok: false, message: t("onboarding.error.signed_out", "Your session has ended. Please sign in again.") };
   const [{ data: order }, { data: profile }] = await Promise.all([
-    supabase.from("orders").select("id, ref, status, billing_cycle, product_id, package_name, price_amount, setup_fee, currency, answers").eq("ref", ref.data).maybeSingle(),
+    supabase.from("orders").select("id, ref, status, billing_cycle, product_id, package_name, price_amount, setup_fee, currency, answers, trial_fee, trial_ends_at").eq("ref", ref.data).maybeSingle(),
     supabase.from("profiles").select("full_name, email, phone, whatsapp, business_name").eq("id", auth.user.id).maybeSingle(),
   ]);
   if (!order) return { ok: false, message: unavailable };
@@ -39,6 +39,8 @@ export async function startPayhere(input: { ref: string }): Promise<Result<Payhe
   if (!PAYHERE_CURRENCIES.has(currency)) return { ok: false, message: unavailable };
   const price = Number(order.price_amount ?? 0);
   if (price <= 0) return { ok: false, message: unavailable };
+  // A paid trial not started yet: one payment of the trial fee (no subscription until the trial ends).
+  const trialFee = !order.trial_ends_at ? Number(order.trial_fee ?? 0) : 0;
 
   const phone = (profile?.whatsapp || profile?.phone || "").replace(/[^\d+]/g, "");
   if (phone.replace(/\D/g, "").length < 9) {
@@ -59,9 +61,9 @@ export async function startPayhere(input: { ref: string }): Promise<Result<Payhe
     notify_url: notifyUrl(),
     order_id: order.ref ?? order.id,
     items: `${product.name} · ${order.package_name ?? ""}`.slice(0, 100),
-    amount: money(price),
+    amount: money(trialFee > 0 ? trialFee : price),
     currency,
-    hash: checkoutHash(order.ref ?? order.id, price, currency),
+    hash: checkoutHash(order.ref ?? order.id, trialFee > 0 ? trialFee : price, currency),
     first_name: (first ?? "Customer").slice(0, 50),
     last_name: (rest.join(" ") || first || "Customer").slice(0, 50),
     email: profile?.email || auth.user.email || "",
@@ -73,7 +75,15 @@ export async function startPayhere(input: { ref: string }): Promise<Result<Payhe
     duration: "Forever",
     custom_1: order.id,
   };
-  if (setup > 0) payment.startup_fee = money(setup);
+  if (trialFee > 0) {
+    // One-time payment: PayHere's checkout without recurrence.
+    delete payment.recurrence;
+    delete payment.duration;
+    payment.items = `${product.name} · ${order.package_name ?? ""} · trial`.slice(0, 100);
+    return { ok: true, data: payment };
+  }
+  // A setup fee is added to the first payment; a negative one (the trial fee taken off) is PayHere's first-payment discount.
+  if (setup !== 0) payment.startup_fee = money(setup);
   return { ok: true, data: payment };
 }
 

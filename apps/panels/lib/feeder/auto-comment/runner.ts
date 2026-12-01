@@ -32,6 +32,28 @@ const MAX_ACTIONS = 40;
 /** New comments handled per customer per check (the rest wait for the next minute). */
 const MAX_COMMENTS = 30;
 
+/** AI-answered comments a month: on a paid plan, and during the All tools trial. After that the backup replies answer. */
+export const AI_COMMENTS = { paid: 1200, trial: 500 } as const;
+
+/** Start of this month, Sri Lanka time. */
+export function monthStartColombo(now = new Date()): Date {
+  const lk = new Date(now.getTime() + 330 * 60_000);
+  return new Date(Date.UTC(lk.getUTCFullYear(), lk.getUTCMonth(), 1) - 330 * 60_000);
+}
+
+/** The seller's plan for Auto comment ('paid', 'trial' or null) and the AI answers left this month. */
+export async function aiCommentAllowance(userId: string): Promise<{ plan: "paid" | "trial" | null; limit: number; used: number; left: number }> {
+  const db = feederDb();
+  const [{ data: plan }, { count }] = await Promise.all([
+    db.rpc("tool_plan", { p_user: userId, p_slug: "auto-comment" }),
+    db.from("comment_log").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("ai", true).gte("created_at", monthStartColombo().toISOString()),
+  ]);
+  const p: "paid" | "trial" | null = plan === "paid" || plan === "trial" ? plan : null;
+  const limit = p ? AI_COMMENTS[p] : 0;
+  const used = count ?? 0;
+  return { plan: p, limit, used, left: Math.max(0, limit - used) };
+}
+
 class Unreachable extends Error {}
 
 const metaError = (r: GatewayReply): { code: number; message: string } => {
@@ -76,18 +98,21 @@ export async function commentPages(userId: string): Promise<{ pages: string[]; p
 
 async function checkOne(row: Record<string, unknown>, counts: CheckCounts): Promise<string | null> {
   const userId = String(row.user_id);
+  const allowance = await aiCommentAllowance(userId);
+  if (!allowance.plan) return "Auto comment isn't on your plan now. Renew it from your Retexia account to keep answering comments.";
   const { pages, problem } = await commentPages(userId);
   if (problem) return problem;
   const problems: string[] = [];
+  const ai = { left: allowance.left };
   for (const page of pages) {
-    const p = await checkPage(row, page, counts);
+    const p = await checkPage(row, page, counts, ai);
     if (p) problems.push(pages.length > 1 ? `Page ${page}: ${p}` : p);
   }
   return problems.join(" ") || null;
 }
 
 /** One Page: read the newest ads and posts with their comments, then act. */
-async function checkPage(row: Record<string, unknown>, page: string, counts: CheckCounts): Promise<string | null> {
+async function checkPage(row: Record<string, unknown>, page: string, counts: CheckCounts, aiLeft: { left: number }): Promise<string | null> {
   const db = feederDb();
   const userId = String(row.user_id);
   const s: CommentSettings = readSettings(row as Partial<Record<keyof CommentSettings, unknown>>);
@@ -164,7 +189,8 @@ async function checkPage(row: Record<string, unknown>, page: string, counts: Che
   // The products (and which one each post is about) and the Lingo Feeder WhatsApp link, for the AI and for private messages.
   const facts = fresh.length ? await sellerFacts(userId, unique.map((p) => p.message ?? "")) : null;
   const likelyOf = (p: Post) => facts?.likely.get((p.message ?? "").trim()) ?? null;
-  if (s.ai_on && fresh.length && facts) {
+  // This month's AI answers used up: the backup replies answer until the 1st.
+  if (s.ai_on && fresh.length && facts && aiLeft.left > 0) {
     const out = await askAi({
       settings: s,
       business: facts.business,
@@ -175,6 +201,7 @@ async function checkPage(row: Record<string, unknown>, page: string, counts: Che
     ai = out.results;
     aiError = out.error;
     aiTokens = out.tokens;
+    aiLeft.left = Math.max(0, aiLeft.left - out.results.size);
   }
 
   for (const { c, post } of fresh) {

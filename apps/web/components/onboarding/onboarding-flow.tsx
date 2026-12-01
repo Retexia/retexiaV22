@@ -26,8 +26,10 @@ export type OnboardingPackage = {
   monthly: string;
   yearly: string | null;
   setupFee: string | null;
-  /** Free trial days for this customer (0 = none): no payment now, the panel opens straight away. */
+  /** Trial days for this customer (0 = none): free trials open the panel straight away. */
   trialDays: number;
+  /** A paid trial: its price (the trial starts once it is paid, and it comes off the first month). */
+  trialPrice: string | null;
 };
 
 type Props = {
@@ -195,7 +197,9 @@ function OnboardingForm({ userId, product, packages, initialPackage, initialCycl
           </div>
           {pkg?.trialDays ? (
             <p className="self-start rounded-full bg-success/10 px-3 py-1 type-label text-success">
-              {t("onboarding.trial_badge", "{days} days free: no payment now", { days: String(pkg.trialDays) })}
+              {pkg.trialPrice
+                ? t("onboarding.trial_badge_paid", "{days} days for {price}, taken off your first month", { days: String(pkg.trialDays), price: pkg.trialPrice })
+                : t("onboarding.trial_badge", "{days} days free: no payment now", { days: String(pkg.trialDays) })}
             </p>
           ) : null}
           <p className="flex flex-wrap items-baseline gap-x-2">
@@ -300,7 +304,11 @@ function OnboardingForm({ userId, product, packages, initialPackage, initialCycl
                 <p className="type-small text-ink-muted">{t("onboarding.selected_package", "Selected package")}</p>
                 <p className="type-h2 text-ink">{pkg?.name}</p>
                 <p className="type-body text-ink-muted">
-                  {pkg?.trialDays ? `${t("onboarding.trial_then", "Free for {days} days, then", { days: String(pkg.trialDays) })} ` : ""}
+                  {pkg?.trialDays
+                    ? `${pkg.trialPrice
+                        ? t("onboarding.trial_then_paid", "{days} days for {price}, then", { days: String(pkg.trialDays), price: pkg.trialPrice })
+                        : t("onboarding.trial_then", "Free for {days} days, then", { days: String(pkg.trialDays) })} `
+                    : ""}
                   {price} {perLabel}
                   {pkg?.setupFee ? ` · ${t("pricing.setup_fee", "+ {amount} one-time setup", { amount: pkg.setupFee })}` : ""}
                 </p>
@@ -343,7 +351,7 @@ function OnboardingForm({ userId, product, packages, initialPackage, initialCycl
                 {t("form.back", "Back")}
               </Button>
               <Button size="lg" onClick={onSubmit} loading={pending}>
-                {pkg?.trialDays ? t("onboarding.start_trial", "Start free trial") : (form.submit_label ?? t("onboarding.submit", "Submit request"))}
+                {pkg?.trialDays ? (pkg.trialPrice ? t("onboarding.start_trial_paid", "Start the {days}-day trial", { days: String(pkg.trialDays) }) : t("onboarding.start_trial", "Start free trial")) : (form.submit_label ?? t("onboarding.submit", "Submit request"))}
               </Button>
             </div>
           </section>

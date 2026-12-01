@@ -169,4 +169,48 @@ await expectError(() => q(`insert into feeder.drafts (user_id, tool) values ($1,
 ok((await as("authenticated", dUser, `select tool from feeder.drafts`)).rows.length === 1 && (await as("authenticated", kasun, `select tool from feeder.drafts`)).rows.length === 0, "a seller sees only their own drafts");
 await expectError(() => as("authenticated", dUser, `delete from feeder.drafts`), "drafts are changed through feeder.retexia.com only", /permission denied/);
 
+console.log("Feeder prices, All tools and the paid trial (0053)");
+{
+  const f53 = readFileSync(new URL("../supabase/migrations/0053_feeder_prices_all_tools.sql", import.meta.url), "utf8");
+  await db.exec(f53);
+  await db.exec(f53);
+  const pkg = async (slug) => (await q(`select k.id, k.price_monthly::int m, k.price_yearly::int y, k.trial_days, k.trial_price::int tp, k.includes, k.is_featured from public.packages k join public.products p on p.id = k.product_id where p.slug = 'feeder' and k.slug = $1`, [slug]))[0];
+  const ac = await pkg("auto-comment");
+  ok(ac.m === 2900 && ac.y === 29000 && ac.trial_days === 0, "Auto comment is LKR 2,900 a month (29,000 a year), no free trial");
+  const all = await pkg("all-tools");
+  ok(all.m === 10900 && all.y === 109000 && all.trial_days === 14 && all.tp === 2900 && all.includes.length === 4 && all.is_featured, "All tools: 10,900 a month, 14-day trial for 2,900, opens the four tools, once even when run twice");
+
+  const nimal = await user("nimal@example.com");
+  const plan = async (who, slug = "auto-comment") => (await q(`select feeder.tool_plan($1, $2) p`, [who, slug]))[0].p;
+  const fid = (await q(`select id from public.products where slug = 'feeder'`))[0].id;
+  await q(`update public.product_service_fields set required_for_status = null where product_id = $1`, [fid]);
+  const place = async (who) => (await as("authenticated", who, `insert into public.orders (product_id, package_id, billing_cycle, answers) values ($1, $2, 'monthly', $3::jsonb) returning id`, [fid, all.id, JSON.stringify([{ key: "whatsapp", value: "0775556667" }])])).rows[0].id;
+  const o1 = await place(nimal);
+  const row = async (id) => (await q(`select status, trial_fee::int fee, setup_fee::int setup, trial_ends_at, renews_at, status_note from public.orders where id = $1`, [id]))[0];
+  let r = await row(o1);
+  ok(r.status === "awaiting_payment" && r.fee === 2900 && !r.trial_ends_at, "a new All tools request waits for the LKR 2,900 trial fee (no free start)");
+  ok(await plan(nimal) === null, "nothing opens before the trial fee is paid");
+  await as("authenticated", nimal, `select public.customer_submit_payment_proof($1, $2)`, [o1, `${nimal}/${o1}/slip.png`]);
+  const slip = (await q(`select id, amount::int a from public.payments where order_id = $1`, [o1]))[0];
+  ok(slip.a === 2900, "the bank slip is for the trial fee");
+  await q(`update public.payments set status = 'confirmed' where id = $1`, [slip.id]);
+  r = await row(o1);
+  const days = (new Date(r.trial_ends_at) - Date.now()) / 864e5;
+  ok(r.status === "trial" && days > 13.9 && days <= 14 && r.renews_at === null, "the confirmed trial fee starts a 14-day trial (no paid month yet)");
+  ok(r.setup === -2900, "the trial fee comes off the first month: first payment 10,900 - 2,900 = 8,000");
+  ok(await plan(nimal) === "trial" && await plan(nimal, "lingo-feeder") === "trial" && await plan(kasun) === null, "every tool is on trial for this seller only");
+  ok((await row(await place(nimal))).fee === 0, "one trial per seller: a second request has no trial fee");
+
+  await q(`update public.orders set trial_ends_at = now() + interval '3 days' where id = $1`, [o1]);
+  await q(`select public.run_trials()`);
+  const remind = (await q(`select subject, body from public.notifications_outbox where order_id = $1 and event = 'order.trial_ending' and channel = 'email'`, [o1]))[0];
+  ok(remind && !/free/i.test(remind.subject) && /8,000 for the first month/.test(remind.body) && /10,900 a month/.test(remind.body), "the reminder: 8,000 for the first month, then 10,900 (and never says free)");
+  await q(`update public.orders set trial_ends_at = now() - interval '1 minute' where id = $1`, [o1]);
+  await q(`select public.run_trials()`);
+  r = await row(o1);
+  ok(r.status === "trial_ended" && /Pay LKR 8,000/.test(r.status_note) && await plan(nimal) === null, "when it ends: pay LKR 8,000 to continue, and the tools lock");
+  await q(`insert into public.payments (order_id, kind, amount, status) values ($1, 'subscription', 8000, 'confirmed')`, [o1]);
+  ok((await row(o1)).status === "active" && await plan(nimal) === "paid", "paying 8,000 makes All tools active");
+}
+
 summary();

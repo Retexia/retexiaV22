@@ -60,7 +60,7 @@ export function FeederShell({
               href={trial.payUrl}
               className="hidden items-center gap-2 rounded-full bg-success/10 px-3 py-1 type-small text-success hover:bg-success/15 focus-visible:focus-ring sm:inline-flex"
             >
-              <span className="type-label">Free trial</span>
+              <span className="type-label">Trial</span>
               <span>
                 {daysLeft} day{daysLeft === 1 ? "" : "s"} left
               </span>

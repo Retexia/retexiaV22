@@ -57,7 +57,9 @@ export function OrderCard({
         <h3 className="type-h2 text-ink">{order.package_name}</h3>
         <p className="type-body text-ink-muted">
           {onTrial(order)
-            ? t("order.trial.price", "Free for {days} more days, then {price} {per}", { days: String(trialDaysLeft(order)), price, per })
+            ? Number(order.trial_fee ?? 0) > 0
+              ? t("order.trial.price_paid", "Trial: {days} more days, then {price} {per}", { days: String(trialDaysLeft(order)), price, per })
+              : t("order.trial.price", "Free for {days} more days, then {price} {per}", { days: String(trialDaysLeft(order)), price, per })
             : `${price} ${per}`}
         </p>
       </div>

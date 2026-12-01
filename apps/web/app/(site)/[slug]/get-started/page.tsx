@@ -91,7 +91,11 @@ async function GetStarted({ params, searchParams }: PageProps<"/[slug]/get-start
     .order("created_at", { ascending: false });
   const existing = (openOrders ?? []).find((o) => o.order_statuses && !o.order_statuses.is_final);
   // One free trial per customer per product (the database checks phone numbers too).
-  const { count: trialsUsed } = await supabase.from("orders").select("id", { count: "exact", head: true }).eq("product_id", product.id).not("trial_ends_at", "is", null);
+  const { count: trialsUsed } = await supabase
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .eq("product_id", product.id)
+    .or("trial_ends_at.not.is.null,and(trial_fee.gt.0,status.not.in.(cancelled,rejected))");
 
   const fmt = (n: number | null, currency: string | null) =>
     n === null ? null : formatPrice(n, currency ?? settings.currency_code, settings.currency_locale);
@@ -103,6 +107,7 @@ async function GetStarted({ params, searchParams }: PageProps<"/[slug]/get-start
     yearly: fmt(p.price_yearly, p.currency),
     setupFee: p.setup_fee > 0 ? fmt(p.setup_fee, p.currency) : null,
     trialDays: p.trial_days > 0 && !trialsUsed ? p.trial_days : 0,
+    trialPrice: p.trial_days > 0 && !trialsUsed && Number(p.trial_price ?? 0) > 0 ? fmt(Number(p.trial_price), p.currency) : null,
   }));
 
   return (

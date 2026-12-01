@@ -20,7 +20,7 @@ export default async function FeederHome() {
               <h2 className="type-h3 text-ink">{p.name}</h2>
               {p.owned ? (
                 <Badge tone={p.orderStatus === "active" || p.orderStatus === "trial" || p.orderStatus === "free" ? "success" : "neutral"}>
-                  {p.orderStatus === "free" ? "Free" : p.orderStatus === "trial" ? "Free trial" : p.orderStatus === "active" ? "Active" : p.orderStatus === "paused" ? "Paused" : "Setting up"}
+                  {p.orderStatus === "free" ? "Free" : p.orderStatus === "trial" ? "Trial" : p.orderStatus === "active" ? "Active" : p.orderStatus === "paused" ? "Paused" : "Setting up"}
                 </Badge>
               ) : (
                 <Badge tone="neutral">
@@ -30,6 +30,7 @@ export default async function FeederHome() {
               )}
             </div>
             {p.tagline ? <p className="type-body text-ink-muted">{p.tagline}</p> : null}
+            {p.via ? <p className="type-small text-ink-muted">Part of your {p.via} plan</p> : null}
             <div className="mt-auto pt-2">
               {p.owned ? (
                 <Button href={`/${p.slug}`} size="sm">

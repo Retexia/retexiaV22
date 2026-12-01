@@ -28,9 +28,12 @@ export async function handlePayhereNotification(f: Record<string, string>) {
       let note = "PayHere";
       let kind = "subscription";
       if (!renewal) {
-        const q = orderUuid ? db.from("orders").select("price_amount, setup_fee, currency").eq("id", orderUuid) : db.from("orders").select("price_amount, setup_fee, currency").eq("ref", f.order_id ?? "");
+        const cols = "price_amount, setup_fee, currency, trial_fee, trial_ends_at";
+        const q = orderUuid ? db.from("orders").select(cols).eq("id", orderUuid) : db.from("orders").select(cols).eq("ref", f.order_id ?? "");
         const { data: order } = await q.maybeSingle();
-        const expected = Number(order?.price_amount ?? 0) + Number(order?.setup_fee ?? 0);
+        // A paid trial not started yet: the trial fee. Otherwise the plan plus the setup fee (negative = the trial fee taken off).
+        const trialFee = order && !order.trial_ends_at ? Number(order.trial_fee ?? 0) : 0;
+        const expected = trialFee > 0 ? trialFee : Number(order?.price_amount ?? 0) + Number(order?.setup_fee ?? 0);
         if (Number(order?.setup_fee ?? 0) > 0) kind = "setup_fee";
         if (!order || (order.currency ?? "").toUpperCase() !== (f.payhere_currency ?? "").toUpperCase() || Number(f.payhere_amount) + 0.01 < expected) {
           status = "pending";

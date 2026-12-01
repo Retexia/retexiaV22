@@ -23,7 +23,12 @@ export type FeederPackage = {
   trialEndsAt: string | null;
   /** Free for every Retexia account (no price, no setup fee): open without an order. */
   free: boolean;
+  /** Opened by a bundle (All tools): the bundle's name. */
+  via: string | null;
 };
+
+/** A package that opens other packages (All tools): not a tool itself, it is bought on retexia.com. */
+export type FeederBundle = { id: string; slug: string; name: string; tagline: string | null; includes: string[]; owned: boolean; orderRef: string | null; orderStatus: string | null; trialEndsAt: string | null };
 
 /**
  * Feeder is one panel with several packages: every package is listed, the ones
@@ -45,7 +50,7 @@ export async function loadFeeder(supabase: SupabaseClient<Database>, userId: str
   const { data: product } = await supabase.from("products").select("id, name, page_slug").eq("slug", feederSlug()).maybeSingle();
   const [{ data: profile }, { data: packages }, { data: orders }] = await Promise.all([
     supabase.from("profiles").select("full_name, email").eq("id", userId).maybeSingle(),
-    product ? supabase.from("packages").select("id, slug, name, tagline, sort_order, is_active, is_visible, price_monthly, price_yearly, setup_fee").eq("product_id", product.id).order("sort_order") : { data: [] },
+    product ? supabase.from("packages").select("id, slug, name, tagline, sort_order, is_active, is_visible, price_monthly, price_yearly, setup_fee, includes").eq("product_id", product.id).order("sort_order") : { data: [] },
     product
       ? supabase.from("orders").select("ref, status, package_id, package_name, created_at, trial_ends_at").eq("user_id", userId).eq("product_id", product.id).in("status", ACCESS_STATUSES).order("created_at", { ascending: false })
       : { data: [] },
@@ -56,12 +61,25 @@ export async function loadFeeder(supabase: SupabaseClient<Database>, userId: str
   }
 
   // Every package on sale, plus any the customer owns that is no longer on sale.
-  const list: FeederPackage[] = (packages ?? [])
-    .filter((p) => (p.is_active && p.is_visible) || bought.has(p.id))
+  const onSale = (packages ?? []).filter((p) => (p.is_active && p.is_visible) || bought.has(p.id));
+  const isBundle = (p: { includes?: string[] | null }) => (p.includes ?? []).length > 0;
+  const bundles: FeederBundle[] = onSale.filter(isBundle).map((p) => {
+    const o = bought.get(p.id);
+    return { id: p.id, slug: p.slug, name: p.name, tagline: p.tagline, includes: p.includes ?? [], owned: Boolean(o), orderRef: o?.ref ?? null, orderStatus: o?.status ?? null, trialEndsAt: o?.trialEndsAt ?? null };
+  });
+  // A tool bought on its own wins over a bundle; a paid bundle over a bundle on trial.
+  const viaBundle = (slug: string) =>
+    bundles.filter((b) => b.owned && b.includes.includes(slug)).sort((a, b) => Number(Boolean(a.trialEndsAt)) - Number(Boolean(b.trialEndsAt)))[0] ?? null;
+  const list: FeederPackage[] = onSale
+    .filter((p) => !isBundle(p))
     .map((p) => {
       const o = bought.get(p.id);
       const free = p.is_active && Number(p.price_monthly) === 0 && !Number(p.price_yearly ?? 0) && Number(p.setup_fee) === 0;
-      return { id: p.id, slug: p.slug, name: p.name, tagline: p.tagline, owned: Boolean(o) || free, orderRef: o?.ref ?? null, orderStatus: o?.status ?? (free ? "free" : null), trialEndsAt: o?.trialEndsAt ?? null, free };
+      const b = o && !o.trialEndsAt ? null : viaBundle(p.slug);
+      if (b && !(o && b.trialEndsAt)) {
+        return { id: p.id, slug: p.slug, name: p.name, tagline: p.tagline, owned: true, orderRef: b.orderRef, orderStatus: b.orderStatus, trialEndsAt: b.trialEndsAt, free: false, via: b.name };
+      }
+      return { id: p.id, slug: p.slug, name: p.name, tagline: p.tagline, owned: Boolean(o) || free, orderRef: o?.ref ?? null, orderStatus: o?.status ?? (free ? "free" : null), trialEndsAt: o?.trialEndsAt ?? null, free, via: null };
     });
   // Bulk create v2 does everything the older Bulk import did: owners of either don't see the other offered.
   const isBulk = (slug: string) => toolFor(slug) === "bulk-import-v2";
@@ -73,6 +91,7 @@ export async function loadFeeder(supabase: SupabaseClient<Database>, userId: str
     /** Where a locked package is bought on retexia.com (web panel only: the app never links to it). */
     buyUrl: (slug: string) => `${webUrl()}/${product?.page_slug || feederSlug()}/get-started?package=${encodeURIComponent(slug)}`,
     packages: shown,
+    bundles,
   };
 }
 export type Feeder = Awaited<ReturnType<typeof loadFeeder>>;
