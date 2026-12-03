@@ -5,7 +5,8 @@
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createHarness, migration, seed } from "./lib/harness.mjs";
-import { createPipeline } from "./lib/lingo-feeder-pipeline.mjs";
+import { createPipeline, node, run } from "./lib/lingo-feeder-pipeline.mjs";
+import { nodeSource } from "./lib/lingo-feeder-src.mjs";
 
 const { db, ok, expectError, as, summary } = await createHarness();
 await db.exec(migration);
@@ -20,6 +21,7 @@ await db.exec(readFileSync(new URL("../supabase/migrations/0039_lingo_feeder.sql
 await db.exec(readFileSync(new URL("../supabase/migrations/0042_lingo_feeder_details_voice.sql", import.meta.url), "utf8"));
 await db.exec(readFileSync(new URL("../supabase/migrations/0043_lingo_feeder_human.sql", import.meta.url), "utf8"));
 await db.exec(readFileSync(new URL("../supabase/migrations/0051_lingo_feeder_win_back_phone_orders.sql", import.meta.url), "utf8"));
+await db.exec(readFileSync(new URL("../supabase/migrations/0054_lingo_feeder_number_health.sql", import.meta.url), "utf8"));
 // Follow-ups at any hour in tests.
 await q(`update lingo_feeder.settings set value = value || '{"followup_from": 0, "followup_to": 24}' where key = 'timing'`);
 
@@ -407,6 +409,71 @@ await q(`update lingo_feeder.chats set awaiting = null where user_id = $1 and ph
 brainNext = [{ ...BLANK, intent: "chat", lang: "si" }];
 r = await wh(A, G2, text("Ok"));
 ok(r.outs.length > 0 && (await chatRow(A, G2)).awaiting === "details", "'Ok' right after the order offer starts the order (never silence)");
+
+console.log("Lingo Feeder: a WhatsApp ban stops Lingo at once (0054)");
+const numRow = (seller) => one(`select status, can_send, blocked_at, warning, problem from lingo_feeder.numbers where user_id = $1`, [seller]);
+const events = async (seller, type) => (await one(`select count(*)::int n from lingo_feeder.events where user_id = $1 and type = $2`, [seller, type])).n;
+// The hourly check asks Meta for health_status; a disabled business answers BLOCKED.
+const asks = await run("split_numbers.js", [{ phone_number_id: PNID[A], token: "EAAtokenAmaya1234" }], { Config: node({ GRAPH_VERSION: "v25.0" }) });
+ok(asks[0].qs.fields.includes("health_status") && asks[0].qs.fields.includes("status"), "the health check asks Meta for status and health_status");
+const banned = { id: PNID[A], display_phone_number: "+94 74 000 0000", verified_name: "Amaya Herbals", quality_rating: "GREEN", status: "CONNECTED", name_status: "APPROVED",
+  health_status: { can_send_message: "BLOCKED", entities: [{ entity_type: "PHONE_NUMBER", id: PNID[A], can_send_message: "AVAILABLE" },
+    { entity_type: "WABA", id: "2220001", can_send_message: "BLOCKED", errors: [{ error_code: 141010, error_description: "The WhatsApp Business Account has been disabled", possible_solution: "Request a review" }] }] } };
+const [hr] = await run("health_result.js", [banned], { "Split Numbers": node(asks) });
+ok(hr.p.ok && hr.p.info.can_send === "BLOCKED" && /disabled/.test(hr.p.info.health_errors), "health_status BLOCKED and Meta's reason are read");
+const evBefore = await events(A, "number_problem");
+let chk = await rpc("bot_save_check", hr.p);
+let nr = await numRow(A);
+ok(chk.state === "blocked" && nr.status === "problem" && nr.can_send === "BLOCKED" && nr.blocked_at && /blocked/i.test(nr.problem), "→ the number is marked blocked, with what to do (red banner)");
+ok((await events(A, "number_problem")) === evBefore + 1, "…one admin event (with a phone notification from the status change)");
+await rpc("bot_save_check", hr.p);
+ok((await events(A, "number_problem")) === evBefore + 1, "the next hourly check doesn't repeat the alert");
+await rpc("bot_save_check", { phone_number_id: PNID[A], ok: true, info: { display_phone_number: "+94 74 000 0000", verified_name: "Amaya Herbals", quality_rating: "GREEN", name_status: "APPROVED" } });
+ok((await numRow(A)).blocked_at && (await numRow(A)).status === "problem", "the old n8n check (no health_status) can't lift a ban by mistake");
+const aiBefore = seenReq.length, waBefore = sentToWa.length;
+r = await wh(A, "94775550001", text("Hello! Can I get more info on this?"), "Ruwan", AD);
+ok(r.stopped === "number blocked by WhatsApp" && seenReq.length === aiBefore && sentToWa.length === waBefore, "a message to a blocked number: no AI, nothing sent");
+await q(`update lingo_feeder.chats set status = 'asking', needs_call = false, paused_until = null, followed_up_at = null, last_in_at = now() - interval '4 hours 1 minute', last_out_at = now() - interval '4 hours', last_msg_at = now() - interval '4 hours' where user_id = $1 and phone = $2`, [A, C9]);
+ok(!(await rpc("bot_due_followups", {})).items.some((x) => x.user_id === A), "no follow-ups from a blocked number");
+ok((await numRow(Bu)).status === "connected" && !(await numRow(Bu)).blocked_at, "another seller's number is not touched");
+
+// Meta reinstates the account → Lingo is back on by itself.
+const ok200 = { ...banned, health_status: { can_send_message: "AVAILABLE", entities: [] } };
+chk = await rpc("bot_save_check", (await run("health_result.js", [ok200], { "Split Numbers": node(asks) }))[0].p);
+nr = await numRow(A);
+ok(chk.state === "available" && nr.status === "connected" && !nr.blocked_at && nr.can_send === "AVAILABLE" && !nr.problem, "reinstated (AVAILABLE) → connected again, banner gone");
+ok((await events(A, "number_ok")) >= 1, "…and admin sees it came back");
+
+// A send refused with 131031 (what happened on 2026-11-29) blocks it straight away, from any path.
+await rpc("bot_statuses", { user_id: A, statuses: [{ id: out1, status: "failed", recipient: C1, error: "131031 Business Account locked Business account has been locked." }] });
+ok((await numRow(A)).blocked_at, "a reply refused with 131031 (account locked) → blocked at once, not 4 days later");
+await rpc("bot_save_check", (await run("health_result.js", [ok200], { "Split Numbers": node(asks) }))[0].p);
+const fuMsg = (await one(`insert into lingo_feeder.messages (user_id, phone, role, kind, content, route) values ($1, $2, 'b', 'buttons', 'x', 'followup') returning id`, [A, C9])).id;
+await rpc("bot_set_wa_ids", { items: [{ msg_id: fuMsg, wa_id: null, error: "368 Temporarily blocked for policies violations" }] });
+ok((await numRow(A)).blocked_at && (await one(`select status from lingo_feeder.messages where id = $1`, [fuMsg])).status === "failed", "a follow-up refused with 368 (policy block) → blocked too");
+await rpc("bot_save_check", (await run("health_result.js", [ok200], { "Split Numbers": node(asks) }))[0].p);
+await rpc("bot_statuses", { user_id: A, statuses: [{ id: out1, status: "failed", recipient: C1, error: "131053 Media upload error" }] });
+ok(!(await numRow(A)).blocked_at && (await numRow(A)).status === "connected", "an ordinary failed message (a broken photo) doesn't block the number");
+
+// Spam limit: Lingo still answers customers, but stops follow-ups (they're what people report).
+await rpc("bot_statuses", { user_id: A, statuses: [{ id: out1, status: "failed", recipient: C1, error: "131048 Spam rate limit hit" }] });
+nr = await numRow(A);
+ok(nr.can_send === "LIMITED" && !nr.blocked_at && nr.status === "connected" && /limited/i.test(nr.warning), "131048 (spam limit) → limited: a warning, not a block");
+ok(!(await rpc("bot_due_followups", {})).items.some((x) => x.user_id === A), "…and no follow-ups while limited");
+r = await wh(A, "94775550002", text("Hello! Can I get more info on this?"), "Dilani", AD);
+ok(r.outs && r.outs.length > 0, "…but customers who message still get answers");
+const declined = { ...ok200, name_status: "DECLINED", health_status: { can_send_message: "LIMITED", entities: [{ entity_type: "PHONE_NUMBER", id: PNID[A], can_send_message: "LIMITED", additional_info: ["Your message limit will increase after the display name is approved."] }] } };
+chk = await rpc("bot_save_check", (await run("health_result.js", [declined], { "Split Numbers": node(asks) }))[0].p);
+nr = await numRow(A);
+ok(chk.state === "limited" && nr.can_send === "LIMITED" && nr.status === "connected" && /display name/i.test(nr.warning), "display name not approved → LIMITED with Meta's reason");
+chk = await rpc("bot_save_check", { phone_number_id: PNID[A], ok: false, error: "(190) Error validating access token", info: {} });
+nr = await numRow(A);
+ok(chk.state === "problem" && nr.status === "problem" && !nr.blocked_at && /access token/.test(nr.problem), "an expired token is a problem to fix, not a ban");
+await rpc("bot_save_check", (await run("health_result.js", [ok200], { "Split Numbers": node(asks) }))[0].p);
+ok((await numRow(A)).status === "connected" && !(await numRow(A)).warning, "a good check clears it all");
+await expectError(() => as("authenticated", A, `select lingo_feeder.mark_blocked($1, 'x', 'x')`, [Bu]), "a seller can't block (or unblock) anyone's number", /permission denied/);
+const persona = nodeSource("persona.js");
+ok(!/රසායනික දෙයක් නෑ/.test(persona) && (persona.match(/🙏/g) || []).length === 1 && /only if the facts say exactly that/.test(persona), "Lingo says \"100% natural / no chemicals\" only when the product's facts say so; no 🙏 in her examples");
 
 console.log("Lingo Feeder: profit report");
 const pkgId = (await one(`select k.id from public.packages k join public.products p on p.id = k.product_id where p.slug = 'feeder' and k.slug = 'lingo-feeder'`)).id;

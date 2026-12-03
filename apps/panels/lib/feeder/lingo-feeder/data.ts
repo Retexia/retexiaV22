@@ -31,10 +31,16 @@ export type WaNumber = {
   problem: string | null;
   last_webhook_at: string | null;
   last_check_at: string | null;
+  /** Meta's health_status at the last check: AVAILABLE · LIMITED · BLOCKED (null = not checked yet). */
+  can_send: "AVAILABLE" | "LIMITED" | "BLOCKED" | null;
+  /** Set while WhatsApp has blocked the number or its business: Lingo sends nothing. */
+  blocked_at: string | null;
+  /** A limited state worth telling the seller (spam limit, display name declined). */
+  warning: string | null;
 };
 
 const SELLER_COLS = "user_id, business_name, phone, location, address, delivery_days, call_hours, about, ads_only, status";
-const NUMBER_COLS = "phone_number_id, waba_id, display_phone, verified_name, status, quality_rating, verify_token, token_last4, problem, last_webhook_at, last_check_at";
+const NUMBER_COLS = "phone_number_id, waba_id, display_phone, verified_name, status, quality_rating, verify_token, token_last4, problem, last_webhook_at, last_check_at, can_send, blocked_at, warning";
 
 async function load(userId: string, name: string) {
   const db = lfDb();

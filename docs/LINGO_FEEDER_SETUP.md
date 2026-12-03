@@ -84,3 +84,30 @@ The old `FEEDER_LINGO_*` names still work. Redeploy **panels** and **admin**.
 | `lingo_style` | Extra lines for Lingo's way of talking (applies to every seller). |
 
 Edit the JSON; the next message uses it. Product knowledge lives in `lingo_feeder.products`. To add a product's FAQs, put them in `faqs`: `[{"q": "…", "a": "…"}]`.
+
+## WhatsApp bans: what Lingo does (0054)
+
+On 2026-11-29 Meta disabled the Seth Osu WhatsApp Business account ("breach of Terms of Acceptable Use", permanent). Lingo's messages were within the rules (replies only, inside 24 h, no bulk, quality High). The likely cause is what was sold: WhatsApp's Business Messaging Policy (whatsappbusiness.com/policy, Section 4) prohibits "Drugs, whether prescription, recreational, or otherwise" and "Medical and healthcare products", "irrespective of the global or local licenses" a business holds. Meta's Commerce Policy counts ingestible supplements and food or drinks with health claims as medical and healthcare products. Section 5 allows over-the-counter drugs in Sri Lanka only for messaging on the Business Platform (18+, licensed), and not "commerce experiences to buy or sell" them. Taking orders on WhatsApp is a commerce experience.
+
+**No code can make selling these products on WhatsApp safe from a ban.** What 0054 does is find a ban quickly and limit the damage:
+
+| Signal | What happens |
+|---|---|
+| A send fails with 131031 (account locked), 368 (policy block) or 130497 (country restriction) | The number is **blocked** at once: status `problem`, red banner "WhatsApp has blocked your number", a phone notification and an admin event. No AI replies, no follow-ups. |
+| The hourly check (n8n follow-ups workflow, `status,health_status`) says BLOCKED, or the number is BANNED / DISCONNECTED / DELETED | The same. |
+| 131048 (spam limit), health LIMITED, or a declined display name | **Limited**: a yellow warning. Lingo still answers customers but sends no follow-ups. |
+| Meta reinstates it (health AVAILABLE) | Turns back on by itself; admin sees `number_ok`. |
+
+After 0054, re-import `n8n/lingo-feeder-followups.json` (the check is now hourly and asks for `health_status`) and `n8n/lingo-feeder.json` (Test connection reads it too; Lingo's instructions changed). Until then, bans are still caught from failed sends, and the old check can't clear one by mistake.
+
+## Connecting a seller safely
+
+Your current process (AnyDesk into the seller's computer → their business portfolio → request access to your app → system user → token into Retexia) works, with these rules:
+
+1. **Product check first.** Lingo on WhatsApp only for products WhatsApp allows: clothing, cosmetics without medical claims, home goods, electronics, food sold as food. For medicines, Ayurvedic remedies, supplements, weight-loss and sexual-wellness products, use Lead forms + calls (Bulk create v2), not WhatsApp. Tell the seller this in writing before you connect.
+2. **The app must belong to a clean Retexia portfolio**, never to a seller's. The current app (hela osu, 1851719312632891) belongs to the Seth Osu portfolio, whose WhatsApp was disabled. Meta's health_status counts the app and its business. If either is blocked, every number connected through the app stops at the same time. Make a new app in Retexia's own portfolio, verified with the business registration. Meta expects companies that run WhatsApp for other businesses to be a Tech Provider (Embedded Signup): plan for that after verification.
+3. **Least access.** The seller's system user gets only their WhatsApp account (WABA) and only the `whatsapp_business_messaging` and `whatsapp_business_management` permissions. No Pages, no ad accounts and no `business_management` in the Lingo token (Autopublish uses partner sharing instead).
+4. **Display name** must be approved before Lingo goes live. Use the name of the seller's portfolio or website. A declined name shows as a warning in the panel.
+5. **AnyDesk.** Use the seller's own Facebook login on their computer while they watch. Never save their password or add your personal profile as an admin of their portfolio. That keeps your own account from being linked to their violations. Close the session when you're done.
+6. **The token goes only into the panel** (it is stored in Supabase Vault, and only the last 4 characters are kept). Never send it in WhatsApp or email. When a seller leaves, press Remove in the panel (deletes it from Vault). They should also delete the system user in their portfolio.
+7. **Ads:** if a number is blocked, pause every click-to-WhatsApp ad that points to it the same day.

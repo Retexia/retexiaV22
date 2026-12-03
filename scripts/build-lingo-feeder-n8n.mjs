@@ -1,7 +1,7 @@
 // Builds the Lingo Feeder n8n workflows from n8n/lingo-feeder/src/*.js (one file per Code node):
 //   n8n/lingo-feeder.json            WhatsApp webhook → understand → reply → save (+ the panel's
 //                                    Try Lingo, Test connection and replies from the panel)
-//   n8n/lingo-feeder-followups.json  follow-ups + "stopped replying" every 15 minutes, number health every 6 hours
+//   n8n/lingo-feeder-followups.json  follow-ups + "stopped replying" every 15 minutes, number health every hour
 // Checks the node graph, expressions, $('Node') references and that every Code node parses.
 //
 //   node scripts/build-lingo-feeder-n8n.mjs
@@ -138,7 +138,7 @@ const mainNodes = [
     method: "GET",
     url: graph("{{ $('Seller').first().json.phone_number_id }}"),
     headers: bearer("$('Seller').first().json.token"),
-    query: "={{ JSON.stringify({ fields: 'display_phone_number,verified_name,quality_rating,code_verification_status,name_status,platform_type' }) }}",
+    query: "={{ JSON.stringify({ fields: 'display_phone_number,verified_name,quality_rating,code_verification_status,name_status,platform_type,status,health_status' }) }}",
   }),
   iff("Has WABA?", "={{ !!$('Seller').first().json.waba_id }}", [X(10), A - 380]),
   http("WA: Subscribed Apps", [X(11), A - 460], {
@@ -276,7 +276,7 @@ const main = { name: "Retexia — Lingo Feeder (WhatsApp bot)", nodes: [...mainN
 // =====================================================================
 const fuNodes = [
   { parameters: { rule: { interval: [{ field: "minutes", minutesInterval: 15 }] } }, id: id(), name: "Every 15 Minutes", type: "n8n-nodes-base.scheduleTrigger", typeVersion: 1.2, position: [0, 200] },
-  { parameters: { rule: { interval: [{ field: "hours", hoursInterval: 6 }] } }, id: id(), name: "Every 6 Hours", type: "n8n-nodes-base.scheduleTrigger", typeVersion: 1.2, position: [0, 480] },
+  { parameters: { rule: { interval: [{ field: "hours", hoursInterval: 1 }] } }, id: id(), name: "Every Hour", type: "n8n-nodes-base.scheduleTrigger", typeVersion: 1.2, position: [0, 480] },
   config([240, 340], [["SUPABASE_URL", "https://axommwxevnfpljroejmc.supabase.co"], ["GRAPH_VERSION", "v25.0"]]),
   iff("Follow-ups?", "={{ $('Every 15 Minutes').isExecuted }}", [480, 340]),
   rpc("Due Follow-ups", "bot_due_followups", "={{ JSON.stringify({ p: { limit: 100 } }) }}", [720, 200], "Statuses · one follow-up · inside 24 h"),
@@ -289,11 +289,11 @@ const fuNodes = [
   http("WA: Number Info", [1200, 480], { method: "GET", url: "={{ $json.url }}", headers: [["Authorization", "={{ $json.auth }}"]], query: "={{ JSON.stringify($json.qs) }}", batch: 200 }),
   code("Health Result", "health_result.js", [1440, 480]),
   rpc("Save Check", "bot_save_check", "={{ JSON.stringify({ p: $json.p }) }}", [1680, 480], "Problems → banner in the panel"),
-  sticky("## Lingo Feeder follow-ups + number health\nEvery 15 min: chats where Lingo spoke last and the customer went quiet become **Stopped replying**; each gets ONE follow-up with a 🛒 Order button, only inside WhatsApp's free 24 h window and between 08:00 and 21:00 Sri Lanka time (lingo_feeder.settings → timing).\nEvery 6 h: each number's token, status and quality rating.\nSame credentials and SUPABASE_URL as the main Lingo Feeder workflow.",
+  sticky("## Lingo Feeder follow-ups + number health\nEvery 15 min: chats where Lingo spoke last and the customer went quiet become **Stopped replying**; each gets ONE follow-up with a 🛒 Order button, only inside WhatsApp's free 24 h window and between 08:00 and 21:00 Sri Lanka time (lingo_feeder.settings → timing).\nEvery hour: each number's token, status, quality rating and health_status (a WhatsApp ban stops Lingo and shows a red banner).\nSame credentials and SUPABASE_URL as the main Lingo Feeder workflow.",
     [-40, -180], 1000, 320, 6),
 ];
 const fuConns = connect([
-  ["Every 15 Minutes", "Config"], ["Every 6 Hours", "Config"], ["Config", "Follow-ups?"],
+  ["Every 15 Minutes", "Config"], ["Every Hour", "Config"], ["Config", "Follow-ups?"],
   ["Follow-ups?", "Due Follow-ups", 0], ["Follow-ups?", "Numbers To Check", 1],
   ["Due Follow-ups", "Build Follow-ups"], ["Build Follow-ups", "Send Follow-up"], ["Send Follow-up", "Collect Ids"], ["Collect Ids", "Save Ids"],
   ["Numbers To Check", "Split Numbers"], ["Split Numbers", "WA: Number Info"], ["WA: Number Info", "Health Result"], ["Health Result", "Save Check"],

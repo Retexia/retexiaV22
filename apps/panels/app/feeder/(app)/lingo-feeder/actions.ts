@@ -91,8 +91,11 @@ export async function checkNumber() {
     const r = await engine<{ ok: boolean; error?: string | null; info?: Record<string, string> | null; subscribed?: boolean | null }>("check", userId, {}, 30_000);
     if (!r.ok) return { ok: false, message: r.error };
     const a = r.data;
-    await db.rpc("bot_save_check", { p: { phone_number_id: n.phone_number_id, ok: a.ok, error: a.error ?? null, info: a.info ?? {} } });
+    const { data: saved } = await db.rpc("bot_save_check", { p: { phone_number_id: n.phone_number_id, ok: a.ok, error: a.error ?? null, info: a.info ?? {} } });
     revalidatePath("/lingo-feeder", "layout");
+    const state = (saved as { state?: string } | null)?.state;
+    if (state === "blocked")
+      return { ok: false, message: "WhatsApp has blocked this number or its business, so Lingo can't use it. Open Business Support Home in Meta to see why and request a review." };
     if (!a.ok) return { ok: false, message: `WhatsApp said: ${a.error ?? "no answer"}. Check the token and the Phone number ID.` };
     const extra = a.subscribed === false ? " One more step: your app isn't subscribed to this WhatsApp account yet (step 6)." : "";
     return { ok: true, message: `Connected: ${a.info?.verified_name || "your number"} ${a.info?.display_phone_number || ""}.${extra}`.replace(/\s+\./, ".") };

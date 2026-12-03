@@ -62,10 +62,16 @@ export default async function LingoFeederLayout({ children }: { children: ReactN
         <Alert tone="info" title="Connect your WhatsApp number" action={<Button href="/connections#whatsapp" size="sm">Connect</Button>}>
           Lingo answers on your own number through Meta&apos;s official WhatsApp Cloud API. Until then, try her in Try Lingo.
         </Alert>
+      ) : number.blocked_at ? (
+        <Alert tone="danger" title="WhatsApp has blocked your number" action={<Button href="https://business.facebook.com/business-support-home" size="sm" variant="secondary">Open Meta</Button>}>
+          {number.problem ?? "Lingo has stopped. Pause your click-to-WhatsApp ads to this number and request a review in Meta."}
+        </Alert>
       ) : number.status === "problem" ? (
         <Alert tone="danger" title="Your WhatsApp number has a problem" action={<Button href="/connections#whatsapp" size="sm" variant="secondary">Fix it</Button>}>
           {number.problem ?? "WhatsApp didn't answer the last check."}
         </Alert>
+      ) : number.warning ? (
+        <Alert tone="warning" title="WhatsApp has limited your number">{number.warning}</Alert>
       ) : number.status === "pending" ? (
         <Alert tone="warning" title="Test your connection" action={<Button href="/connections#whatsapp" size="sm" variant="secondary">Open</Button>}>
           Your number is saved. Press Test connection, then switch Lingo on.
