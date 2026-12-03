@@ -396,34 +396,72 @@ async function ad(n: NodeRow, ctx: StepCtx): Promise<StepResult> {
 
 export const metaSetStatus = (id: string, status: "ACTIVE" | "PAUSED" | "ARCHIVED") => meta("POST", id, { status });
 
-export type AdReview = { state: "in_review" | "live" | "disapproved" | "with_issues" | "paused" | "archived" | null; status: string; reasons: string[]; issue: GatewayReply | null };
+export type AdReview = {
+  state: "in_review" | "live" | "disapproved" | "with_issues" | "paused" | "archived" | null;
+  status: string;
+  reasons: string[];
+  issue: GatewayReply | null;
+  /** Meta's ad-level problems (Ads Manager's "Ad errors"), in Meta's words. */
+  issues: string[];
+  /** Why this ad couldn't be read (Meta's error), when it couldn't. */
+  unreadable?: string;
+};
 
-/** Status of up to 50 ads in one call (Graph ?ids=). */
+type IssueInfo = { error_code?: number; error_summary?: string; error_message?: string; level?: string };
+type AdStatus = { effective_status?: string; ad_review_feedback?: Record<string, Record<string, string>>; issues_info?: IssueInfo[] };
+const REVIEW_FIELDS = "effective_status,configured_status,ad_review_feedback,issues_info";
+const errText = (r: GatewayReply) => {
+  const e = (r.body as { error?: { message?: string; error_user_msg?: string; code?: number } } | null)?.error;
+  return `${e?.error_user_msg || e?.message || `HTTP ${r.status}`}${e?.code != null ? ` (code ${e.code})` : ""}`.slice(0, 300);
+};
+
+function readAd(a: AdStatus): AdReview {
+  const s = String(a.effective_status ?? "");
+  const reasons: string[] = [];
+  for (const scope of Object.values(a.ad_review_feedback ?? {})) for (const [policy, text] of Object.entries(scope ?? {})) reasons.push(`${policy.replace(/_/g, " ")}: ${String(text).slice(0, 400)}`);
+  const list = (a.issues_info ?? []).filter((i) => i.error_message || i.error_summary);
+  const issues = list.map((i) => [i.error_summary, i.error_message].filter(Boolean).join(": ").slice(0, 400));
+  const issue = list[0];
+  let state: AdReview["state"] = null;
+  if (s === "DISAPPROVED") state = "disapproved";
+  // Ads Manager shows "Ad errors" from issues_info even while the status still says ACTIVE / PENDING_REVIEW.
+  else if (s === "WITH_ISSUES" || s === "PENDING_BILLING_INFO" || (issue && !["PAUSED", "CAMPAIGN_PAUSED", "ADSET_PAUSED", "ARCHIVED", "DELETED"].includes(s))) state = "with_issues";
+  else if (s === "ACTIVE") state = "live";
+  else if (["PENDING_REVIEW", "IN_PROCESS", "PREAPPROVED"].includes(s)) state = "in_review";
+  else if (["PAUSED", "CAMPAIGN_PAUSED", "ADSET_PAUSED"].includes(s)) state = "paused";
+  else if (["ARCHIVED", "DELETED"].includes(s)) state = "archived";
+  return {
+    state,
+    status: s,
+    reasons,
+    issues,
+    issue: issue ? { ok: false, status: 200, body: { error: { code: issue.error_code, message: issue.error_message ?? issue.error_summary, error_user_title: issue.error_summary, error_user_msg: issue.error_message } } } : s === "PENDING_BILLING_INFO" ? { ok: false, status: 200, body: { error: { message: "billing: payment method needed" } } } : null,
+  };
+}
+
+/**
+ * Status of each ad: up to 50 in one call (Graph ?ids=). If that call is refused, each
+ * ad is asked on its own, so one bad id can't hide the others; an ad Meta still won't
+ * show comes back with `unreadable` (Meta's reason) instead of being skipped silently.
+ */
 export async function metaReview(adIds: string[]): Promise<{ ok: true; map: Map<string, AdReview> } | { ok: false; reply: GatewayReply }> {
   const map = new Map<string, AdReview>();
   for (let i = 0; i < adIds.length; i += 50) {
     const ids = adIds.slice(i, i + 50);
-    const r = await meta("GET", "", { ids: ids.join(","), fields: "effective_status,configured_status,ad_review_feedback,issues_info" });
-    if (!r.ok) return { ok: false, reply: r };
+    const r = await meta("GET", "", { ids: ids.join(","), fields: REVIEW_FIELDS });
+    if (r.network) return { ok: false, reply: r };
+    if (r.ok) {
+      for (const id of ids) {
+        const a = r.body?.[id] as AdStatus | undefined;
+        map.set(id, a ? readAd(a) : { state: null, status: "", reasons: [], issues: [], issue: null, unreadable: "Meta didn't return this ad" });
+      }
+      continue;
+    }
+    console.error(`[autopublish] review batch refused: ${errText(r)}`);
     for (const id of ids) {
-      const a = (r.body?.[id] ?? {}) as { effective_status?: string; ad_review_feedback?: Record<string, Record<string, string>>; issues_info?: { error_code?: number; error_summary?: string; error_message?: string }[] };
-      const s = String(a.effective_status ?? "");
-      const reasons: string[] = [];
-      for (const scope of Object.values(a.ad_review_feedback ?? {})) for (const [policy, text] of Object.entries(scope ?? {})) reasons.push(`${policy.replace(/_/g, " ")}: ${String(text).slice(0, 400)}`);
-      const issue = a.issues_info?.[0];
-      let state: AdReview["state"] = null;
-      if (s === "ACTIVE") state = "live";
-      else if (["PENDING_REVIEW", "IN_PROCESS", "PREAPPROVED"].includes(s)) state = "in_review";
-      else if (s === "DISAPPROVED") state = "disapproved";
-      else if (s === "WITH_ISSUES" || s === "PENDING_BILLING_INFO") state = "with_issues";
-      else if (["PAUSED", "CAMPAIGN_PAUSED", "ADSET_PAUSED"].includes(s)) state = "paused";
-      else if (["ARCHIVED", "DELETED"].includes(s)) state = "archived";
-      map.set(id, {
-        state,
-        status: s,
-        reasons,
-        issue: issue ? { ok: false, status: 200, body: { error: { code: issue.error_code, message: issue.error_message ?? issue.error_summary, error_user_title: issue.error_summary, error_user_msg: issue.error_message } } } : s === "PENDING_BILLING_INFO" ? { ok: false, status: 200, body: { error: { message: "billing: payment method needed" } } } : null,
-      });
+      const one = await meta("GET", id, { fields: REVIEW_FIELDS });
+      if (one.network) return { ok: false, reply: one };
+      map.set(id, one.ok && one.body ? readAd(one.body as AdStatus) : { state: null, status: "", reasons: [], issues: [], issue: null, unreadable: errText(one) });
     }
   }
   return { ok: true, map };

@@ -406,16 +406,29 @@ async function monitor(ctx: StepCtx) {
     if (p === "meta") {
       const r = await metaReview(ads.map((a) => a.platform_id!));
       if (!r.ok) {
-        console.error(`[autopublish] review ${ctx.launch.ref}:`, r.reply.status);
+        console.error(`[autopublish] review ${ctx.launch.ref}: ${r.reply.status} ${JSON.stringify(r.reply.body).slice(0, 300)}`);
         continue;
       }
       for (const a of ads) {
         const v = r.map.get(a.platform_id!);
-        if (!v?.state) continue;
+        if (!v) continue;
+        if (!v.state) {
+          // Keep what Meta answered, so a check that keeps failing is visible (not a silent "in review").
+          const why = v.unreadable ?? `Meta status "${v.status || "none"}"`;
+          if (a.review?.reasons?.[0] !== why) {
+            console.error(`[autopublish] review ${ctx.launch.ref} ${a.key}: ${why}`);
+            await logEvent({ userId: ctx.launch.user_id, ref: ctx.launch.ref, nodeId: a.id, type: "ad.unreadable", message: `Meta · ${a.name}: Retexia couldn't read this ad's status (${why}).` });
+          }
+          await saveNode(ctx, a, { review: { status: v.status || "unreadable", reasons: [why], checked_at: nowIso() } });
+          continue;
+        }
         if (v.state === "disapproved") await reviewChange(ctx, a, "disapproved", explainDisapproval(v.reasons), v.reasons, "copy");
         else if (v.state === "with_issues") {
           const c = v.issue ? await classify("meta", v.issue) : null;
-          await reviewChange(ctx, a, "with_issues", c?.message ?? "Meta shows a problem with this ad. Open it in Ads Manager to see why.", [], c?.fix_field ?? null);
+          // Meta's own words come with it: our catalogue only knows the common ones.
+          const said = v.issues.length ? ` Meta says: ${v.issues.join(" · ")}` : "";
+          const known = c && c.category !== "UNKNOWN" ? c.message : null;
+          await reviewChange(ctx, a, "with_issues", `${known ?? "Meta shows a problem with this ad."}${said}`.slice(0, 900), v.issues, c?.fix_field ?? null);
         } else await reviewChange(ctx, a, v.state, null, [], null);
       }
     } else {
