@@ -3,6 +3,7 @@ import "server-only";
 
 import { feederDb } from "../db";
 import { classify, type Classified } from "./errors";
+import { BUCKET, fileLinks, isR2Path, releaseFinishedFiles } from "./files";
 import { explainDisapproval, metaReview, metaSetStatus, metaStep } from "./meta";
 import { notifyLaunch, logEvent } from "./notify";
 import { LIMITS, money, PLATFORM_LABEL, type Platform } from "./plan";
@@ -19,7 +20,7 @@ import { BUILT, PROBLEM, type AccountRow, type CreativeRow, type LaunchRow, type
  * "look again in 30 s"), and nothing is switched on before the whole tree is made.
  */
 
-export const BUCKET = "autopublish";
+export { BUCKET };
 export const MAX_RESUBMITS = 2;
 const BACKOFF_MINUTES = [1, 5, 15, 60, 180];
 const MAX_ATTEMPTS = 5;
@@ -91,9 +92,9 @@ export async function loadCtx(launch: LaunchRow): Promise<AnyCtx> {
     signedUrl: async (path, seconds = 3600) => {
       const k = `${path}|${seconds}`;
       if (signed.has(k)) return signed.get(k)!;
-      const { data: s } = await db.storage.from(BUCKET).createSignedUrl(path, seconds);
-      if (s?.signedUrl) signed.set(k, s.signedUrl);
-      return s?.signedUrl ?? null;
+      const link = (await fileLinks([path], seconds)).get(path) ?? null;
+      if (link) signed.set(k, link);
+      return link;
     },
   };
 }
@@ -489,6 +490,13 @@ async function settle(ctx: StepCtx) {
     next = reviewing ? inSeconds(10 * 60) : since < 7 * 86_400_000 && launch.activated_at ? inSeconds(6 * 3600) : null;
   }
   await saveLaunch(launch, { state, problem, next_run_at: next });
+
+  // Meta and TikTok have every video of this launch: free the R2 copies (other launches using a file are checked too).
+  const r2 = ctx.creatives.filter((c) => isR2Path(c.storage_path));
+  const media = ctx.nodes.filter((n) => n.level === "media");
+  if (r2.length && media.length && media.every((n) => n.state === "done")) {
+    await releaseFinishedFiles(r2.map((c) => c.storage_path)).catch((e) => console.error(`[autopublish] ${launch.ref} cleanup:`, e));
+  }
 
   if (before !== state) {
     const msg: Partial<Record<LaunchState, string>> = {

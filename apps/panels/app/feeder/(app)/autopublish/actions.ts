@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { AccessError, dbMessage, run, type ActionResult } from "@/lib/action";
 import { autopublishUser, getAccount, getTemplate, launchProducts } from "@/lib/feeder/autopublish/data";
+import { filesPresent } from "@/lib/feeder/autopublish/files";
 import { gateway, gatewayReady } from "@/lib/feeder/autopublish/gateway";
 import { buildCreative, metaCheck, metaInterests } from "@/lib/feeder/autopublish/meta";
 import { logEvent, notifyLaunch } from "@/lib/feeder/autopublish/notify";
@@ -30,6 +31,7 @@ import { feederDb } from "@/lib/feeder/db";
 import { forgetToken, metaReachable } from "@/lib/feeder/meta-connection";
 import { refresh } from "@/lib/feeder/meta-portfolio";
 import { adsConnectionUser } from "@/lib/feeder/shared";
+import { abortMultipart, completeMultipart, head, partUrls, r2Ready, remove as removeObject, startMultipart } from "@/lib/storage/r2";
 import { addDays, localDate, zonedToUtc } from "@/lib/time";
 
 const done = <T,>(message: string, data?: T): ActionResult<T> => {
@@ -310,23 +312,89 @@ export async function deleteTemplate(input: { id: string }): Promise<ActionResul
 }
 
 // ---------------------------------------------------------------------------
-// Uploads (straight to private Storage with a one-time signed link)
+// Uploads: videos straight to Cloudflare R2 in parallel parts (big files, free
+// downloads); images to private Supabase Storage with a one-time signed link.
 // ---------------------------------------------------------------------------
 
 const MAX_BYTES = MAX_CREATIVE_MB * 1024 * 1024;
+/** Meta's ad image limit; images always go to Supabase (Free plan: 50 MB a file). */
+const MAX_IMAGE_MB = 30;
+/** Supabase Free plan's per-file limit, for videos when R2 isn't set up. */
+const SUPABASE_MAX_MB = 50;
+const PART_BYTES = 10 * 1024 * 1024;
 const TYPES: Record<string, "video" | "image"> = { "video/mp4": "video", "video/quicktime": "video", "image/jpeg": "image", "image/png": "image" };
 
-export async function createUpload(input: { name: string; type: string; size: number }): Promise<ActionResult<{ path: string; token: string }>> {
-  return run(async () => {
+export type UploadTicket =
+  | { mode: "supabase"; path: string; token: string }
+  | { mode: "r2"; path: string; uploadId: string; partSize: number; urls: string[] };
+
+export async function createUpload(input: { name: string; type: string; size: number }): Promise<ActionResult<UploadTicket>> {
+  return run<UploadTicket>(async () => {
     const u = await user();
     const d = z.object({ name: z.string().min(1).max(200), type: z.string().max(60), size: z.number().int().positive() }).parse(input);
-    if (!TYPES[d.type]) return { ok: false, message: `${d.name}: use an MP4 or MOV video, or a JPG or PNG image.` };
+    const kind = TYPES[d.type];
+    if (!kind) return { ok: false, message: `${d.name}: use an MP4 or MOV video, or a JPG or PNG image.` };
     if (d.size > MAX_BYTES) return { ok: false, message: `${d.name} is over ${MAX_CREATIVE_MB} MB. Export a smaller file.` };
+    if (kind === "image" && d.size > MAX_IMAGE_MB * 1024 * 1024) return { ok: false, message: `${d.name} is over ${MAX_IMAGE_MB} MB (Meta's image limit). Save it as a smaller JPG.` };
     const safe = d.name.normalize("NFKD").replace(/[^\w.-]+/g, "-").replace(/-+/g, "-").slice(-80) || "file";
+
+    if (kind === "video" && r2Ready()) {
+      const path = `${u.id}/r2/${randomUUID()}-${safe}`;
+      try {
+        const uploadId = await startMultipart(path, d.type);
+        const parts = Math.max(1, Math.ceil(d.size / PART_BYTES));
+        return { ok: true, data: { mode: "r2", path, uploadId, partSize: PART_BYTES, urls: partUrls(path, uploadId, parts) } };
+      } catch (e) {
+        console.error("[autopublish] r2 start:", e);
+        return { ok: false, message: "Couldn't start the upload. Try again." };
+      }
+    }
+
+    if (d.size > SUPABASE_MAX_MB * 1024 * 1024) return { ok: false, message: `${d.name} is over ${SUPABASE_MAX_MB} MB. Export a smaller file.` };
     const path = `${u.id}/${randomUUID()}-${safe}`;
     const { data, error } = await feederDb().storage.from(BUCKET).createSignedUploadUrl(path);
     if (error || !data) return { ok: false, message: "Couldn't start the upload. Try again." };
-    return { ok: true, data: { path: data.path ?? path, token: data.token } };
+    return { ok: true, data: { mode: "supabase", path: data.path ?? path, token: data.token } };
+  });
+}
+
+const r2Target = z.object({ path: z.string().min(40).max(400), uploadId: z.string().min(1).max(1024) });
+
+/** Joins the uploaded parts into one video and checks it is what was declared. */
+export async function completeUpload(input: { path: string; uploadId: string; size: number; parts: { n: number; etag: string }[] }): Promise<ActionResult> {
+  return run(async () => {
+    const u = await user();
+    const d = r2Target
+      .extend({
+        size: z.number().int().positive().max(MAX_BYTES),
+        parts: z.array(z.object({ n: z.number().int().min(1).max(10_000), etag: z.string().min(1).max(200) })).min(1).max(10_000),
+      })
+      .parse(input);
+    if (!d.path.startsWith(`${u.id}/r2/`)) throw new AccessError("This upload doesn't belong to this account.");
+    try {
+      await completeMultipart(d.path, d.uploadId, d.parts);
+    } catch (e) {
+      console.error("[autopublish] r2 complete:", e);
+      await abortMultipart(d.path, d.uploadId);
+      return { ok: false, message: "Upload failed. Remove it and add it again." };
+    }
+    const h = await head(d.path);
+    if (!h || h.size !== d.size || !TYPES[h.type]) {
+      await removeObject(d.path);
+      return { ok: false, message: "Upload didn't arrive complete. Remove it and add it again." };
+    }
+    return { ok: true };
+  });
+}
+
+/** A file removed while uploading: drop its parts. */
+export async function cancelUpload(input: { path: string; uploadId: string }): Promise<ActionResult> {
+  return run(async () => {
+    const u = await user();
+    const d = r2Target.parse(input);
+    if (!d.path.startsWith(`${u.id}/r2/`)) throw new AccessError("This upload doesn't belong to this account.");
+    await abortMultipart(d.path, d.uploadId);
+    return { ok: true };
   });
 }
 
@@ -451,8 +519,8 @@ export async function submitLaunch(input: z.input<typeof launchInput>): Promise<
 
     // Files: theirs, and really uploaded.
     if (d.creatives.some((c) => !c.path.startsWith(`${u.id}/`))) throw new AccessError("These files don't belong to this account.");
-    const { data: found } = await feederDb().storage.from(BUCKET).createSignedUrls(d.creatives.map((c) => c.path), 60);
-    const missing = d.creatives.filter((c) => !(found ?? []).some((f) => f.path === c.path && f.signedUrl && !f.error));
+    const found = await filesPresent(d.creatives.map((c) => c.path));
+    const missing = d.creatives.filter((c) => !found.has(c.path));
     if (missing.length) return { ok: false, message: `${missing.map((m) => m.name).join(", ")} didn't finish uploading. Remove and add ${missing.length === 1 ? "it" : "them"} again.`, fieldErrors: { creatives: "Upload again" } };
 
     // Template + allowed changes → snapshot → plan, once per ad account (TikTok only with the first).

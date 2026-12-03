@@ -6,7 +6,7 @@ import { mySetup } from "../data";
 import { feederDb } from "../db";
 import { lfDb } from "../lingo-feeder/db";
 import { readTemplate, type TemplateData } from "./plan";
-import { BUCKET } from "./runner";
+import { fileLinks, filesPresent, isR2Path } from "./files";
 import type { AccountRow, CreativeRow, EventRow, LaunchRow, NodeRow } from "./types";
 
 export const AUTOPUBLISH_SLUG = "autopublish";
@@ -73,8 +73,10 @@ export async function getLaunch(userId: string, ref: string) {
     db.from("ad_events").select("id, launch_ref, type, actor, message, created_at").eq("launch_ref", ref).order("created_at", { ascending: false }).limit(100),
   ]);
   const list = (creatives ?? []) as CreativeRow[];
-  const { data: signed } = list.length ? await db.storage.from(BUCKET).createSignedUrls(list.map((c) => c.storage_path), 3600) : { data: [] };
-  const urls = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
+  const paths = list.map((c) => c.storage_path);
+  // R2 videos are deleted once Meta and TikTok have them: only link the ones still there.
+  const [links, kept] = await Promise.all([fileLinks(paths, 3600), filesPresent(paths.filter(isR2Path))]);
+  const urls = new Map([...links].filter(([p]) => !isR2Path(p) || kept.has(p)));
   return {
     launch: launch as LaunchRow,
     nodes: (nodes ?? []) as NodeRow[],

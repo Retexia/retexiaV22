@@ -181,7 +181,11 @@ export function LaunchView({ launch, nodes, creatives, events, ids }: { launch: 
             {creatives.map((c) => (
               <li key={c.position} className={`flex flex-col gap-1 ${c.approved ? "" : "opacity-50"}`}>
                 <div className="aspect-square overflow-hidden rounded-sm bg-surface-sunk">
-                  {c.url ? <Thumb kind={c.kind} src={c.url} controls /> : null}
+                  {c.url ? (
+                    <Thumb kind={c.kind} src={c.url} controls />
+                  ) : (
+                    <p className="flex h-full items-center justify-center p-2 text-center type-small text-ink-muted">Sent to the ad platforms; Retexia&apos;s copy was removed.</p>
+                  )}
                 </div>
                 <span className="truncate type-small text-ink">
                   #{c.position} {c.name}

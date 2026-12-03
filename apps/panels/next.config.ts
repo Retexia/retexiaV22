@@ -17,8 +17,9 @@ const csp = [
   "font-src 'self' https://fonts.gstatic.com data:",
   // https: — Lingo product photos are public links anywhere (WhatsApp downloads them); images only.
   `img-src 'self' data: blob: https: ${supabase}`,
-  `media-src 'self' blob: ${supabase}`,
-  `connect-src 'self' ${supabase} ${supabase.replace(/^http/, "ws")}${isDev ? " ws://localhost:* http://localhost:*" : ""}`,
+  // R2: Autopublish videos (uploaded in parts from the browser, previewed from a signed link).
+  `media-src 'self' blob: ${supabase} https://*.r2.cloudflarestorage.com`,
+  `connect-src 'self' ${supabase} https://*.r2.cloudflarestorage.com ${supabase.replace(/^http/, "ws")}${isDev ? " ws://localhost:* http://localhost:*" : ""}`,
   "frame-ancestors 'none'",
   "form-action 'self'",
   "base-uri 'self'",

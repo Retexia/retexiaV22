@@ -1,6 +1,6 @@
 import "server-only";
 
-import { BUCKET } from "./autopublish/runner";
+import { fileLinks, filesPresent } from "./autopublish/files";
 import { feederDb } from "./db";
 
 /** A seller's draft for a tool (null when there is none). */
@@ -15,7 +15,7 @@ export type DraftCreative = { path: string; name: string; kind: "video" | "image
 export async function draftCreatives(userId: string, list: unknown): Promise<(DraftCreative & { preview: string })[]> {
   const items = (Array.isArray(list) ? list : []).filter((c): c is DraftCreative => typeof c?.path === "string" && c.path.startsWith(`${userId}/`)).slice(0, 10);
   if (!items.length) return [];
-  const { data } = await feederDb().storage.from(BUCKET).createSignedUrls(items.map((c) => c.path), 6 * 3600);
-  const urls = new Map((data ?? []).filter((s) => s.signedUrl && !s.error).map((s) => [s.path, s.signedUrl]));
-  return items.filter((c) => urls.has(c.path)).map((c) => ({ ...c, preview: urls.get(c.path)! }));
+  const paths = items.map((c) => c.path);
+  const [there, urls] = await Promise.all([filesPresent(paths), fileLinks(paths, 6 * 3600)]);
+  return items.filter((c) => there.has(c.path) && urls.has(c.path)).map((c) => ({ ...c, preview: urls.get(c.path)! }));
 }

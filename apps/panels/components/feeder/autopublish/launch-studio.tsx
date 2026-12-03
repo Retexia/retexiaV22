@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { createUpload, submitLaunch } from "@/app/feeder/(app)/autopublish/actions";
+import { cancelUpload, completeUpload, createUpload, submitLaunch } from "@/app/feeder/(app)/autopublish/actions";
 import { clearDraft, saveDraft } from "@/app/feeder/(app)/drafts/actions";
 import {
   applyOverrides,
@@ -26,7 +26,8 @@ import {
   type Platform,
   type TemplateData,
 } from "@/lib/feeder/autopublish/plan";
-import { resumableUpload, uploadErrorMessage, type ResumableUpload } from "@/lib/storage/resumable-upload";
+import { r2Upload } from "@/lib/storage/r2-upload";
+import { resumableUpload, UploadError, uploadErrorMessage, type ResumableUpload } from "@/lib/storage/resumable-upload";
 
 export type StudioTemplate = { id: string; data: TemplateData };
 export type StudioProduct = { product_id: number; name: string; form_names: string[]; price: number; details?: string | null; about?: string | null };
@@ -307,20 +308,32 @@ export function LaunchStudio({
     if (!item.file) return;
     const r = await createUpload({ name: item.file.name, type: item.file.type, size: item.file.size });
     if (!r.ok || !r.data) return set({ status: "error", error: r.ok ? "Upload failed" : r.message });
-    const { url, anonKey } = supabaseEnv();
-    const job = resumableUpload({
-      supabaseUrl: url,
-      anonKey,
-      bucket: "autopublish",
-      path: r.data.path,
-      token: r.data.token,
-      file: item.file,
-      onProgress: (f) => set({ progress: Math.floor(f * 100) }),
-    });
+    const t = r.data;
+    const file = item.file;
+    const onProgress = (f: number) => set({ progress: Math.floor(f * 100) });
+    let job: ResumableUpload;
+    if (t.mode === "r2") {
+      // Videos: Cloudflare R2, 4 parts at a time.
+      const inner = r2Upload({
+        file,
+        partSize: t.partSize,
+        urls: t.urls,
+        onProgress,
+        finish: async (parts) => {
+          const c = await completeUpload({ path: t.path, uploadId: t.uploadId, size: file.size, parts });
+          if (!c.ok) throw new UploadError("failed", c.message);
+        },
+      });
+      job = { done: inner.done, abort: () => (inner.abort(), void cancelUpload({ path: t.path, uploadId: t.uploadId })) };
+    } else {
+      // Images (and videos when R2 isn't set up): Supabase Storage, resumable.
+      const { url, anonKey } = supabaseEnv();
+      job = resumableUpload({ supabaseUrl: url, anonKey, bucket: "autopublish", path: t.path, token: t.token, file, onProgress });
+    }
     uploads.current.set(item.id, job);
     try {
       await job.done;
-      set({ status: "done", progress: 100, path: r.data.path });
+      set({ status: "done", progress: 100, path: t.path });
     } catch (e) {
       if (!uploads.current.has(item.id)) return; // removed while uploading
       set({ status: "error", error: uploadErrorMessage(e, item.file.name, MAX_CREATIVE_MB) });
