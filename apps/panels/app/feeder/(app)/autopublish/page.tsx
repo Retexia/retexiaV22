@@ -37,7 +37,7 @@ export default async function AutopublishPage({ searchParams }: { searchParams: 
         privacy: Boolean(account?.privacy_policy_url),
         adAccounts:
           account?.meta_via === "token"
-            ? (ads ?? []).map((x) => ({ id: String(x.asset_id), name: (x.name as string | null) ?? `act_${x.asset_id}`, currency: ((x.info as { currency?: string | null }).currency ?? null), isDefault: Boolean(x.is_default) }))
+            ? (ads ?? []).map((x) => ({ id: String(x.asset_id), name: `${(x.name as string | null) ?? `act_${x.asset_id}`}${(x.info as { owner?: { name: string | null } | null }).owner ? ` (shared by ${(x.info as { owner: { name: string | null } }).owner.name ?? "another portfolio"})` : ""}`, currency: ((x.info as { currency?: string | null }).currency ?? null), isDefault: Boolean(x.is_default) }))
             : [],
       }}
     />

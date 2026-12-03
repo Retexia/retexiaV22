@@ -508,6 +508,11 @@ export async function submitLaunch(input: z.input<typeof launchInput>): Promise<
     if (!wanted.length) targets.push({ a: base, picked: null });
     else {
       if (base.meta_via !== "token" && wanted.some((id) => id !== base.meta_ad_account_id)) return { ok: false, message: "Pick ad accounts from Connections.", fieldErrors: { meta_ad_account_id: "Not available" } };
+      // Shared ad accounts can be taken back by their owner at any time: look again when the last check is over 30 minutes old.
+      if (base.meta_via === "token") {
+        const { data: conn } = await feederDb().from("meta_connections").select("checked_at").eq("user_id", u.id).maybeSingle();
+        if (!conn?.checked_at || Date.now() - new Date(conn.checked_at as string).getTime() > 30 * 60_000) await refresh(u.id).catch((e) => console.error("[autopublish] refresh before launch:", e));
+      }
       const { data: assets } = await feederDb().from("meta_assets").select("asset_id, name, info, status, for_autopublish").eq("user_id", u.id).eq("kind", "ad_account").in("asset_id", wanted);
       for (const id of wanted) {
         const asset = (assets ?? []).find((x) => x.asset_id === id);

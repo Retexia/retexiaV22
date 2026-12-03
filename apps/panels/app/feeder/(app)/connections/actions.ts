@@ -62,17 +62,22 @@ const choicesInput = z.object({
   comment_pages: z.array(z.string().regex(/^\d{5,25}$/)).max(2, "Auto comment works on at most 2 Pages"),
 });
 
-/** Which ad accounts Autopublish may use (and the default), its Page, and up to 2 Pages for Auto comment. Only assets found in the seller's portfolio. */
+/** Which ad accounts Autopublish may use (and the default), its Page, and up to 2 Pages for Auto comment. Only assets found in the seller's portfolio (its own, or shared with it). */
 export async function saveMetaChoices(input: z.input<typeof choicesInput>): Promise<ActionResult> {
   return run(async () => {
     const u = await seller();
     const d = choicesInput.parse(input);
     const db = feederDb();
-    const { data: assets } = await db.from("meta_assets").select("kind, asset_id, status, for_comments").eq("user_id", u.id);
-    const usable = (kind: string, id: string) => (assets ?? []).some((a) => a.kind === kind && a.asset_id === id && a.status !== "gone");
-    if (d.ad_accounts.some((id) => !usable("ad_account", id)) || (d.ads_page && !usable("page", d.ads_page)) || d.comment_pages.some((id) => !usable("page", id))) {
+    const { data: assets } = await db.from("meta_assets").select("kind, asset_id, name, status, for_comments, info").eq("user_id", u.id);
+    const find = (kind: string, id: string) => (assets ?? []).find((a) => a.kind === kind && a.asset_id === id && a.status !== "gone");
+    if (d.ad_accounts.some((id) => !find("ad_account", id)) || (d.ads_page && !find("page", d.ads_page)) || d.comment_pages.some((id) => !find("page", id))) {
       return { ok: false, message: "Something you picked isn't in your Business portfolio any more. Press Check again." };
     }
+    // A Page shared without the right tasks can't do that job (can = what the System User may do; missing = not known, allowed).
+    const can = (id: string, what: "ads" | "comments") => (find("page", id)?.info as { can?: Record<string, boolean> } | undefined)?.can?.[what] !== false;
+    if (u.autopublish && d.ads_page && !can(d.ads_page, "ads")) return { ok: false, message: `${find("page", d.ads_page)?.name ?? "That Page"} can't run ads for you: it needs "Create ads" access.` };
+    const noModerate = u.comments ? d.comment_pages.find((id) => !can(id, "comments")) : undefined;
+    if (noModerate) return { ok: false, message: `${find("page", noModerate)?.name ?? "That Page"} can't answer comments for you: it needs "Moderate" access.` };
     if (u.autopublish) {
       const chosen = new Set(d.ad_accounts);
       const def = d.default_ad_account && chosen.has(d.default_ad_account) ? d.default_ad_account : d.ad_accounts[0] ?? null;

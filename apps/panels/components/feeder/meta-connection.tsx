@@ -20,7 +20,15 @@ export type MetaAsset = {
   kind: "ad_account" | "page";
   asset_id: string;
   name: string | null;
-  info: { currency?: string | null; timezone?: string | null; instagram?: { id: string; username: string | null } | null };
+  info: {
+    currency?: string | null;
+    timezone?: string | null;
+    instagram?: { id: string; username: string | null } | null;
+    /** Set when another portfolio owns it and shared it with the seller's (name may be unknown). */
+    owner?: { id: string | null; name: string | null } | null;
+    /** Pages: what the System User may do there (missing = not known, allowed). */
+    can?: { ads: boolean; comments: boolean };
+  };
   for_autopublish: boolean;
   for_comments: boolean;
   is_default: boolean;
@@ -48,6 +56,12 @@ function Ready({ label, lacks, extra }: { label: string; lacks: string[]; extra?
       </span>
     </li>
   );
+}
+
+/** "Shared by X": an asset another portfolio owns and shared with the seller's portfolio. */
+function SharedBy({ owner }: { owner: MetaAsset["info"]["owner"] }) {
+  if (!owner) return null;
+  return <Badge tone="neutral">Shared by {owner.name ?? "another portfolio"}</Badge>;
 }
 
 /** Connections → Facebook: the seller's own Business portfolio, its ad accounts (Autopublish) and Pages (Autopublish, Auto comment). */
@@ -101,7 +115,7 @@ export function MetaConnection({ conn, assets, owns, lacks }: Props) {
             <p className="type-small text-ink-muted">
               {conn
                 ? `${conn.business_name ?? "Business portfolio"} · ID ${conn.business_id} · token ••••${conn.token_last4 ?? ""}${conn.token_user ? ` (${conn.token_user})` : ""}`
-                : "Connect it once. Retexia only uses the ad accounts and Pages that this portfolio owns."}
+                : "Connect it once. Retexia uses this portfolio's ad accounts and Pages, and the ones other portfolios shared with it."}
             </p>
           </div>
           {conn ? (
@@ -134,7 +148,7 @@ export function MetaConnection({ conn, assets, owns, lacks }: Props) {
               </li>
               <li>
                 <span className="text-ink">Users → System users → Add</span> (Admin). Then <span className="text-ink">Assign assets</span>:
-                {owns.autopublish ? " your ad accounts (Manage campaigns) and" : ""} your Pages ({owns.autopublish ? "Create ads, Leads, " : ""}Moderate{owns.comments ? ", Messages" : ""}).
+                {owns.autopublish ? " your ad accounts (Manage campaigns) and" : ""} your Pages ({owns.autopublish ? "Create ads, Leads, " : ""}Moderate{owns.comments ? ", Messages" : ""}). Ad accounts and Pages another portfolio shared with yours are listed there too: assign them the same way.
               </li>
               <li>
                 <span className="text-ink">Generate new token</span> (your Meta app, expiry: Never) with these permissions:
@@ -190,7 +204,9 @@ export function MetaConnection({ conn, assets, owns, lacks }: Props) {
                     <li key={a.asset_id} className="flex flex-wrap items-center gap-3 px-3 py-2">
                       <input type="checkbox" className="size-4 accent-[var(--rx-brand)]" checked={use.has(a.asset_id)} aria-label={`Use ${a.name}`} onChange={() => setUse(toggle(use, a.asset_id))} />
                       <div className="flex min-w-0 flex-1 flex-col">
-                        <span className="type-label text-ink">{a.name}</span>
+                        <span className="flex flex-wrap items-center gap-2 type-label text-ink">
+                          {a.name} <SharedBy owner={a.info.owner} />
+                        </span>
                         <span className="type-small text-ink-muted">
                           act_{a.asset_id}{a.info.currency ? ` · ${a.info.currency}` : ""}{a.info.timezone ? ` · ${a.info.timezone}` : ""}
                         </span>
@@ -204,7 +220,7 @@ export function MetaConnection({ conn, assets, owns, lacks }: Props) {
                   ))}
                 </ul>
               ) : (
-                <p className="type-small text-warning">No ad account of this portfolio reaches the token yet: assign them to the System User and generate the token again.</p>
+                <p className="type-small text-warning">No ad account reaches the token yet: assign your ad accounts (and shared ones) to the System User and generate the token again.</p>
               )}
             </div>
           ) : null}
@@ -221,20 +237,23 @@ export function MetaConnection({ conn, assets, owns, lacks }: Props) {
                 {pages.map((p) => (
                   <li key={p.asset_id} className="flex flex-wrap items-center gap-3 px-3 py-2">
                     <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="type-label text-ink">{p.name}</span>
+                      <span className="flex flex-wrap items-center gap-2 type-label text-ink">
+                        {p.name} <SharedBy owner={p.info.owner} />
+                      </span>
                       <span className="type-small text-ink-muted">
                         ID {p.asset_id}{p.info.instagram ? ` · Instagram @${p.info.instagram.username ?? p.info.instagram.id}` : ""}
                       </span>
+                      {p.problem ? <span className="type-small text-warning">{p.problem}</span> : null}
                     </div>
                     {owns.autopublish ? (
                       <label className="flex items-center gap-1.5 type-small text-ink-muted">
-                        <input type="radio" name="ads-page" className="accent-[var(--rx-brand)]" checked={adsPage === p.asset_id} onChange={() => setAdsPage(p.asset_id)} />
+                        <input type="radio" name="ads-page" className="accent-[var(--rx-brand)]" checked={adsPage === p.asset_id} disabled={p.info.can?.ads === false} onChange={() => setAdsPage(p.asset_id)} />
                         Ads Page
                       </label>
                     ) : null}
                     {owns.comments ? (
                       <label className="flex items-center gap-1.5 type-small text-ink-muted">
-                        <input type="checkbox" className="size-4 accent-[var(--rx-brand)]" checked={comments.has(p.asset_id)} onChange={() => setComments(toggle(comments, p.asset_id, 2))} />
+                        <input type="checkbox" className="size-4 accent-[var(--rx-brand)]" checked={comments.has(p.asset_id)} disabled={p.info.can?.comments === false} onChange={() => setComments(toggle(comments, p.asset_id, 2))} />
                         Auto comment
                       </label>
                     ) : null}
@@ -242,7 +261,7 @@ export function MetaConnection({ conn, assets, owns, lacks }: Props) {
                 ))}
               </ul>
             ) : (
-              <p className="type-small text-warning">No Page of this portfolio reaches the token yet: assign your Pages to the System User and generate the token again.</p>
+              <p className="type-small text-warning">No Page reaches the token yet: assign your Pages (and shared ones) to the System User and generate the token again.</p>
             )}
           </div>
 
