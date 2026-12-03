@@ -37,10 +37,10 @@ update public.packages k
        badge = null, cta_label = v.cta, fine_print = v.fine, updated_at = now()
   from public.products p,
        (values
-         ('bulk-import-v2', 1900.00, 19000.00, 'Get Bulk create', 'LKR 1,900 a month, or LKR 19,000 a year (2 months free).'),
-         ('autopublish',    3400.00, 34000.00, 'Get Autopublish', 'LKR 3,400 a month, or LKR 34,000 a year (2 months free).'),
-         ('auto-comment',   2900.00, 29000.00, 'Get Auto comment', 'LKR 2,900 a month, or LKR 29,000 a year (2 months free). Includes 1,200 AI answers a month; after that your backup replies answer.'),
-         ('lingo-feeder',   5900.00, 59000.00, 'Get Lingo Feeder', 'LKR 5,900 a month, or LKR 59,000 a year (2 months free).')
+         ('bulk-import-v2', 1900.00, 19000.00, 'Get Bulk create', null),
+         ('autopublish',    3400.00, 34000.00, 'Get Autopublish', null),
+         ('auto-comment',   2900.00, 29000.00, 'Get Auto comment', 'Auto comment includes 1,200 AI answers a month; after that your backup replies answer until the 1st.'),
+         ('lingo-feeder',   5900.00, 59000.00, 'Get Lingo Feeder', null)
        ) as v(slug, m, y, cta, fine)
  where p.id = k.product_id and p.slug = 'feeder' and k.slug = v.slug;
 
