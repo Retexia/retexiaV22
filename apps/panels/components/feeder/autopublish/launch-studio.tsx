@@ -1,6 +1,6 @@
 "use client";
 
-import { createBrowserClient } from "@retexia/supabase/browser";
+import { supabaseEnv } from "@retexia/supabase";
 import { Alert, Badge, Button, Card, Field, Input, Select, Textarea } from "@retexia/ui";
 import { CheckCircle2, CircleAlert, FileVideo, ImageIcon, LoaderCircle, Rocket, Upload, X } from "lucide-react";
 import Link from "next/link";
@@ -15,6 +15,7 @@ import {
   CTAS,
   fillCopy,
   mainBudget,
+  MAX_CREATIVE_MB,
   MAX_CREATIVES,
   money,
   PLATFORM_LONG,
@@ -25,6 +26,7 @@ import {
   type Platform,
   type TemplateData,
 } from "@/lib/feeder/autopublish/plan";
+import { resumableUpload, uploadErrorMessage, type ResumableUpload } from "@/lib/storage/resumable-upload";
 
 export type StudioTemplate = { id: string; data: TemplateData };
 export type StudioProduct = { product_id: number; name: string; form_names: string[]; price: number; details?: string | null; about?: string | null };
@@ -54,6 +56,8 @@ type Item = {
   height: number | null;
   duration: number | null;
   status: "uploading" | "done" | "error";
+  /** 0…100 while uploading. */
+  progress: number;
   path: string | null;
   error: string | null;
 };
@@ -170,7 +174,7 @@ export function LaunchStudio({
   );
   const [formName, setFormName] = useState(d0.formName ?? (products.length === 1 ? (products[0]!.form_names[0] ?? products[0]!.name) : ""));
   const [items, setItems] = useState<Item[]>(() =>
-    (d0.creatives ?? []).map((c) => ({ id: crypto.randomUUID(), file: null, mime: c.mime, size: c.size, name: c.name, kind: c.kind, preview: c.preview, width: c.width, height: c.height, duration: c.duration, status: "done" as const, path: c.path, error: null })),
+    (d0.creatives ?? []).map((c) => ({ id: crypto.randomUUID(), file: null, mime: c.mime, size: c.size, name: c.name, kind: c.kind, preview: c.preview, width: c.width, height: c.height, duration: c.duration, status: "done" as const, progress: 100, path: c.path, error: null })),
   );
   const [o, setO] = useState<Overrides>(d0.o ?? {});
   const [metaForm, setMetaForm] = useState(d0.metaForm ?? "");
@@ -216,6 +220,11 @@ export function LaunchStudio({
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const uploads = useRef(new Map<string, ResumableUpload>());
+  useEffect(() => {
+    const jobs = uploads.current;
+    return () => jobs.forEach((j) => j.abort());
+  }, []);
 
   const tpl = templates.find((t) => t.id === templateId)?.data ?? null;
   const product = products.find((p) => p.product_id === productId) ?? null;
@@ -280,14 +289,14 @@ export function LaunchStudio({
         toast.error(`${file.name}: use MP4 / MOV videos or JPG / PNG images.`);
         continue;
       }
-      if (file.size > 200 * 1024 * 1024) {
-        toast.error(`${file.name} is over 200 MB.`);
+      if (file.size > MAX_CREATIVE_MB * 1024 * 1024) {
+        toast.error(`${file.name} is over ${MAX_CREATIVE_MB} MB.`);
         continue;
       }
       const id = crypto.randomUUID();
       const url = URL.createObjectURL(file);
       const meta = await readMeta(file, url);
-      const item: Item = { id, file, mime: file.type, size: file.size, name: file.name.replace(/\.[^.]+$/, "").slice(0, 120), kind, preview: url, ...meta, status: "uploading", path: null, error: null };
+      const item: Item = { id, file, mime: file.type, size: file.size, name: file.name.replace(/\.[^.]+$/, "").slice(0, 120), kind, preview: url, ...meta, status: "uploading", progress: 0, path: null, error: null };
       setItems((x) => [...x, item]);
       void upload(item);
     }
@@ -298,9 +307,33 @@ export function LaunchStudio({
     if (!item.file) return;
     const r = await createUpload({ name: item.file.name, type: item.file.type, size: item.file.size });
     if (!r.ok || !r.data) return set({ status: "error", error: r.ok ? "Upload failed" : r.message });
-    const { error } = await createBrowserClient().storage.from("autopublish").uploadToSignedUrl(r.data.path, r.data.token, item.file, { contentType: item.file.type });
-    if (error) return set({ status: "error", error: "Upload failed. Remove it and add it again." });
-    set({ status: "done", path: r.data.path });
+    const { url, anonKey } = supabaseEnv();
+    const job = resumableUpload({
+      supabaseUrl: url,
+      anonKey,
+      bucket: "autopublish",
+      path: r.data.path,
+      token: r.data.token,
+      file: item.file,
+      onProgress: (f) => set({ progress: Math.floor(f * 100) }),
+    });
+    uploads.current.set(item.id, job);
+    try {
+      await job.done;
+      set({ status: "done", progress: 100, path: r.data.path });
+    } catch (e) {
+      if (!uploads.current.has(item.id)) return; // removed while uploading
+      set({ status: "error", error: uploadErrorMessage(e, item.file.name, MAX_CREATIVE_MB) });
+    } finally {
+      uploads.current.delete(item.id);
+    }
+  }
+
+  /** Stops a running upload when its file is removed or the page closes. */
+  function stopUpload(id: string) {
+    const job = uploads.current.get(id);
+    uploads.current.delete(id);
+    job?.abort();
   }
 
   async function launch() {
@@ -459,7 +492,7 @@ export function LaunchStudio({
           >
             <Upload aria-hidden size={22} strokeWidth={1.5} className="text-ink-muted" />
             <p className="type-body text-ink">Drop up to {MAX_CREATIVES} videos (MP4, MOV) or images (JPG, PNG)</p>
-            <p className="type-small text-ink-muted">Up to 200 MB each. Tall 9:16 videos work everywhere.</p>
+            <p className="type-small text-ink-muted">Up to {MAX_CREATIVE_MB} MB each. Tall 9:16 videos work everywhere.</p>
             <Button variant="secondary" size="sm" onClick={() => input.current?.click()} disabled={items.length >= MAX_CREATIVES}>
               Choose files
             </Button>
@@ -492,6 +525,7 @@ export function LaunchStudio({
                         <button
                           type="button"
                           onClick={() => {
+                            stopUpload(c.id);
                             URL.revokeObjectURL(c.preview);
                             setItems((x) => x.filter((y) => y.id !== c.id));
                           }} className="rounded-full p-1 text-ink-muted hover:text-ink focus-visible:focus-ring">
@@ -505,9 +539,17 @@ export function LaunchStudio({
                         {c.duration ? ` · ${c.duration}s` : ""} · {(c.size / 1024 / 1024).toFixed(1)} MB
                       </p>
                       {c.status === "uploading" ? (
-                        <p className="flex items-center gap-1.5 type-small text-brand">
-                          <LoaderCircle aria-hidden size={14} className="animate-spin" /> Uploading…
-                        </p>
+                        <div className="flex flex-col gap-1">
+                          <p className="flex items-center gap-1.5 type-small text-brand">
+                            <LoaderCircle aria-hidden size={14} className="animate-spin" /> Uploading… <span className="tabular-nums">{c.progress}%</span>
+                            <span className="text-ink-muted tabular-nums">
+                              · {((c.size * c.progress) / 100 / 1024 / 1024).toFixed(1)} / {(c.size / 1024 / 1024).toFixed(1)} MB
+                            </span>
+                          </p>
+                          <div role="progressbar" aria-label={`Uploading ${c.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={c.progress} className="h-1.5 w-full overflow-hidden rounded-full bg-surface-sunk">
+                            <div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${c.progress}%` }} />
+                          </div>
+                        </div>
                       ) : c.status === "error" ? (
                         <p className="type-small text-danger">{c.error}</p>
                       ) : (

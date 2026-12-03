@@ -209,6 +209,8 @@ export const COUNTRIES: { value: string; label: string }[] = [
 /** Platform text limits (characters). */
 export const LIMITS = { primary_text: 2000, headline: 255, description: 255, tiktok_text: 100, name: 120 };
 export const MAX_CREATIVES = 10;
+/** Largest video / image a seller can add (TikTok's video limit; Meta allows more). Storage bucket "autopublish" matches (0055). */
+export const MAX_CREATIVE_MB = 500;
 export const MAX_ADSETS_PER_LAUNCH = 50;
 export const MAX_ADS_PER_ADSET = 50;
 export const MAX_AUDIENCES = 5;

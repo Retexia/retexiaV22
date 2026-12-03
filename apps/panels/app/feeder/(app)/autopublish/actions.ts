@@ -13,6 +13,7 @@ import {
   applyOverrides,
   checkTemplate,
   compile,
+  MAX_CREATIVE_MB,
   money,
   PLATFORM_LABEL,
   readTemplate,
@@ -312,7 +313,7 @@ export async function deleteTemplate(input: { id: string }): Promise<ActionResul
 // Uploads (straight to private Storage with a one-time signed link)
 // ---------------------------------------------------------------------------
 
-const MAX_BYTES = 200 * 1024 * 1024;
+const MAX_BYTES = MAX_CREATIVE_MB * 1024 * 1024;
 const TYPES: Record<string, "video" | "image"> = { "video/mp4": "video", "video/quicktime": "video", "image/jpeg": "image", "image/png": "image" };
 
 export async function createUpload(input: { name: string; type: string; size: number }): Promise<ActionResult<{ path: string; token: string }>> {
@@ -320,7 +321,7 @@ export async function createUpload(input: { name: string; type: string; size: nu
     const u = await user();
     const d = z.object({ name: z.string().min(1).max(200), type: z.string().max(60), size: z.number().int().positive() }).parse(input);
     if (!TYPES[d.type]) return { ok: false, message: `${d.name}: use an MP4 or MOV video, or a JPG or PNG image.` };
-    if (d.size > MAX_BYTES) return { ok: false, message: `${d.name} is over 200 MB. Export a smaller file.` };
+    if (d.size > MAX_BYTES) return { ok: false, message: `${d.name} is over ${MAX_CREATIVE_MB} MB. Export a smaller file.` };
     const safe = d.name.normalize("NFKD").replace(/[^\w.-]+/g, "-").replace(/-+/g, "-").slice(-80) || "file";
     const path = `${u.id}/${randomUUID()}-${safe}`;
     const { data, error } = await feederDb().storage.from(BUCKET).createSignedUploadUrl(path);
