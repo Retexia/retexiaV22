@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { cancelUpload, completeUpload, createUpload, submitLaunch } from "@/app/feeder/(app)/autopublish/actions";
+import { cancelUpload, completeUpload, createUpload, diagnoseUpload, submitLaunch } from "@/app/feeder/(app)/autopublish/actions";
 import { clearDraft, saveDraft } from "@/app/feeder/(app)/drafts/actions";
 import {
   applyOverrides,
@@ -336,7 +336,13 @@ export function LaunchStudio({
       set({ status: "done", progress: 100, path: t.path });
     } catch (e) {
       if (!uploads.current.has(item.id)) return; // removed while uploading
-      set({ status: "error", error: uploadErrorMessage(e, item.file.name, MAX_CREATIVE_MB) });
+      let error = uploadErrorMessage(e, item.file.name, MAX_CREATIVE_MB);
+      // R2's refusals reach the browser as "network": ask the server for the real reason.
+      if (t.mode === "r2" && e instanceof UploadError && e.kind === "network") {
+        const why = await diagnoseUpload({ path: t.path, uploadId: t.uploadId });
+        if (why.ok && why.data) error = why.data.reason;
+      }
+      set({ status: "error", error });
     } finally {
       uploads.current.delete(item.id);
     }

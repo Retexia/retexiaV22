@@ -31,7 +31,7 @@ import { feederDb } from "@/lib/feeder/db";
 import { forgetToken, metaReachable } from "@/lib/feeder/meta-connection";
 import { refresh } from "@/lib/feeder/meta-portfolio";
 import { adsConnectionUser } from "@/lib/feeder/shared";
-import { abortMultipart, completeMultipart, head, partUrls, r2Ready, remove as removeObject, startMultipart } from "@/lib/storage/r2";
+import { abortMultipart, completeMultipart, head, partUrls, probePart, r2Ready, remove as removeObject, startMultipart } from "@/lib/storage/r2";
 import { addDays, localDate, zonedToUtc } from "@/lib/time";
 
 const done = <T,>(message: string, data?: T): ActionResult<T> => {
@@ -384,6 +384,25 @@ export async function completeUpload(input: { path: string; uploadId: string; si
       return { ok: false, message: "Upload didn't arrive complete. Remove it and add it again." };
     }
     return { ok: true };
+  });
+}
+
+/**
+ * An R2 upload the browser couldn't send: find out why (R2's own reason, or the
+ * bucket's CORS) so the seller and Vercel logs say what to fix.
+ */
+export async function diagnoseUpload(input: { path: string; uploadId: string }): Promise<ActionResult<{ reason: string }>> {
+  return run(async () => {
+    const u = await user();
+    const d = r2Target.parse(input);
+    if (!d.path.startsWith(`${u.id}/r2/`)) throw new AccessError("This upload doesn't belong to this account.");
+    const why = await probePart(d.path, d.uploadId);
+    await abortMultipart(d.path, d.uploadId);
+    const reason = why
+      ? `Cloud storage refused the upload (${why}). Tell Retexia support.`
+      : "Upload stopped. If your internet is fine, the R2 bucket's CORS is blocking this site (it must allow it and expose ETag): tell Retexia support.";
+    console.error(`[autopublish] r2 upload blocked for ${d.path}: ${why ?? "CORS (server PUT works)"}`);
+    return { ok: true, data: { reason } };
   });
 }
 

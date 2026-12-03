@@ -126,5 +126,17 @@ export async function remove(key: string): Promise<boolean> {
   return Boolean(r && (r.ok || r.status === 404));
 }
 
+/**
+ * Why R2 refuses a part (its error replies carry no CORS header, so the browser
+ * only sees "network error"): sends 1 byte to part 1 from the server and reads
+ * R2's answer. null = R2 accepted it, so the browser side (CORS) is the problem.
+ */
+export async function probePart(key: string, uploadId: string): Promise<string | null> {
+  const r = await fetch(presign("PUT", key, { partNumber: "1", uploadId }, 300), { method: "PUT", body: "x" }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }));
+  if (r.ok) return null;
+  const body = await r.text();
+  return `${tag(body, "Code") ?? `HTTP ${r.status}`}: ${tag(body, "Message") ?? body.slice(0, 160)}`;
+}
+
 /** A private download link (Meta / TikTok fetch the video from it; the panel previews it). */
 export const downloadUrl = (key: string, seconds = 3600) => presign("GET", key, {}, seconds);
