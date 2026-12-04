@@ -14,6 +14,7 @@ await db.exec(seed);
 const q = async (sql, params) => (await db.query(sql, params)).rows;
 const one = async (sql, params) => (await q(sql, params))[0];
 const rpc = async (fn, p) => (await as("service_role", null, `select lingo_feeder.${fn}($1::jsonb) as r`, [JSON.stringify(p)])).rows[0].r;
+const rpc0 = async (fn, args) => (await as("service_role", null, `select lingo_feeder.${fn}(${args.map((_, i) => `$${i + 1}`).join(", ")}) as r`, args)).rows[0].r;
 
 // Package rows need the Feeder product: add it and run 0039 again (it must be safe to re-run).
 await q(`insert into public.products (slug, code, name, short_name, status) values ('feeder', 'FDR', 'Retexia Feeder', 'Feeder', 'live') on conflict (slug) do nothing`);
@@ -22,6 +23,7 @@ await db.exec(readFileSync(new URL("../supabase/migrations/0042_lingo_feeder_det
 await db.exec(readFileSync(new URL("../supabase/migrations/0043_lingo_feeder_human.sql", import.meta.url), "utf8"));
 await db.exec(readFileSync(new URL("../supabase/migrations/0051_lingo_feeder_win_back_phone_orders.sql", import.meta.url), "utf8"));
 await db.exec(readFileSync(new URL("../supabase/migrations/0054_lingo_feeder_number_health.sql", import.meta.url), "utf8"));
+await db.exec(readFileSync(new URL("../supabase/migrations/0056_lingo_feeder_learning.sql", import.meta.url), "utf8"));
 // Follow-ups at any hour in tests.
 await q(`update lingo_feeder.settings set value = value || '{"followup_from": 0, "followup_to": 24}' where key = 'timing'`);
 
@@ -476,6 +478,18 @@ await expectError(() => as("authenticated", A, `select lingo_feeder.mark_blocked
 const persona = nodeSource("persona.js");
 ok(!/රසායනික දෙයක් නෑ/.test(persona) && (persona.match(/🙏/g) || []).length === 1 && /only if the facts say exactly that/.test(persona), "Lingo says \"100% natural / no chemicals\" only when the product's facts say so; no 🙏 in her examples");
 
+console.log("Lingo Feeder: Test connection subscribes the app and lists every app on the number");
+{
+  const seller = node({ ok: true, token: "EAAtest", phone_number_id: "123456789", waba_id: "987654321" });
+  const info = node({ id: "123456789", display_phone_number: "+94 77 000 0000", verified_name: "Kasun Stores", health_status: { can_send_message: "AVAILABLE" } });
+  const nodes = (sub, apps) => ({ "Panel Action": node({ action: "check" }), Seller: seller, "WA: Number Info": info, "WA: Subscribe App": node(sub), "WA: Subscribed Apps": node(apps) });
+  const two = { data: [{ whatsapp_business_api_data: { id: "1", name: "Retexia Lingo" } }, { whatsapp_business_api_data: { id: "2", name: "hela osu" } }] };
+  let [pr] = await run("panel_reply.js", {}, nodes({ success: true }, two));
+  ok(pr.reply.ok && pr.reply.subscribed === true && JSON.stringify(pr.reply.apps) === '["Retexia Lingo","hela osu"]', "two apps on one number are named (the panel warns: customers would get two replies)");
+  [pr] = await run("panel_reply.js", {}, nodes({ error: { code: 200, message: "Permissions error" } }, { data: [] }));
+  ok(pr.reply.subscribed === false && /Permissions error/.test(pr.reply.subscribe_error), "a failed subscribe is explained (missing permission on the token)");
+}
+
 console.log("Lingo Feeder: no health claims (Meta's Commerce Policy)");
 {
   const { claimOf, safeCard } = new Function(nodeSource("lib.js") + "\nreturn { claimOf, safeCard };")();
@@ -497,6 +511,65 @@ console.log("Lingo Feeder: no health claims (Meta's Commerce Policy)");
   const said = sentToWa.map((b) => (b.text || {}).body || (b.image || {}).caption || ((b.interactive || {}).body || {}).text || "").filter(Boolean);
   const bad = said.filter((t) => claimOf(t, allNames));
   ok(said.length > 20 && !bad.length, `nothing Lingo sent to WhatsApp in this whole test (${said.length} messages) makes a health claim${bad.length ? ": " + bad[0].slice(0, 100) : ""}`);
+}
+
+console.log("Lingo Feeder: learns from finished chats (0056)");
+{
+  await q(`update lingo_feeder.chats set last_msg_at = now() - interval '1 day' where not test`);
+  const batch = await rpc("bot_learn_batch", {});
+  const phones = (await q(`select phone from lingo_feeder.chats where not test`)).map((x) => x.phone);
+  const flat = JSON.stringify(batch.chats);
+  ok(batch.chats.length >= 1 && batch.chats.every((c) => /^[0-9a-f]{32}$/.test(c.ref) && c.turns.length), `finished chats where Lingo's AI or staff answered are picked (${batch.chats.length})`);
+  const leak = phones.find((ph) => flat.includes(ph) || flat.includes(ph.slice(-9))) || (flat.match(/.{0,40}\d{9,}.{0,10}/) || [])[0];
+  ok(!leak, `…without the customer's phone number anywhere (masked in SQL)${leak ? ": " + leak : ""}`);
+  ok(!flat.includes('"test-'), "test chats (Try Lingo) are never learned from");
+  const [built] = await run("build_learn.js", {}, { "Learn Batch": node(batch) });
+  const sent = JSON.stringify(built.req.messages);
+  const details = await q(`select name, address from lingo_feeder.orders where name is not null and address is not null and length(address) > 12`);
+  ok(details.length > 0 && details.every((d) => !sent.includes(d.address)) && /order details/.test(sent), "order details (names, addresses) never reach the reviewer");
+  ok(built.req.response_format.json_schema.strict && /ORDERED \(good\)|stopped replying|said no/.test(sent) && /NO HEALTH CLAIMS/.test(built.req.messages[0].content), "the reviewer sees each chat's outcome and the no-claims rule");
+
+  const lessons = [
+    { kind: "faq", product_id: GASTRIC, q: "kama kalin bonnada passe da?", a: "Kaemata passe bonna dr 😊 Dawasata pethi 1-2k.", lang: "sg", why: "asked twice in 2 chats", chats: 2 },
+    { kind: "faq", product_id: GASTRIC, q: "gastric eka hoda wenawada?", a: "Ow dr, gastric eka sampurnayenma suwa karanawa.", lang: "sg", why: "x", chats: 1 },
+    { kind: "faq", product_id: GASTRIC, q: "kochchara kal yanawada?", a: "Dawas 45k bonna ona dr.", lang: "sg", why: "x", chats: 1 },
+    { kind: "faq", product_id: 999999, q: "unknown product?", a: "x y z", lang: "en", why: "x", chats: 1 },
+    { kind: "style", product_id: 0, q: "Price asked twice", a: "When they ask the price twice, give the total with delivery and ask how many packs.", lang: "en", why: "3 chats went quiet", chats: 3 },
+  ];
+  const fake = { choices: [{ message: { content: JSON.stringify({ lessons }) } }], usage: { prompt_tokens: 9000, completion_tokens: 600, prompt_tokens_details: { cached_tokens: 0 } } };
+  const [read] = await run("read_lessons.js", {}, { "Build Learn Request": node(built), "OpenAI: Learn": node(fake) });
+  const held = read.p.lessons.filter((l) => l.held);
+  ok(read.p.lessons.length === 4 && held.length === 2 && held.some((l) => /health claim/.test(l.held)) && held.some((l) => /number not in the facts/.test(l.held)), `a lesson with a health claim or a made-up number is held back; one for an unknown product is dropped (${JSON.stringify(read.p.lessons.map((l) => l.held))})`);
+  const saved = await rpc("bot_save_lessons", read.p);
+  ok(saved.new === 2 && saved.held === 2 && saved.chats === batch.chats.length && saved.cost_usd > 0, `two lessons wait for approval, the chats are marked read, the run's cost is recorded (${JSON.stringify(saved)})`);
+  ok(!(await rpc("bot_learn_batch", {})).chats.length, "a chat is learned from only once");
+  const failed = await run("read_lessons.js", {}, { "Build Learn Request": node(built), "OpenAI: Learn": node({ error: { message: "Rate limit" } }) });
+  ok(!failed[0].p.refs.length && /Rate limit/.test(failed[0].p.error), "if the AI call fails, the chats are tried again the next night");
+  const again = await rpc("bot_save_lessons", { refs: [], lessons: [lessons[0]], model: "gpt-5.4-mini" });
+  ok(again.more === 1 && (await one(`select chats from lingo_feeder.lessons where q = $1`, [lessons[0].q])).chats === 4, "the same lesson again adds to its chat count instead of a duplicate");
+
+  const faq = await one(`select id from lingo_feeder.lessons where kind = 'faq' and status = 'pending'`);
+  const sty = await one(`select id from lingo_feeder.lessons where kind = 'style' and status = 'pending'`);
+  await expectError(() => as("authenticated", A, `select lingo_feeder.apply_lesson($1)`, [faq.id]), "a seller can't approve lessons", /permission denied/);
+  await expectError(() => as("authenticated", A, `select lingo_feeder.bot_save_lessons('{}'::jsonb)`), "…or save them", /permission denied/);
+  ok((await rpc0("apply_lesson", [faq.id, null, "Kaemata passe bonna dr 😊 Dawasata pethi 1-2k, wathura ekka."])).ok, "admin approves a FAQ (with an edited answer)");
+  ok((await rpc0("apply_lesson", [sty.id])).ok, "…and the style line");
+  const faqs = (await one(`select faqs from lingo_feeder.products where product_id = $1`, [GASTRIC])).faqs;
+  ok(faqs.some((f) => Number(f.lesson) === Number(faq.id) && /wathura ekka/.test(f.a)), "the FAQ is in the product (every seller)");
+  brainNext = [{ ...BLANK, intent: "question", lang: "sg", reply: "Kaemata passe bonna dr 😊" }];
+  await wh(A, "94779990002", text("Hello! Can I get more info on this?"), "Nimal", AD);
+  await wh(A, "94779990002", text("meka bonna hondama welawa mokakda?"));
+  const lastBrain = seenReq.filter((x) => x.task === "brain").pop().req;
+  const all = JSON.stringify(lastBrain.messages);
+  ok(all.includes("kama kalin bonnada passe da?") && /give the total with delivery/.test(lastBrain.messages[0].content), "Lingo's next answer uses the learned FAQ and style line");
+  ok((await rpc0("reject_lesson", [faq.id])).was === "approved" && !(await one(`select faqs from lingo_feeder.products where product_id = $1`, [GASTRIC])).faqs.some((f) => Number(f.lesson) === Number(faq.id)), "undo takes the FAQ out again");
+  ok((await rpc0("reject_lesson", [sty.id])).ok && !/give the total with delivery/.test(JSON.stringify((await one(`select value from lingo_feeder.settings where key = 'lingo_style'`)).value)), "…and the style line");
+  await q(`update lingo_feeder.settings set value = value || '{"auto_approve": true}' where key = 'learning'`);
+  const auto = await rpc("bot_save_lessons", { refs: [], lessons: [{ ...lessons[0], q: "pethi kiyak thiyenawada?", a: "Pethi 30k thiyenawa dr 😊" }, { ...lessons[4], a: "Always greet by first name once." }], model: "gpt-5.4-mini" });
+  ok(auto.auto === 1 && (await one(`select status from lingo_feeder.lessons where q = 'pethi kiyak thiyenawada?'`)).status === "approved" && (await one(`select status from lingo_feeder.lessons where a = 'Always greet by first name once.'`)).status === "pending", "auto-approve (if turned on) puts safe FAQs live at once; style lines still wait");
+  await q(`update lingo_feeder.settings set value = value || '{"auto_approve": false, "on": false}' where key = 'learning'`);
+  ok((await rpc("bot_learn_batch", {})).off === true, "learning can be turned off");
+  await q(`update lingo_feeder.settings set value = value || '{"on": true}' where key = 'learning'`);
 }
 
 console.log("Lingo Feeder: profit report");

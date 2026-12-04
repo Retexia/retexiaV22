@@ -1,10 +1,10 @@
 "use client";
 
-import { Button, Field, Input, Select, Switch } from "@retexia/ui";
+import { Badge, Button, Field, Input, Select, Switch, Textarea } from "@retexia/ui";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { checkLfPhotos, importLfCatalog, saveLfPrice, saveLfSettings, setLfSeller } from "./lingo-feeder-actions";
+import { approveLfLesson, checkLfPhotos, importLfCatalog, rejectLfLesson, saveLfLearning, saveLfPrice, saveLfSettings, setLfSeller } from "./lingo-feeder-actions";
 
 function useSave() {
   const router = useRouter();
@@ -130,5 +130,67 @@ export function CatalogImport({ disabled }: { disabled: boolean }) {
       <Button type="submit" variant="secondary" disabled={disabled || pending}>{pending ? "Working…" : "Import"}</Button>
       <Button type="button" variant="ghost" disabled={disabled || pending} onClick={() => save(() => checkLfPhotos())}>Check photos</Button>
     </form>
+  );
+}
+
+export type LessonView = {
+  id: number; kind: "faq" | "style"; product: string | null; q: string; a: string; lang: string | null; why: string | null; chats: number;
+  status: "pending" | "approved" | "rejected"; held: string | null;
+};
+
+/** One lesson: edit the question / answer, then approve or reject. Approved ones can be taken back. */
+export function LessonRow({ lesson, disabled }: { lesson: LessonView; disabled: boolean }) {
+  const [q, setQ] = useState(lesson.q);
+  const [a, setA] = useState(lesson.a);
+  const { pending, save } = useSave();
+  const live = lesson.status === "approved";
+  return (
+    <li className="flex flex-col gap-2 border-b border-line py-3 last:border-b-0">
+      <div className="flex flex-wrap items-center gap-2 type-small text-ink-muted">
+        <Badge tone={lesson.kind === "faq" ? "brand" : "neutral"}>{lesson.kind === "faq" ? "FAQ" : "Style"}</Badge>
+        {lesson.product ? <span className="text-ink">{lesson.product}</span> : <span>every product</span>}
+        <span>· seen in {lesson.chats} chat{lesson.chats === 1 ? "" : "s"}</span>
+        {lesson.why ? <span>· {lesson.why}</span> : null}
+      </div>
+      {live ? (
+        <div className="flex flex-col gap-1 type-small">
+          <p className="text-ink-muted">{lesson.q}</p>
+          <p className="text-ink">{lesson.a}</p>
+        </div>
+      ) : (
+        <div className="grid gap-2 md:grid-cols-2">
+          <Field label={lesson.kind === "faq" ? "Customer asks" : "Title"}><Input value={q} onChange={(e) => setQ(e.target.value)} disabled={disabled} /></Field>
+          <Field label={lesson.kind === "faq" ? "Lingo answers" : "Instruction for Lingo"}><Textarea rows={2} value={a} onChange={(e) => setA(e.target.value)} disabled={disabled} /></Field>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {live ? (
+          <Button size="sm" variant="ghost" disabled={disabled || pending} onClick={() => save(() => rejectLfLesson({ id: lesson.id }))}>Take back</Button>
+        ) : (
+          <>
+            <Button size="sm" disabled={disabled || pending} onClick={() => save(() => approveLfLesson({ id: lesson.id, q, a }))}>Approve</Button>
+            <Button size="sm" variant="ghost" disabled={disabled || pending} onClick={() => save(() => rejectLfLesson({ id: lesson.id }))}>Reject</Button>
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
+
+export function LearningSwitches({ value, disabled }: { value: { on?: boolean; auto_approve?: boolean; model?: string; batch?: number }; disabled: boolean }) {
+  const [v, setV] = useState({ on: value.on !== false, auto_approve: value.auto_approve === true, model: value.model ?? "gpt-5.4-mini", batch: String(value.batch ?? 30) });
+  const { pending, save } = useSave();
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Switch checked={v.on} onCheckedChange={(x) => setV({ ...v, on: x })} disabled={disabled} label="Learn from chats every night" description="Finished chats where Lingo's AI or your staff answered (each chat once)." />
+        <Switch checked={v.auto_approve} onCheckedChange={(x) => setV({ ...v, auto_approve: x })} disabled={disabled} label="Put new FAQs live without my approval" description="Only FAQs that passed the health-claim and number checks. Style lines always wait." />
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Reviewer model" className="w-44"><Input value={v.model} onChange={(e) => setV({ ...v, model: e.target.value })} disabled={disabled} /></Field>
+        <Field label="Chats per night" className="w-32"><Input type="number" min={1} max={60} value={v.batch} onChange={(e) => setV({ ...v, batch: e.target.value })} disabled={disabled} /></Field>
+        <Button size="sm" variant="secondary" disabled={disabled || pending} onClick={() => save(() => saveLfLearning({ ...v, batch: v.batch }))}>Save</Button>
+      </div>
+    </div>
   );
 }

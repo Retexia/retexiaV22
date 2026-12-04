@@ -4,7 +4,7 @@ import { Alert, Badge, Card, EmptyState } from "@retexia/ui";
 import { StatCard } from "@retexia/ui/admin";
 import { MessageCircle } from "lucide-react";
 import type { HubTabContext } from "../registry";
-import { CatalogImport, LfSellerControls, LfSettingsForm, PriceRow } from "./lingo-feeder-controls";
+import { CatalogImport, LearningSwitches, LessonRow, LfSellerControls, LfSettingsForm, PriceRow, type LessonView } from "./lingo-feeder-controls";
 
 type SellerRow = {
   user_id: string; business: string; status: string; budget: number | null; plan: string | null; billing_cycle: string | null; mrr_lkr: number; paid_lkr: number;
@@ -89,6 +89,26 @@ export async function FeederLingoFeederTab({ staff }: HubTabContext) {
   const byProvider = p.sellers.reduce<Record<string, number>>((acc, s) => { for (const [k, v] of Object.entries(s.ai_by_provider)) acc[k] = (acc[k] ?? 0) + Number(v); return acc; }, {});
   const byTask = p.sellers.reduce<Record<string, number>>((acc, s) => { for (const [k, v] of Object.entries(s.ai_by_task)) acc[k] = (acc[k] ?? 0) + Number(v); return acc; }, {});
   const verdict = a.price >= a.suggested ? "success" : a.price >= a.breakEvenWorst ? "warning" : "danger";
+
+  // What Lingo learned (0056): waiting lessons first, then the live ones (can be taken back).
+  const monthStart = new Date(p.from).toISOString();
+  const [{ data: pendingRows, error: learnError }, { data: liveRows }, { data: runs }, { data: learnCfg }, { count: heldCount }] = await Promise.all([
+    db.from("lessons").select("*").eq("status", "pending").order("chats", { ascending: false }).order("id").limit(40),
+    db.from("lessons").select("*").eq("status", "approved").order("decided_at", { ascending: false }).limit(15),
+    db.from("learn_runs").select("*").gte("created_at", monthStart).order("created_at", { ascending: false }),
+    db.from("settings").select("value").eq("key", "learning").maybeSingle(),
+    db.from("lessons").select("id", { count: "exact", head: true }).not("held", "is", null).gte("created_at", monthStart),
+  ]);
+  const lessonRows = [...(pendingRows ?? []), ...(liveRows ?? [])];
+  const pids = [...new Set(lessonRows.map((l) => l.product_id).filter(Boolean))];
+  const { data: pnames } = pids.length ? await db.from("products").select("product_id, name").in("product_id", pids) : { data: [] };
+  const view = (l: Record<string, unknown>): LessonView => ({
+    id: Number(l.id), kind: l.kind as "faq", q: String(l.q), a: String(l.a), lang: (l.lang as string) ?? null, why: (l.why as string) ?? null, chats: Number(l.chats),
+    status: l.status as "pending", held: (l.held as string) ?? null,
+    product: l.product_id ? ((pnames ?? []).find((x) => x.product_id === l.product_id)?.name ?? `#${l.product_id}`) : null,
+  });
+  const learnCost = (runs ?? []).reduce((s, r) => s + Number(r.cost_usd), 0);
+  const lastRun = (runs ?? [])[0];
 
   return (
     <div className="flex flex-col gap-6">
@@ -187,6 +207,28 @@ export async function FeederLingoFeederTab({ staff }: HubTabContext) {
           {p.unmatched_ads ? <p className="type-small text-warning">{p.unmatched_ads} ads have no product yet (sellers pick them in Products).</p> : null}
         </Card>
       </div>
+
+      <Card className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="type-h3 text-ink">What Lingo learned</h2>
+          <span className="type-small text-ink-muted">
+            {learnError
+              ? "Run migration 0056 and import n8n/lingo-feeder-learning.json"
+              : lastRun
+                ? `Last night ${ago(lastRun.created_at)}: ${lastRun.chats} chats read, ${lastRun.lessons} new${lastRun.error ? ` · failed: ${String(lastRun.error).slice(0, 80)}` : ""} · ${usd(learnCost, 3)} this month · ${heldCount ?? 0} held back (health claim or made-up number)`
+                : "No learning run yet (n8n runs it every night at 02:30)."}
+          </span>
+        </div>
+        <p className="type-small text-ink-muted">
+          Every night Lingo reads finished chats with how they ended (an order, a no, or the customer going quiet) and suggests better answers. Approved FAQs go into the product for every seller; style lines go into Lingo&apos;s style notes. Anything that makes a health claim or uses a number that isn&apos;t in the product facts is held back automatically.
+        </p>
+        <LearningSwitches value={(learnCfg?.value as { on?: boolean; auto_approve?: boolean; model?: string; batch?: number }) ?? {}} disabled={!canManage || !!learnError} />
+        {lessonRows.length ? (
+          <ul className="flex flex-col">{lessonRows.map((l) => <LessonRow key={`${l.id}-${l.status}`} lesson={view(l)} disabled={!canManage} />)}</ul>
+        ) : (
+          <p className="type-small text-ink-muted">Nothing to approve yet.</p>
+        )}
+      </Card>
 
       <Card className="flex flex-col gap-3">
         <h2 className="type-h3 text-ink">Problems (7 days)</h2>

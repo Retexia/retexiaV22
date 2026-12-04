@@ -1,0 +1,302 @@
+{
+  "name": "Retexia — Lingo Feeder (learning)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 2,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "id": "bcb858d9-4c0d-4db2-9d7b-cd47dc452476",
+      "name": "Every Night",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "33c2acf5-c6d6-40cb-8863-02baedaf1aa4",
+              "name": "SUPABASE_URL",
+              "value": "https://axommwxevnfpljroejmc.supabase.co",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "bc0f8b08-f9d1-453f-ac02-f9a80a4bec23",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        200
+      ],
+      "notes": "Edit SUPABASE_URL once",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.SUPABASE_URL }}/rest/v1/rpc/bot_learn_batch",
+        "options": {
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Profile",
+              "value": "lingo_feeder"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p: {} }) }}"
+      },
+      "id": "6be85afe-a91e-45fa-887f-b70e3d825752",
+      "name": "Learn Batch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "xvQ5StLBnNSq7MY2",
+          "name": "Supabase service key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "notes": "Finished chats not read yet (phones masked)",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lingo Feeder learning (nightly): finished chats → ONE OpenAI call that reviews them and proposes\n// lessons (a product FAQ or a style line). The outcome of each chat is the signal: an order is the\n// reward, a customer who went quiet or said no is the penalty. Names, addresses and phone numbers\n// never leave: phone numbers are masked in SQL, order details here. Nothing goes live without the\n// checks in \"Read Lessons\" and (unless auto_approve) approval in admin.\n// ---- Lingo Feeder shared helpers (copied into each Code node that says \"@include lib.js\") ----\nconst cut = (s, n) => { s = String(s == null ? '' : s); return Array.from(s).length > n ? Array.from(s).slice(0, n).join('') + '…' : s; };\nconst clip = (s, n) => Array.from(String(s == null ? '' : s)).slice(0, n).join('');\nconst has = v => v !== undefined && v !== null && String(v).trim() !== '';\nconst money = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });\n\n/** Lower case, no emojis / punctuation, single spaces: what the quick rules match against. */\nconst normalize = s => String(s || '').normalize('NFC').toLowerCase()\n  .replace(/\\p{Extended_Pictographic}/gu, ' ').replace(/[\\u{1F3FB}-\\u{1F3FF}\\u{FE0F}\\u{20E3}‍]/gu, '')\n  .replace(/[\\p{P}\\p{S}]/gu, ' ').replace(/\\s+/g, ' ').trim();\n\n/** A Sri Lankan mobile number → 0XXXXXXXXX (else ''). */\nconst localPhone = v => {\n  const d = String(v || '').replace(/\\D/g, '');\n  if (/^94\\d{9}$/.test(d)) return '0' + d.slice(2);\n  if (/^0\\d{9}$/.test(d)) return d;\n  if (/^[1-9]\\d{8}$/.test(d)) return '0' + d;\n  return '';\n};\n\n/** A WhatsApp profile name that looks like a first name (\"Nimal\", \"නිමල්\"), else ''. */\nconst NOT_NAMES = new Set(['shop', 'store', 'stores', 'official', 'online', 'mobile', 'phone', 'user', 'whatsapp', 'business', 'enterprises', 'lk', 'the', 'mr', 'mrs', 'miss', 'dr', 'hi', 'hello']);\nconst firstName = n => {\n  const w = String(n || '').replace(/[^A-Za-z඀-෿ ]+/g, ' ').trim().split(/\\s+/)[0] || '';\n  if (/^[A-Za-z]{2,20}$/.test(w) && !NOT_NAMES.has(w.toLowerCase())) return w[0].toUpperCase() + w.slice(1).toLowerCase();\n  if (/^[඀-෿]{2,20}$/.test(w)) return w;\n  return '';\n};\n\n/** Which style the customer writes in: si (Sinhala script) · sg (Singlish) · en, else keep prev. */\nconst SINGLISH = /\\b(kiyada|kiyd|kiyda|keyada|puluwan\\w*|pluwan\\w*|ona|oni|one|onee|mata|matath|eka|ekak|akak|dekak|dr|ganna|gnna|danna|denna|karanna|thiyenawa\\w*|thiyanawa\\w*|nadda|neda|nedda|nathi|na|naa|ow|owu|hari|mokak\\w*|kohom\\w*|koheda|kawad\\w*|wenawa\\w*|gena|ewanna|awanna|evanna|bonna|beheth|gedara\\w*|salli|ganan|gana|mila|dawas|kiyak|yanawa\\w*|enawa\\w*|ammala|lamai\\w*|ayata|walata|nam|thama|tama|aiyo|ayyo|aney|ane|ela|harida|denne|ganne|wage|witharada|witharai|puluwanda|onada)\\b/;\nconst ENGLISH = /\\b(how|what|when|where|which|is|are|can|could|do|does|please|want|need|send|my|the|your|price|much|deliver|order|thank|thanks|hello|available)\\b/;\nconst guessLang = (text, prev) => {\n  const s = String(text || '');\n  const si = (s.match(/[඀-෿]/g) || []).length;\n  const lat = (s.match(/[A-Za-z]/g) || []).length;\n  if (si >= 2 && si >= lat * 0.5) return 'si';\n  if (lat < 3) return prev;\n  const w = s.toLowerCase();\n  if (SINGLISH.test(w)) return 'sg';\n  if (ENGLISH.test(w) && w.split(/\\s+/).length >= 2) return 'en';\n  return prev;\n};\n\n/** Good morning / afternoon / evening / night key, Sri Lanka time. */\nconst greetKey = (d = new Date()) => {\n  const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Colombo', hour: 'numeric', hour12: false }).format(d)) % 24;\n  return h >= 4 && h < 12 ? 'greet_morning' : h >= 12 && h < 16 ? 'greet_afternoon' : h >= 16 && h < 20 ? 'greet_evening' : 'greet_night';\n};\n\n/** One text in the customer's style (Singlish → Sinhala text if no Singlish one), placeholders filled.\n *  With variants (settings.variants) a different wording is picked from turn to turn (seed). */\nconst hashOf = s => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };\nconst makeText = (texts, lang, variants = {}, seed = '') => (key, vals = {}) => {\n  const t = texts[key] || {};\n  const main = String(t[lang] || (lang === 'sg' ? t.si : '') || t.si || t.en || '');\n  const v = (variants || {})[key] || {};\n  const more = Array.isArray(v[lang]) ? v[lang] : [];\n  const pool = [main, ...more.filter(x => x && x !== main)].filter(Boolean);\n  const raw = pool.length > 1 && seed ? pool[hashOf(seed + '|' + key) % pool.length] : main;\n  return raw.replace(/\\{(\\w+)\\}/g, (x, k) => (k in vals ? String(vals[k] == null ? '' : vals[k]) : x))\n    .replace(/[ \\t]{2,}/g, ' ').replace(/ +([!?.,😊🙏👇])/g, ' $1').replace(/^ +| +$/gm, '').replace(/ ([!?.,])/g, '$1')\n    .replace(/\\n{3,}/g, '\\n\\n').trim();\n};\n\n/** A long chat reply → 2-3 short WhatsApp messages, split at sentence ends (like people text). */\nconst splitReply = r => {\n  const t = String(r || '').trim();\n  if (Array.from(t).length < 110) return [t];\n  const parts = t.split(/(?<=[.!?。])\\s+|\\n+/).map(x => x.trim()).filter(Boolean);\n  const out = [];\n  for (const x of parts) {\n    if (out.length && (Array.from(out[out.length - 1]).length < 35 || out.length >= 3 || /^\\p{Extended_Pictographic}+$/u.test(x))) out[out.length - 1] += ' ' + x;\n    else out.push(x);\n  }\n  return out.length ? out : [t];\n};\n\n/** The Click-to-WhatsApp pre-filled text (\"Hello! Can I get more info on this?\") and other openers. */\nconst PREFILL = /(can i get more info|more info(rmation)? (on|about) this|i('m| am) interested in this|tell me more about this|send me more info|වැඩි විස්තර ලබා ගත හැකිද|මට මේ ගැන (වැඩි )?විස්තර|මේ ගැන තව විස්තර)/i;\nconst OPENER = /^(hi+|hello+|hey+|helo+|hai+|ayubowan|ආයුබෝවන්|හායි|හලෝ|good (morning|evening|night|afternoon)|gm|ge|details|details please|more details|more info|info|wisthara|wistara|wisthara denna|විස්තර|විස්තර දෙන්න|විස්තර ඕන|price list)( dr| sir| miss| please| plz)?$|^.{0,60}(ගෙන්න ගන්න|ගෙන්නගන්න|ගෙන්වා ගන්න|genna ganna|gennaganna|genna ganne) ?(පුලුවන්ද|පුළුවන්ද|පුලුවන් ද|පුළුවන් ද|puluwanda|puluwan da|pluwanda)$/;\n\n/* ---- Health claims (Meta's Commerce Policy and Sri Lankan advertising rules) ----\n * A claim = a sentence that names an illness / body measure AND says the product changes it\n * (\"සීනි පාලනය කරනවා\", \"reduces cholesterol\", \"fat burn karanawa\"), or an absolute promise\n * (\"no side effects\", \"guaranteed\", \"permanent\", \"5 kg\"). Product names (\"Fat Burn Tablet\") and\n * safety advice (\"people under treatment for diabetes, ask your doctor\") are not claims.\n * claimOf(text, names) → what was found, or ''. Every reply Lingo writes and every product card is checked. */\n// Sinhala words are matched only at the start of a word (so \"සුව\" never matches inside \"පහසුවෙන්\").\nconst SI = '(?<![\\\\u0D80-\\\\u0DFF\\\\u200C\\\\u200D])';\nconst CLAIM_COND = new RegExp('\\\\b(diabet\\\\w*|sugar|glucose|cholesterol|colesterol|kolestarol|pressure|presha|hypertension|bp|fatty liver|liver|gastri\\\\w*|ulcers?|piles|ha?emorrhoids?|arthritis|joint pain|gout|obes\\\\w*|weight|fat|belly|tummy|kidney|heart|cancer|tumou?r|asthma|thyroid|varicose|veins?|migraine|headache|insomnia|infertil\\\\w*|impoten\\\\w*|erectile|sperm|eczema|psoriasis|infections?|inflammation|swelling|constipation|cough|sinus|symptoms?|disease|illness|pain|seeni|diyawadiya\\\\w*|wathaya|arshas|leda|rogaya|thalabaru\\\\w*|bada|badaya)\\\\b'\n  + '|' + SI + '(දියවැඩියා|සීනි|ග්ලූකෝස්|කොලෙස්ට|පීඩන|ප්‍රෙෂර්|ප්රෙෂර්|අක්මා|ලිවර්|ගැස්ට්|අජීර්ණ|බඩ දැවිල්ල|දැවිල්ල|අර්ශස්|පයිල්ස්|ආතරයිටිස්|සන්ධි|වාතය|වාත රෝග|තරබාරු|ස්ථූල|ශරීර බර|අධික බර|බර අඩු|බර පාලන|මේද|උදර|තෙල් තැන්පත්|වකුගඩු|හෘද|හදවත|පිළිකා|ඇදුම|තයිරොයිඩ්|නහර|වෙරිකෝස්|ඉරුවාරද|හිසරද|ලිංගික|ශුක්‍ර|රෝග|ලෙඩ|වේදනා|කැක්කුම|රුදාව|ආසාදන|ඉදිමුම|මලබද්ධ|කැස්ස|පීනස|සෙම(?!ි)|කැසීම|රෝග ලක්ෂණ)', 'iu');\nconst CLAIM_STRONG = new RegExp('\\\\b(cur(e|es|ed|ing)|heal\\\\w*|treat(s|ed|ing|ment)?|remed(y|ies)|control\\\\w*|reduc\\\\w*|lower(s|ed|ing)?|decreas\\\\w*|burn(s|ed|ing)?|melt\\\\w*|eliminat\\\\w*|remov\\\\w*|prevent\\\\w*|revers\\\\w*|reliev\\\\w*|dissolv\\\\w*|regulat\\\\w*|normali[sz]\\\\w*|manag(e|es|ed|ing|ement)|lose|loss|slim\\\\w*|fix\\\\w*|adu (karanawa|wenawa|karai|wei|karana|wena|kara)|palanaya\\\\w*|sanikala\\\\w*|suwa\\\\w*|nathi (karanawa|wenawa|karai|wei)|ain (karanawa|wenawa)|pahala (yanawa|danawa)|bahinawa|dahanaya\\\\w*)\\\\b'\n  + '|' + SI + '(සුව(?!පහසු|ඳ)|පාලන|අඩු කර|අඩු වෙ|අඩුවෙ|අඩු කිරීම|අඩු කරන|නැති කර|නැති වෙ|ඉවත් කර|දහනය|දියකර|සමනය|වළක්ව|නිවාරණ|ප්‍රතිකාර|ප්රතිකාර|බස්ස|යථා තත්ත්ව|සාමාන්‍ය මට්ටම|පලවා)', 'iu');\nconst CLAIM_SOFT = new RegExp('\\\\b(help(s|ed|ing)?|support(s|ed|ing)?|improv\\\\w*|boost\\\\w*|good for|works? for|wada karanawa|hondai|hodai|hoda (wenawa|karanawa)|udaw\\\\w*|udau\\\\w*)\\\\b'\n  + '|' + SI + '(සහාය|උපකාරී|උදව්|උදවු|හොඳයි|හොඳ වෙ|හොඳ කර|වැඩ කරනවා|සමබර)', 'iu');\nconst CLAIM_ABS = new RegExp('\\\\b(guarante\\\\w*|no side ?effects?|zero side ?effects?|without (any )?side ?effects?|side ?effects? (na|naa|nathi|naha|nehe)|athuru ?abadha?(yak|yakwath)? (na|naa|nathi|naha)|100 ?% (result|results|cure|wada|safe|effective)|permanent(ly)?|forever|sadahatama|nittawata|doctor (approved|recommended)|before (and|&) after|clinically proven|fda)\\\\b|\\\\d+\\\\s*(kg|kilo|කිලෝ)|(kg|kilo|කිලෝ)\\\\s*\\\\d+'\n  + '|' + SI + '(අතුරු ආබාධ(යක්)? (නෑ|නැත|නැහැ|නොමැත|රහිත)|සදහටම|නිට්ටාවට|ස්ථිරවම|සහතික කරනවා|වෛද්‍ය(වරුන්)? (අනුමත|නිර්දේශ)|සම්පූර්ණයෙන්ම (සුව|ආරක්ෂිත))|100%\\\\s*(ප්‍රතිඵල|සුව|ආරක්ෂිත)', 'iu');\n// Safety advice, never a claim: \"under treatment for…\", \"instead of your doctor's medicine\", \"if you take sugar medicine\".\nconst CLAIM_SAFE = /ප්‍රතිකාර (ලබන|ගන්නා|ගන්න|වෙනුවට|ගනිමින්)|ප්රතිකාර (ලබන|ගන්නා|ගන්න|වෙනුවට)|(medicine|insulin|බෙහෙත්?|ඖෂධ)[^.!?\\n]{0,30}වෙනුවට|under treatment|(beheth|medicine|බෙහෙත්) (bonawa|bonna|බොනවා|බොන)( nam| නම්)?|treatment (you|they) (take|get)/giu;\nconst DOCTOR = /doctor|dr\\.? ?\\w+ (gen|ge)|වෛද්‍ය|ඩොක්ටර්|දොස්තර/iu;\n/** A product name and the shorter ways people write it (\"Ayora Fat Burn Tablet\" → \"fat burn tablet\", \"ayora fat burn\"). */\nconst nameForms = n => {\n  const w = String(n || '').normalize('NFC').toLowerCase().replace(/[^\\p{L}\\p{M}\\p{N}\\s&+-]/gu, ' ').split(/\\s+/).filter(Boolean);\n  const out = new Set([w.join(' ')]);\n  // only forms with the brand (first word) or the kind (last word): \"fat burn\" alone is a claim, not a name\n  for (let i = 0; i < w.length; i++) for (let j = i + 2; j <= w.length; j++) if (i === 0 || j === w.length) out.add(w.slice(i, j).join(' '));\n  return [...out].filter(x => x.length >= 6).sort((a, b) => b.length - a.length);\n};\nfunction claimOf(text, names = []) {\n  let t = ' ' + String(text || '').normalize('NFC').toLowerCase().replace(/\\s+/g, ' ') + ' ';\n  for (const f of names.flatMap(nameForms)) t = t.split(f).join(' ');\n  t = t.replace(CLAIM_SAFE, ' ');\n  for (const s of t.split(/(?<=[.!?])\\s+|\\n+|•/u)) {\n    const a = CLAIM_ABS.exec(s);\n    if (a) return a[0].trim();\n    const c = CLAIM_COND.exec(s);\n    if (!c) continue;\n    const e = CLAIM_STRONG.exec(s) || (DOCTOR.test(s) ? null : CLAIM_SOFT.exec(s));\n    if (e) return `${e[0].trim()} + ${c[0].trim()}`;\n  }\n  return '';\n}\n/** A product's description card without health claims: lines that make a claim are left out, and a\n *  \"✅ *…:*\" heading whose points were all claims goes too. Ingredients, use, size, price and the\n *  precautions stay. */\nfunction safeCard(desc, names = []) {\n  const lines = String(desc || '').split('\\n');\n  const out = [];\n  let head = -1, kept = 0, helpHead = false;\n  const closeHead = () => { if (head >= 0 && !kept) out.splice(head, 1); head = -1; kept = 0; helpHead = false; };\n  for (const line of lines) {\n    const t = line.trim();\n    if (/^✅\\s*\\*[^*]+\\*\\s*$/u.test(t)) { closeHead(); head = out.length; helpHead = CLAIM_SOFT.test(t) || /භාවිතා (කළ හැක්කේ|කරන්නේ)/u.test(t); out.push(line); continue; }\n    if (head >= 0 && !/^[•\\-–]/.test(t)) closeHead();\n    if (t && (claimOf(t, names) || (head >= 0 && helpHead && claimOf(out[head] + ' ' + t.replace(/^[•\\-–]\\s*/u, ''), names)))) continue;\n    if (head >= 0 && t) kept++;\n    out.push(line);\n  }\n  closeHead();\n  return out.join('\\n').replace(/\\n{3,}/g, '\\n\\n').trim();\n}\nconst b = $('Learn Batch').first().json || {};\nconst chats = Array.isArray(b.chats) ? b.chats : [];\nif (b.off || !chats.length) return [];\nconst cfg = b.cfg || {};\nconst products = Array.isArray(b.products) ? b.products : [];\n\n// Order details (our details form, a lead form, a summary with their name and address) → one placeholder.\nconst DETAILS = /(👤|🏠|📍|📞|\\[phone\\]|නම\\s*[:：]|ලිපිනය|දුරකථන|\\bname\\s*[:：]|address\\s*[:：]|street address|full name|nama\\s*[:：]|lipinaya)/i;\n// A bare address or name typed after Lingo asked for details (\"No 7, Lake Road, Kandy\") has no label:\n// the customer's message right after a masked one is masked too, and so is anything that looks like an address.\nconst ADDRESS = /\\b(no|road|rd|lane|mawatha|mw|para|place|street|junction|watta|uyana|gama)\\b|පාර|මාවත|පටුමග|අංක|වත්ත|උයන|\\d+\\s*\\/\\s*\\d+|\\d.*,|,.*\\d/i;\nconst maskTurns = turns => {\n  let prevMasked = false;\n  return (turns || []).filter(x => x && x.t).map(x => {\n    const t = String(x.t).replace(/\\s+/g, ' ').trim();\n    const hide = DETAILS.test(t) || (x.r === 'c' && !/^\\[tapped/.test(t) && (prevMasked || ADDRESS.test(t)));\n    if (!/^\\[tapped/.test(t)) prevMasked = hide;\n    return { ...x, t: hide ? '[order details]' : t };\n  });\n};\nconst who = x => (x.r === 'c' ? 'Customer' : x.r === 's' ? 'Shop staff' : x.ai ? 'Lingo (AI)' : 'Lingo (fixed)');\nconst OUTCOME = { ordered: 'ORDERED (good)', not_interested: 'said no', no_reply: 'stopped replying', cancelled: 'cancelled the order' };\n\nconst chatText = chats.map((c, i) => [\n  `CHAT ${i + 1} · product ${c.product_id || 'unknown'} · outcome: ${OUTCOME[c.outcome] || c.outcome} · writes ${c.lang || 'si'}`,\n  ...maskTurns(c.turns).map(x => `${who(x)}: ${cut(x.t, 300)}`),\n].join('\\n')).join('\\n\\n');\n\nconst productText = products.map(p => [\n  `PRODUCT ${p.id}: ${p.name} · Rs. ${money(p.price)} + delivery Rs. ${money(p.delivery_fee)}`,\n  p.ingredients ? `Ingredients: ${p.ingredients}` : '',\n  p.how_to_use ? `How to use: ${p.how_to_use}` : '',\n  p.precautions ? `Precautions: ${p.precautions}` : '',\n  p.benefits ? `Customers ask about it for (never a promise): ${p.benefits}` : '',\n  ...(Array.isArray(p.faqs) ? p.faqs.slice(0, 25).map(f => (f && f.q ? `Known FAQ: ${f.q} → ${f.a}` : '')) : []),\n  ...(Array.isArray(p.pending) ? p.pending.map(q => `Already proposed: ${q}`) : []),\n].filter(Boolean).join('\\n')).join('\\n\\n');\n\nconst style = String(typeof b.style === 'string' ? b.style : '').trim();\nconst LEARN = `You coach Lingo, the WhatsApp sales assistant of Sri Lankan online shops (Ayurvedic, herbal and home products, cash on delivery). You read finished chats and decide what Lingo should learn so that next time more customers order. Each chat shows its OUTCOME: an order is good, a customer who stopped replying or said no is bad. Look at what Lingo said just before the customer ordered or went quiet.\n\nReturn JSON {\"lessons\": [...]} with at most 8 lessons, best first. Return an empty list if nothing is worth learning.\n- kind \"faq\": a question customers really ask about a product that Lingo answered badly (wrong, vague, repeated, \"we'll check\", the customer asked again or went quiet) or that the shop staff had to answer. q = the question in the customer's own words and style. a = the best short answer (1-2 short lines, the same language style as q: Sinhala script / Singlish / English, the way Lingo writes). When \"Shop staff\" answered it, use the staff's answer. product_id = the product it is about.\n- kind \"style\": a general way of answering that clearly worked or failed in several chats (e.g. \"when they ask the price twice, give the total with delivery and ask how many packs\"). q = a 3-6 word title, a = the instruction in one English sentence. product_id 0. At most 2.\n- why = one short English line: what happened in which chats. chats = in how many of these chats it came up.\n\nRULES (a lesson that breaks one is useless):\n- Only facts from PRODUCT. Never invent prices, discounts, numbers, ingredients, results, time frames or delivery promises.\n- NO HEALTH CLAIMS: never say or hint that a product cures, treats, controls, reduces, lowers, burns, prevents, relieves or helps an illness, a symptom or a body number (sugar, cholesterol, pressure, weight, fat, liver, gastritis, piles, joints, pain…), not even with \"may\" or \"supports\". No kilos, days-to-results, \"guaranteed\", \"permanent\", \"no side effects\". For \"will it work / lower my sugar\": everyone is different, keep the doctor's medicine and ask the doctor, then what it's made of and how it's used.\n- Never put a customer's name, phone number or address in a lesson. Never 🙏. Never claim Lingo is human.\n- Don't repeat a Known FAQ, something Already proposed, or what CURRENT STYLE NOTES already say.`;\n\nconst props = {\n  lessons: { type: 'array', items: { type: 'object', additionalProperties: false,\n    properties: { kind: { type: 'string', enum: ['faq', 'style'] }, product_id: { type: 'integer' }, q: { type: 'string' }, a: { type: 'string' },\n                  lang: { type: 'string', enum: ['si', 'sg', 'en'] }, why: { type: 'string' }, chats: { type: 'integer' } },\n    required: ['kind', 'product_id', 'q', 'a', 'lang', 'why', 'chats'] } },\n};\nconst model = String(cfg.model || 'gpt-5.4-mini');\nconst req = {\n  model,\n  messages: [\n    { role: 'system', content: LEARN },\n    { role: 'user', content: `${productText || 'PRODUCTS: none known'}\\n\\nCURRENT STYLE NOTES:\\n${style || '-'}${(b.style_pending || []).length ? '\\nAlready proposed style: ' + b.style_pending.join(' | ') : ''}\\n\\n${chatText}` },\n  ],\n  response_format: { type: 'json_schema', json_schema: { name: 'lingo_lessons', strict: true, schema: { type: 'object', additionalProperties: false, properties: props, required: ['lessons'] } } },\n  max_completion_tokens: 2500,\n};\nif (/^gpt-5/.test(model)) req.reasoning_effort = 'low';\nreturn [{ json: { req, model, refs: chats.map(c => c.ref), products } }];\n"
+      },
+      "id": "b314ee88-cecd-4d72-9f8c-72bf53310d5d",
+      "name": "Build Learn Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        200
+      ],
+      "notes": "Nothing to read → stops here",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 60000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.req) }}"
+      },
+      "id": "6436fec5-6a1d-455f-973f-8a4cded364f3",
+      "name": "OpenAI: Learn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cMxYC6mCkl35yJv1",
+          "name": "OpenAI API key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "onError": "continueRegularOutput",
+      "notes": "Reviews the chats, proposes lessons",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lingo Feeder learning: the reviewer's lessons, checked before they are saved. A lesson is HELD BACK\n// (kept as rejected, with the reason, never used) when its answer makes a health claim, has a number\n// that isn't in the product facts, holds a phone number, or has 🙏. If the AI call failed, the chats\n// stay unread and are tried again the next night.\n// ---- Lingo Feeder shared helpers (copied into each Code node that says \"@include lib.js\") ----\nconst cut = (s, n) => { s = String(s == null ? '' : s); return Array.from(s).length > n ? Array.from(s).slice(0, n).join('') + '…' : s; };\nconst clip = (s, n) => Array.from(String(s == null ? '' : s)).slice(0, n).join('');\nconst has = v => v !== undefined && v !== null && String(v).trim() !== '';\nconst money = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });\n\n/** Lower case, no emojis / punctuation, single spaces: what the quick rules match against. */\nconst normalize = s => String(s || '').normalize('NFC').toLowerCase()\n  .replace(/\\p{Extended_Pictographic}/gu, ' ').replace(/[\\u{1F3FB}-\\u{1F3FF}\\u{FE0F}\\u{20E3}‍]/gu, '')\n  .replace(/[\\p{P}\\p{S}]/gu, ' ').replace(/\\s+/g, ' ').trim();\n\n/** A Sri Lankan mobile number → 0XXXXXXXXX (else ''). */\nconst localPhone = v => {\n  const d = String(v || '').replace(/\\D/g, '');\n  if (/^94\\d{9}$/.test(d)) return '0' + d.slice(2);\n  if (/^0\\d{9}$/.test(d)) return d;\n  if (/^[1-9]\\d{8}$/.test(d)) return '0' + d;\n  return '';\n};\n\n/** A WhatsApp profile name that looks like a first name (\"Nimal\", \"නිමල්\"), else ''. */\nconst NOT_NAMES = new Set(['shop', 'store', 'stores', 'official', 'online', 'mobile', 'phone', 'user', 'whatsapp', 'business', 'enterprises', 'lk', 'the', 'mr', 'mrs', 'miss', 'dr', 'hi', 'hello']);\nconst firstName = n => {\n  const w = String(n || '').replace(/[^A-Za-z඀-෿ ]+/g, ' ').trim().split(/\\s+/)[0] || '';\n  if (/^[A-Za-z]{2,20}$/.test(w) && !NOT_NAMES.has(w.toLowerCase())) return w[0].toUpperCase() + w.slice(1).toLowerCase();\n  if (/^[඀-෿]{2,20}$/.test(w)) return w;\n  return '';\n};\n\n/** Which style the customer writes in: si (Sinhala script) · sg (Singlish) · en, else keep prev. */\nconst SINGLISH = /\\b(kiyada|kiyd|kiyda|keyada|puluwan\\w*|pluwan\\w*|ona|oni|one|onee|mata|matath|eka|ekak|akak|dekak|dr|ganna|gnna|danna|denna|karanna|thiyenawa\\w*|thiyanawa\\w*|nadda|neda|nedda|nathi|na|naa|ow|owu|hari|mokak\\w*|kohom\\w*|koheda|kawad\\w*|wenawa\\w*|gena|ewanna|awanna|evanna|bonna|beheth|gedara\\w*|salli|ganan|gana|mila|dawas|kiyak|yanawa\\w*|enawa\\w*|ammala|lamai\\w*|ayata|walata|nam|thama|tama|aiyo|ayyo|aney|ane|ela|harida|denne|ganne|wage|witharada|witharai|puluwanda|onada)\\b/;\nconst ENGLISH = /\\b(how|what|when|where|which|is|are|can|could|do|does|please|want|need|send|my|the|your|price|much|deliver|order|thank|thanks|hello|available)\\b/;\nconst guessLang = (text, prev) => {\n  const s = String(text || '');\n  const si = (s.match(/[඀-෿]/g) || []).length;\n  const lat = (s.match(/[A-Za-z]/g) || []).length;\n  if (si >= 2 && si >= lat * 0.5) return 'si';\n  if (lat < 3) return prev;\n  const w = s.toLowerCase();\n  if (SINGLISH.test(w)) return 'sg';\n  if (ENGLISH.test(w) && w.split(/\\s+/).length >= 2) return 'en';\n  return prev;\n};\n\n/** Good morning / afternoon / evening / night key, Sri Lanka time. */\nconst greetKey = (d = new Date()) => {\n  const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Colombo', hour: 'numeric', hour12: false }).format(d)) % 24;\n  return h >= 4 && h < 12 ? 'greet_morning' : h >= 12 && h < 16 ? 'greet_afternoon' : h >= 16 && h < 20 ? 'greet_evening' : 'greet_night';\n};\n\n/** One text in the customer's style (Singlish → Sinhala text if no Singlish one), placeholders filled.\n *  With variants (settings.variants) a different wording is picked from turn to turn (seed). */\nconst hashOf = s => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };\nconst makeText = (texts, lang, variants = {}, seed = '') => (key, vals = {}) => {\n  const t = texts[key] || {};\n  const main = String(t[lang] || (lang === 'sg' ? t.si : '') || t.si || t.en || '');\n  const v = (variants || {})[key] || {};\n  const more = Array.isArray(v[lang]) ? v[lang] : [];\n  const pool = [main, ...more.filter(x => x && x !== main)].filter(Boolean);\n  const raw = pool.length > 1 && seed ? pool[hashOf(seed + '|' + key) % pool.length] : main;\n  return raw.replace(/\\{(\\w+)\\}/g, (x, k) => (k in vals ? String(vals[k] == null ? '' : vals[k]) : x))\n    .replace(/[ \\t]{2,}/g, ' ').replace(/ +([!?.,😊🙏👇])/g, ' $1').replace(/^ +| +$/gm, '').replace(/ ([!?.,])/g, '$1')\n    .replace(/\\n{3,}/g, '\\n\\n').trim();\n};\n\n/** A long chat reply → 2-3 short WhatsApp messages, split at sentence ends (like people text). */\nconst splitReply = r => {\n  const t = String(r || '').trim();\n  if (Array.from(t).length < 110) return [t];\n  const parts = t.split(/(?<=[.!?。])\\s+|\\n+/).map(x => x.trim()).filter(Boolean);\n  const out = [];\n  for (const x of parts) {\n    if (out.length && (Array.from(out[out.length - 1]).length < 35 || out.length >= 3 || /^\\p{Extended_Pictographic}+$/u.test(x))) out[out.length - 1] += ' ' + x;\n    else out.push(x);\n  }\n  return out.length ? out : [t];\n};\n\n/** The Click-to-WhatsApp pre-filled text (\"Hello! Can I get more info on this?\") and other openers. */\nconst PREFILL = /(can i get more info|more info(rmation)? (on|about) this|i('m| am) interested in this|tell me more about this|send me more info|වැඩි විස්තර ලබා ගත හැකිද|මට මේ ගැන (වැඩි )?විස්තර|මේ ගැන තව විස්තර)/i;\nconst OPENER = /^(hi+|hello+|hey+|helo+|hai+|ayubowan|ආයුබෝවන්|හායි|හලෝ|good (morning|evening|night|afternoon)|gm|ge|details|details please|more details|more info|info|wisthara|wistara|wisthara denna|විස්තර|විස්තර දෙන්න|විස්තර ඕන|price list)( dr| sir| miss| please| plz)?$|^.{0,60}(ගෙන්න ගන්න|ගෙන්නගන්න|ගෙන්වා ගන්න|genna ganna|gennaganna|genna ganne) ?(පුලුවන්ද|පුළුවන්ද|පුලුවන් ද|පුළුවන් ද|puluwanda|puluwan da|pluwanda)$/;\n\n/* ---- Health claims (Meta's Commerce Policy and Sri Lankan advertising rules) ----\n * A claim = a sentence that names an illness / body measure AND says the product changes it\n * (\"සීනි පාලනය කරනවා\", \"reduces cholesterol\", \"fat burn karanawa\"), or an absolute promise\n * (\"no side effects\", \"guaranteed\", \"permanent\", \"5 kg\"). Product names (\"Fat Burn Tablet\") and\n * safety advice (\"people under treatment for diabetes, ask your doctor\") are not claims.\n * claimOf(text, names) → what was found, or ''. Every reply Lingo writes and every product card is checked. */\n// Sinhala words are matched only at the start of a word (so \"සුව\" never matches inside \"පහසුවෙන්\").\nconst SI = '(?<![\\\\u0D80-\\\\u0DFF\\\\u200C\\\\u200D])';\nconst CLAIM_COND = new RegExp('\\\\b(diabet\\\\w*|sugar|glucose|cholesterol|colesterol|kolestarol|pressure|presha|hypertension|bp|fatty liver|liver|gastri\\\\w*|ulcers?|piles|ha?emorrhoids?|arthritis|joint pain|gout|obes\\\\w*|weight|fat|belly|tummy|kidney|heart|cancer|tumou?r|asthma|thyroid|varicose|veins?|migraine|headache|insomnia|infertil\\\\w*|impoten\\\\w*|erectile|sperm|eczema|psoriasis|infections?|inflammation|swelling|constipation|cough|sinus|symptoms?|disease|illness|pain|seeni|diyawadiya\\\\w*|wathaya|arshas|leda|rogaya|thalabaru\\\\w*|bada|badaya)\\\\b'\n  + '|' + SI + '(දියවැඩියා|සීනි|ග්ලූකෝස්|කොලෙස්ට|පීඩන|ප්‍රෙෂර්|ප්රෙෂර්|අක්මා|ලිවර්|ගැස්ට්|අජීර්ණ|බඩ දැවිල්ල|දැවිල්ල|අර්ශස්|පයිල්ස්|ආතරයිටිස්|සන්ධි|වාතය|වාත රෝග|තරබාරු|ස්ථූල|ශරීර බර|අධික බර|බර අඩු|බර පාලන|මේද|උදර|තෙල් තැන්පත්|වකුගඩු|හෘද|හදවත|පිළිකා|ඇදුම|තයිරොයිඩ්|නහර|වෙරිකෝස්|ඉරුවාරද|හිසරද|ලිංගික|ශුක්‍ර|රෝග|ලෙඩ|වේදනා|කැක්කුම|රුදාව|ආසාදන|ඉදිමුම|මලබද්ධ|කැස්ස|පීනස|සෙම(?!ි)|කැසීම|රෝග ලක්ෂණ)', 'iu');\nconst CLAIM_STRONG = new RegExp('\\\\b(cur(e|es|ed|ing)|heal\\\\w*|treat(s|ed|ing|ment)?|remed(y|ies)|control\\\\w*|reduc\\\\w*|lower(s|ed|ing)?|decreas\\\\w*|burn(s|ed|ing)?|melt\\\\w*|eliminat\\\\w*|remov\\\\w*|prevent\\\\w*|revers\\\\w*|reliev\\\\w*|dissolv\\\\w*|regulat\\\\w*|normali[sz]\\\\w*|manag(e|es|ed|ing|ement)|lose|loss|slim\\\\w*|fix\\\\w*|adu (karanawa|wenawa|karai|wei|karana|wena|kara)|palanaya\\\\w*|sanikala\\\\w*|suwa\\\\w*|nathi (karanawa|wenawa|karai|wei)|ain (karanawa|wenawa)|pahala (yanawa|danawa)|bahinawa|dahanaya\\\\w*)\\\\b'\n  + '|' + SI + '(සුව(?!පහසු|ඳ)|පාලන|අඩු කර|අඩු වෙ|අඩුවෙ|අඩු කිරීම|අඩු කරන|නැති කර|නැති වෙ|ඉවත් කර|දහනය|දියකර|සමනය|වළක්ව|නිවාරණ|ප්‍රතිකාර|ප්රතිකාර|බස්ස|යථා තත්ත්ව|සාමාන්‍ය මට්ටම|පලවා)', 'iu');\nconst CLAIM_SOFT = new RegExp('\\\\b(help(s|ed|ing)?|support(s|ed|ing)?|improv\\\\w*|boost\\\\w*|good for|works? for|wada karanawa|hondai|hodai|hoda (wenawa|karanawa)|udaw\\\\w*|udau\\\\w*)\\\\b'\n  + '|' + SI + '(සහාය|උපකාරී|උදව්|උදවු|හොඳයි|හොඳ වෙ|හොඳ කර|වැඩ කරනවා|සමබර)', 'iu');\nconst CLAIM_ABS = new RegExp('\\\\b(guarante\\\\w*|no side ?effects?|zero side ?effects?|without (any )?side ?effects?|side ?effects? (na|naa|nathi|naha|nehe)|athuru ?abadha?(yak|yakwath)? (na|naa|nathi|naha)|100 ?% (result|results|cure|wada|safe|effective)|permanent(ly)?|forever|sadahatama|nittawata|doctor (approved|recommended)|before (and|&) after|clinically proven|fda)\\\\b|\\\\d+\\\\s*(kg|kilo|කිලෝ)|(kg|kilo|කිලෝ)\\\\s*\\\\d+'\n  + '|' + SI + '(අතුරු ආබාධ(යක්)? (නෑ|නැත|නැහැ|නොමැත|රහිත)|සදහටම|නිට්ටාවට|ස්ථිරවම|සහතික කරනවා|වෛද්‍ය(වරුන්)? (අනුමත|නිර්දේශ)|සම්පූර්ණයෙන්ම (සුව|ආරක්ෂිත))|100%\\\\s*(ප්‍රතිඵල|සුව|ආරක්ෂිත)', 'iu');\n// Safety advice, never a claim: \"under treatment for…\", \"instead of your doctor's medicine\", \"if you take sugar medicine\".\nconst CLAIM_SAFE = /ප්‍රතිකාර (ලබන|ගන්නා|ගන්න|වෙනුවට|ගනිමින්)|ප්රතිකාර (ලබන|ගන්නා|ගන්න|වෙනුවට)|(medicine|insulin|බෙහෙත්?|ඖෂධ)[^.!?\\n]{0,30}වෙනුවට|under treatment|(beheth|medicine|බෙහෙත්) (bonawa|bonna|බොනවා|බොන)( nam| නම්)?|treatment (you|they) (take|get)/giu;\nconst DOCTOR = /doctor|dr\\.? ?\\w+ (gen|ge)|වෛද්‍ය|ඩොක්ටර්|දොස්තර/iu;\n/** A product name and the shorter ways people write it (\"Ayora Fat Burn Tablet\" → \"fat burn tablet\", \"ayora fat burn\"). */\nconst nameForms = n => {\n  const w = String(n || '').normalize('NFC').toLowerCase().replace(/[^\\p{L}\\p{M}\\p{N}\\s&+-]/gu, ' ').split(/\\s+/).filter(Boolean);\n  const out = new Set([w.join(' ')]);\n  // only forms with the brand (first word) or the kind (last word): \"fat burn\" alone is a claim, not a name\n  for (let i = 0; i < w.length; i++) for (let j = i + 2; j <= w.length; j++) if (i === 0 || j === w.length) out.add(w.slice(i, j).join(' '));\n  return [...out].filter(x => x.length >= 6).sort((a, b) => b.length - a.length);\n};\nfunction claimOf(text, names = []) {\n  let t = ' ' + String(text || '').normalize('NFC').toLowerCase().replace(/\\s+/g, ' ') + ' ';\n  for (const f of names.flatMap(nameForms)) t = t.split(f).join(' ');\n  t = t.replace(CLAIM_SAFE, ' ');\n  for (const s of t.split(/(?<=[.!?])\\s+|\\n+|•/u)) {\n    const a = CLAIM_ABS.exec(s);\n    if (a) return a[0].trim();\n    const c = CLAIM_COND.exec(s);\n    if (!c) continue;\n    const e = CLAIM_STRONG.exec(s) || (DOCTOR.test(s) ? null : CLAIM_SOFT.exec(s));\n    if (e) return `${e[0].trim()} + ${c[0].trim()}`;\n  }\n  return '';\n}\n/** A product's description card without health claims: lines that make a claim are left out, and a\n *  \"✅ *…:*\" heading whose points were all claims goes too. Ingredients, use, size, price and the\n *  precautions stay. */\nfunction safeCard(desc, names = []) {\n  const lines = String(desc || '').split('\\n');\n  const out = [];\n  let head = -1, kept = 0, helpHead = false;\n  const closeHead = () => { if (head >= 0 && !kept) out.splice(head, 1); head = -1; kept = 0; helpHead = false; };\n  for (const line of lines) {\n    const t = line.trim();\n    if (/^✅\\s*\\*[^*]+\\*\\s*$/u.test(t)) { closeHead(); head = out.length; helpHead = CLAIM_SOFT.test(t) || /භාවිතා (කළ හැක්කේ|කරන්නේ)/u.test(t); out.push(line); continue; }\n    if (head >= 0 && !/^[•\\-–]/.test(t)) closeHead();\n    if (t && (claimOf(t, names) || (head >= 0 && helpHead && claimOf(out[head] + ' ' + t.replace(/^[•\\-–]\\s*/u, ''), names)))) continue;\n    if (head >= 0 && t) kept++;\n    out.push(line);\n  }\n  closeHead();\n  return out.join('\\n').replace(/\\n{3,}/g, '\\n\\n').trim();\n}\nconst built = $('Build Learn Request').first().json;\nconst r = $('OpenAI: Learn').first().json || {};\nconst products = built.products || [];\nconst byId = {};\nfor (const p of products) byId[Number(p.id)] = p;\nconst names = products.map(p => p.name);\n\nlet got = null, error = '';\ntry { got = JSON.parse(String((((r.choices || [])[0] || {}).message || {}).content || '')); } catch (e) { got = null; }\nif (!got || !Array.isArray(got.lessons)) error = String(((r.error || {}).message) || 'no lessons in the answer').slice(0, 300);\n\nconst nums = s => (String(s).match(/\\d+(?:[.,]\\d+)*/g) || []).map(x => x.replace(/,/g, '').replace(/\\.0+$/, '').replace(/^0+(?=\\d)/, ''));\nconst lessons = [];\nfor (const l of (got && got.lessons) || []) {\n  if (!l || !['faq', 'style'].includes(l.kind)) continue;\n  const p = byId[Number(l.product_id)];\n  if (l.kind === 'faq' && !p) continue;                                     // a FAQ must be about a product we sent\n  const q = cut(String(l.q || '').trim(), 290), a = cut(String(l.a || '').trim(), 590);\n  if (Array.from(q).length < 2 || Array.from(a).length < 2) continue;\n  let held = '';\n  const claim = claimOf(a, names);\n  if (claim) held = `health claim: ${claim}`;\n  else if (/🙏/u.test(a)) held = 'uses 🙏';\n  else if (/(\\+?94|0)\\s?7\\d[\\s-]?\\d{3}[\\s-]?\\d{4}/.test(a)) held = 'has a phone number';\n  else if (l.kind === 'faq') {\n    const facts = [p.price, p.delivery_fee, [1, 2, 3, 4, 5].map(n => Number(p.price) * n + Number(p.delivery_fee)).join(' '), p.ingredients, p.how_to_use,\n      p.precautions, JSON.stringify(p.faqs || []), '1 2 3 24 7 100'].join(' ');\n    const ok = new Set(nums(facts));\n    const strange = nums(a).filter(n => !ok.has(n));\n    if (strange.length) held = `number not in the facts (${strange.slice(0, 3).join(', ')})`;\n  }\n  lessons.push({ kind: l.kind, product_id: l.kind === 'faq' ? Number(l.product_id) : null, q, a, lang: l.lang, why: cut(l.why, 590), chats: Number(l.chats) || 1, held });\n}\nreturn [{ json: { p: {\n  refs: error ? [] : built.refs,                    // failed → read the same chats again tomorrow\n  lessons: lessons.slice(0, 12), model: built.model, usage: r.usage || {}, error,\n} } }];\n"
+      },
+      "id": "a5fe0153-1390-4bcd-80d2-88b81bba2af0",
+      "name": "Read Lessons",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        200
+      ],
+      "notes": "Health claims / strange numbers → held back",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.SUPABASE_URL }}/rest/v1/rpc/bot_save_lessons",
+        "options": {
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Profile",
+              "value": "lingo_feeder"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p: $json.p }) }}"
+      },
+      "id": "3509d321-cbb1-4009-99f3-0cca668c19d6",
+      "name": "Save Lessons",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "xvQ5StLBnNSq7MY2",
+          "name": "Supabase service key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "notes": "→ admin → Lingo Feeder → What Lingo learned",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "content": "## Lingo Feeder learning\nEvery night: chats that ended (ordered, said no, stopped replying, cancelled) where Lingo's AI or the shop answered. One OpenAI call reads them with their outcome and proposes product FAQs and style lines. Every lesson is checked for health claims and numbers that aren't in the product facts, then waits in admin → Products → Feeder → Lingo Feeder → **What Lingo learned**. Approved lessons go into the product FAQs / style notes for every seller.\nOn/off, model, batch and auto-approve: lingo_feeder.settings → learning. Same credentials and SUPABASE_URL as the main workflow.",
+        "height": 320,
+        "width": 1000,
+        "color": 6
+      },
+      "id": "3475ca79-bed2-4424-a57f-bda6f9f9460f",
+      "name": "Note ed0b3d",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -200
+      ]
+    }
+  ],
+  "connections": {
+    "Every Night": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Learn Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Learn Batch": {
+      "main": [
+        [
+          {
+            "node": "Build Learn Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Learn Request": {
+      "main": [
+        [
+          {
+            "node": "OpenAI: Learn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI: Learn": {
+      "main": [
+        [
+          {
+            "node": "Read Lessons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Lessons": {
+      "main": [
+        [
+          {
+            "node": "Save Lessons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "Asia/Colombo"
+  },
+  "tags": []
+}

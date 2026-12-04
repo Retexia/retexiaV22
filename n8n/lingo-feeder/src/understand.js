@@ -233,7 +233,7 @@ else if (needAi) {
     qty: { type: 'integer' }, reply: { type: 'string' }, needs_human: { type: 'boolean' }, lang: { type: 'string', enum: ['si', 'sg', 'en'] }, memo: { type: 'string' },
   };
   const required = Object.keys(props);
-  const style = has(ctx.style) && typeof ctx.style === 'string' ? `\n\nSHOP STYLE NOTES: ${cut(ctx.style, 600)}` : '';
+  const style = has(ctx.style) && typeof ctx.style === 'string' ? `\n\nSHOP STYLE NOTES (learned from real chats): ${cut(ctx.style, 2000)}` : '';
   const openai_req = {
     model: primary === 'openai' ? model : (ai.cheap || 'gpt-5.4-nano'),
     messages: [{ role: 'system', content: PERSONA + style }, { role: 'system', content: productBlock }, { role: 'user', content: dyn }],

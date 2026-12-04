@@ -2,6 +2,7 @@
 //   n8n/lingo-feeder.json            WhatsApp webhook → understand → reply → save (+ the panel's
 //                                    Try Lingo, Test connection and replies from the panel)
 //   n8n/lingo-feeder-followups.json  follow-ups + "stopped replying" every 15 minutes, number health every hour
+//   n8n/lingo-feeder-learning.json   every night: finished chats → lessons for admin to approve (0056)
 // Checks the node graph, expressions, $('Node') references and that every Code node parses.
 //
 //   node scripts/build-lingo-feeder-n8n.mjs
@@ -141,6 +142,11 @@ const mainNodes = [
     query: "={{ JSON.stringify({ fields: 'display_phone_number,verified_name,quality_rating,code_verification_status,name_status,platform_type,status,health_status' }) }}",
   }),
   iff("Has WABA?", "={{ !!$('Seller').first().json.waba_id }}", [X(10), A - 380]),
+  http("WA: Subscribe App", [X(11), A - 560], {
+    url: graph("{{ $('Seller').first().json.waba_id }}/subscribed_apps"),
+    headers: bearer("$('Seller').first().json.token"),
+    text: "Subscribes the token's app (safe to repeat)",
+  }),
   http("WA: Subscribed Apps", [X(11), A - 460], {
     method: "GET",
     url: graph("{{ $('Seller').first().json.waba_id }}/subscribed_apps"),
@@ -242,7 +248,7 @@ const mainConns = connect([
   ["Panel Action", "Seller"], ["Seller", "Test Bot?"],
   ["Test Bot?", "Message", 0], ["Test Bot?", "Check?", 1],
   ["Check?", "WA: Number Info", 0], ["Check?", "Panel Send?", 1],
-  ["WA: Number Info", "Has WABA?"], ["Has WABA?", "WA: Subscribed Apps", 0], ["Has WABA?", "Panel Reply", 1], ["WA: Subscribed Apps", "Panel Reply"],
+  ["WA: Number Info", "Has WABA?"], ["Has WABA?", "WA: Subscribe App", 0], ["WA: Subscribe App", "WA: Subscribed Apps"], ["Has WABA?", "Panel Reply", 1], ["WA: Subscribed Apps", "Panel Reply"],
   ["Panel Send?", "WA: Send Reply", 0], ["Panel Send?", "Panel Reply", 1], ["WA: Send Reply", "Panel Reply"],
   ["Panel Reply", "Respond: Panel"],
   ["Number", "Known Number?"], ["Known Number?", "Sign Body", 0], ["Sign Body", "Verify & Split"],
@@ -301,6 +307,26 @@ const fuConns = connect([
 const followups = { name: "Retexia — Lingo Feeder (follow-ups + health)", nodes: fuNodes, connections: fuConns, pinData: {}, active: false, settings: SETTINGS, tags: [] };
 
 // =====================================================================
+// LEARNING (every night, 02:30 Sri Lanka time)
+// =====================================================================
+const lnNodes = [
+  { parameters: { rule: { interval: [{ field: "days", daysInterval: 1, triggerAtHour: 2, triggerAtMinute: 30 }] } }, id: id(), name: "Every Night", type: "n8n-nodes-base.scheduleTrigger", typeVersion: 1.2, position: [0, 200] },
+  config([240, 200], [["SUPABASE_URL", "https://axommwxevnfpljroejmc.supabase.co"]]),
+  rpc("Learn Batch", "bot_learn_batch", "={{ JSON.stringify({ p: {} }) }}", [480, 200], "Finished chats not read yet (phones masked)"),
+  code("Build Learn Request", "build_learn.js", [720, 200], "Nothing to read → stops here"),
+  openai("OpenAI: Learn", [960, 200], "$json.req", "Reviews the chats, proposes lessons"),
+  code("Read Lessons", "read_lessons.js", [1200, 200], "Health claims / strange numbers → held back"),
+  rpc("Save Lessons", "bot_save_lessons", "={{ JSON.stringify({ p: $json.p }) }}", [1440, 200], "→ admin → Lingo Feeder → What Lingo learned"),
+  sticky("## Lingo Feeder learning\nEvery night: chats that ended (ordered, said no, stopped replying, cancelled) where Lingo's AI or the shop answered. One OpenAI call reads them with their outcome and proposes product FAQs and style lines. Every lesson is checked for health claims and numbers that aren't in the product facts, then waits in admin → Products → Feeder → Lingo Feeder → **What Lingo learned**. Approved lessons go into the product FAQs / style notes for every seller.\nOn/off, model, batch and auto-approve: lingo_feeder.settings → learning. Same credentials and SUPABASE_URL as the main workflow.",
+    [-40, -200], 1000, 320, 6),
+];
+const lnConns = connect([
+  ["Every Night", "Config"], ["Config", "Learn Batch"], ["Learn Batch", "Build Learn Request"], ["Build Learn Request", "OpenAI: Learn"],
+  ["OpenAI: Learn", "Read Lessons"], ["Read Lessons", "Save Lessons"],
+]);
+const learning = { name: "Retexia — Lingo Feeder (learning)", nodes: lnNodes, connections: lnConns, pinData: {}, active: false, settings: { ...SETTINGS, timezone: "Asia/Colombo" }, tags: [] };
+
+// =====================================================================
 // CHECKS
 // =====================================================================
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
@@ -337,7 +363,7 @@ function check(wf) {
   return wf.nodes.filter((n) => !/stickyNote/.test(n.type)).length;
 }
 
-for (const [wf, file] of [[main, "lingo-feeder.json"], [followups, "lingo-feeder-followups.json"]]) {
+for (const [wf, file] of [[main, "lingo-feeder.json"], [followups, "lingo-feeder-followups.json"], [learning, "lingo-feeder-learning.json"]]) {
   const count = check(wf);
   writeFileSync(new URL(`n8n/${file}`, ROOT), JSON.stringify(wf, null, 2) + "\n");
   console.log(`n8n/${file}: ${count} nodes OK`);

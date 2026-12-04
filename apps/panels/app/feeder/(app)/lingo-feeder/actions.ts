@@ -88,7 +88,7 @@ export async function checkNumber() {
     const db = lfDb();
     const { data: n } = await db.from("numbers").select("phone_number_id").eq("user_id", userId).maybeSingle();
     if (!n) return { ok: false, message: "Save your number first." };
-    const r = await engine<{ ok: boolean; error?: string | null; info?: Record<string, string> | null; subscribed?: boolean | null }>("check", userId, {}, 30_000);
+    const r = await engine<{ ok: boolean; error?: string | null; info?: Record<string, string> | null; subscribed?: boolean | null; subscribe_error?: string | null; apps?: string[] }>("check", userId, {}, 30_000);
     if (!r.ok) return { ok: false, message: r.error };
     const a = r.data;
     const { data: saved } = await db.rpc("bot_save_check", { p: { phone_number_id: n.phone_number_id, ok: a.ok, error: a.error ?? null, info: a.info ?? {} } });
@@ -97,7 +97,13 @@ export async function checkNumber() {
     if (state === "blocked")
       return { ok: false, message: "WhatsApp has blocked this number or its business, so Lingo can't use it. Open Business Support Home in Meta to see why and request a review." };
     if (!a.ok) return { ok: false, message: `WhatsApp said: ${a.error ?? "no answer"}. Check the token and the Phone number ID.` };
-    const extra = a.subscribed === false ? " One more step: your app isn't subscribed to this WhatsApp account yet (step 6)." : "";
+    const apps = a.apps ?? [];
+    const extra =
+      a.subscribed === false
+        ? ` One more step: your app isn't subscribed to this WhatsApp account yet${a.subscribe_error ? ` (WhatsApp said: ${a.subscribe_error})` : ""} (step 6).`
+        : apps.length > 1
+          ? ` Warning: ${apps.length} apps get this number's messages (${apps.join(", ")}). Remove the old one in WhatsApp Manager, or customers may get two replies.`
+          : "";
     return { ok: true, message: `Connected: ${a.info?.verified_name || "your number"} ${a.info?.display_phone_number || ""}.${extra}`.replace(/\s+\./, ".") };
   });
 }

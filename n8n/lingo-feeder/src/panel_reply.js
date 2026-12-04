@@ -23,16 +23,20 @@ if (!s.token || !s.phone_number_id) return [{ json: { reply: { ok: false, error:
 
 if (a.action === 'check') {
   const info = $('WA: Number Info').first().json;
+  const sub = $('WA: Subscribe App').isExecuted ? $('WA: Subscribe App').first().json : null;
   const apps = $('WA: Subscribed Apps').isExecuted ? $('WA: Subscribed Apps').first().json : null;
   const e = err(info);
   const i = body(info);
-  const subscribed = apps && !err(apps) ? (body(apps).data || []).length > 0 : null;
+  const list = apps && !err(apps) ? (body(apps).data || []) : [];
+  const subscribed = apps && !err(apps) ? list.length > 0 : null;
+  // Every app that gets this number's messages: two apps = two bots answering the same customer.
+  const app_names = list.map(x => String(((x || {}).whatsapp_business_api_data || {}).name || ((x || {}).whatsapp_business_api_data || {}).id || 'an app')).slice(0, 5);
   return [{ json: { reply: {
     ok: !e && !!i.id, error: e || (i.id ? null : 'WhatsApp did not answer'),
     info: e ? null : { display_phone_number: i.display_phone_number || '', verified_name: i.verified_name || '', quality_rating: i.quality_rating || '',
                        code_verification_status: i.code_verification_status || '', name_status: i.name_status || '', platform_type: i.platform_type || '',
                        status: i.status || '', can_send: (i.health_status || {}).can_send_message || '', health_errors: healthWhy(i.health_status) },
-    subscribed, subscribe_error: apps ? err(apps) || null : null,
+    subscribed, subscribe_error: (sub && err(sub)) || (apps ? err(apps) || null : null), apps: app_names,
   } } }];
 }
 

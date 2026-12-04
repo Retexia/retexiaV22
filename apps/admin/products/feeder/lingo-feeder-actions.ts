@@ -173,3 +173,60 @@ export async function checkLfPhotos(): Promise<ActionResult> {
     return done(broken.length ? `${broken.length} broken photo link${broken.length === 1 ? "" : "s"} removed: ${broken.map((b) => b.name).join(", ")}. Upload a working photo link with the next CSV.` : `All ${(data ?? []).length} photos open.`);
   });
 }
+
+// ---------------------------------------------------------------------------
+// What Lingo learned (0056): approve / edit / reject / undo a lesson, and the learning switches.
+// ---------------------------------------------------------------------------
+const lessonInput = z.object({
+  id: z.coerce.number().int().positive(),
+  q: z.string().trim().min(2, "Write the question").max(300),
+  a: z.string().trim().min(2, "Write the answer").max(600),
+});
+/** A lesson goes live: a FAQ into the product (every seller), a style line into Lingo's style notes. */
+export async function approveLfLesson(raw: z.input<typeof lessonInput>): Promise<ActionResult> {
+  return run(async () => {
+    const staff = await requireRole("manageCustomers");
+    const d = lessonInput.parse(raw);
+    if (/🙏/u.test(d.a)) return { ok: false, message: "Lingo never uses 🙏. Take it out of the answer." };
+    const db = lf();
+    const { data: before } = await db.from("lessons").select("kind, product_id, q, a, status").eq("id", d.id).maybeSingle();
+    if (!before) return { ok: false, message: "Lesson not found." };
+    const { data, error } = await db.rpc("apply_lesson", { p_id: d.id, p_q: d.q, p_a: d.a, p_by: staff.user.id });
+    if (error) return { ok: false, message: dbMessage(error) };
+    const r = data as { ok: boolean; error?: string };
+    if (!r.ok) return { ok: false, message: r.error === "not_pending" ? "Already decided. Refresh the page." : "Couldn't approve it." };
+    await audit(staff, { action: "feeder.lingo_feeder.lesson_approved", table: "lingo_feeder.lessons", recordId: String(d.id), summary: `${before.kind}: ${d.q.slice(0, 80)}`, before, after: { q: d.q, a: d.a } });
+    return done(before.kind === "faq" ? "Approved. Lingo uses this answer from the next message." : "Approved. It's in Lingo's style notes now.");
+  });
+}
+
+/** Not used (pending) or taken back (approved: removed from the product's FAQs / the style notes). */
+export async function rejectLfLesson(raw: { id: number }): Promise<ActionResult> {
+  return run(async () => {
+    const staff = await requireRole("manageCustomers");
+    const id = z.coerce.number().int().positive().parse(raw.id);
+    const { data, error } = await lf().rpc("reject_lesson", { p_id: id, p_by: staff.user.id });
+    if (error) return { ok: false, message: dbMessage(error) };
+    const r = data as { ok: boolean; was?: string };
+    if (!r.ok) return { ok: false, message: "Lesson not found." };
+    await audit(staff, { action: "feeder.lingo_feeder.lesson_rejected", table: "lingo_feeder.lessons", recordId: String(id), summary: r.was === "approved" ? "Taken back" : "Rejected" });
+    return done(r.was === "approved" ? "Taken back. Lingo no longer uses it." : "Rejected.");
+  });
+}
+
+const learningInput = z.object({ on: z.boolean(), auto_approve: z.boolean(), model, batch: z.coerce.number().int().min(1).max(60) });
+/** settings.learning: nightly learning on/off, FAQs live without approval, the reviewer model, chats per night. */
+export async function saveLfLearning(raw: z.input<typeof learningInput>): Promise<ActionResult> {
+  return run(async () => {
+    const staff = await requireRole("manageCustomers");
+    const d = learningInput.parse(raw);
+    if (!d.model.startsWith("gpt-")) return { ok: false, message: "The reviewer runs on OpenAI: use a gpt-… model." };
+    const db = lf();
+    const { data: row } = await db.from("settings").select("value").eq("key", "learning").maybeSingle();
+    if (!row) return { ok: false, message: "Run migration 0056 first." };
+    const { error } = await db.from("settings").update({ value: { ...(row.value as object), ...d } }).eq("key", "learning");
+    if (error) return { ok: false, message: dbMessage(error) };
+    await audit(staff, { action: "feeder.lingo_feeder.learning", table: "lingo_feeder.settings", recordId: "learning", summary: `Learning ${d.on ? "on" : "off"}, auto-approve ${d.auto_approve ? "on" : "off"}, ${d.model}, ${d.batch} chats/night`, before: row.value as object, after: d });
+    return done("Saved. Tonight's run uses it.");
+  });
+}
