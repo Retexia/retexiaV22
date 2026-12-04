@@ -139,6 +139,13 @@ const server = createServer(async (req, res) => {
   }
 });
 
+server.on("error", (e) => {
+  if (e.code !== "EADDRINUSE") throw e;
+  console.error(`Port ${PORT} is busy: the voice test is probably already running in another terminal tab.`);
+  console.error(`Stop that one (Ctrl+C in its tab) and run this again, or use another port: LINGO_VOICE_PORT=5691 npm run lingo:voice`);
+  process.exit(1);
+});
+
 server.listen(PORT, "127.0.0.1", () => {
   line(`Lingo voice test → http://127.0.0.1:${PORT}`);
   line(KEY ? "Gemini key found. Use headphones so Lingo doesn't hear herself." : "⚠️  No GEMINI_API_KEY yet: add GEMINI_API_KEY=... to .env.local at the repo root, then restart.");
