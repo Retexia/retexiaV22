@@ -366,9 +366,10 @@ ok(sentToWa.filter((b) => b.type === "interactive" && b.interactive.type === "bu
 console.log("Lingo Feeder: a customer who backs off hears once why it suits them");
 const C9 = "94779990001";
 await wh(A, C9, text("Hello! Can I get more info on this?"), "Kamal Silva", AD);
-brainNext = [{ ...BLANK, intent: "not_interested", lang: "sg", memo: "Has gastritis for years; says too expensive", reply: "Therenawa dr 😊 Oyage gastric ekata meka godak udaw wei. Badu gedarata awama thamai gewanne. Order karannada?" }];
+brainNext = [{ ...BLANK, intent: "not_interested", lang: "sg", memo: "Has gastritis for years; says too expensive", reply: "Therenawa dr 😊 Oyage gastric ekata meka godak udaw wei. Meka Ayurvedic osu walin hadapu ekak. Badu gedarata awama thamai gewanne. Order karannada?" }];
 r = await wh(A, C9, text("Ganan wadi, passe balannam"));
-ok(r.outs[0].kind === "buttons" && /udaw wei/.test(r.outs[0].text) && JSON.stringify(r.outs[0].body.interactive.action.buttons.map((b) => b.reply.id)) === '["ORDER","CALL"]', "the first no: why it suits them, pay at the door, with 🛒 Order and 📞 Call buttons");
+ok(r.outs[0].kind === "buttons" && /Ayurvedic osu/.test(r.outs[0].text) && /Badu gedarata/.test(r.outs[0].text) && JSON.stringify(r.outs[0].body.interactive.action.buttons.map((b) => b.reply.id)) === '["ORDER","CALL"]', "the first no: why it suits them, pay at the door, with 🛒 Order and 📞 Call buttons");
+ok(!/udaw wei/.test(r.outs[0].text), "…and the health claim in the AI's answer (\"it will help your gastric\") is left out, the rest is sent");
 ok((await chatRow(A, C9)).status !== "not_interested", "…and the chat isn't marked not interested yet");
 brainNext = [{ ...BLANK, intent: "not_interested", lang: "sg", reply: "Ane meka gannako, godak hondai!" }];
 r = await wh(A, C9, text("Na epa"));
@@ -474,6 +475,29 @@ ok((await numRow(A)).status === "connected" && !(await numRow(A)).warning, "a go
 await expectError(() => as("authenticated", A, `select lingo_feeder.mark_blocked($1, 'x', 'x')`, [Bu]), "a seller can't block (or unblock) anyone's number", /permission denied/);
 const persona = nodeSource("persona.js");
 ok(!/රසායනික දෙයක් නෑ/.test(persona) && (persona.match(/🙏/g) || []).length === 1 && /only if the facts say exactly that/.test(persona), "Lingo says \"100% natural / no chemicals\" only when the product's facts say so; no 🙏 in her examples");
+
+console.log("Lingo Feeder: no health claims (Meta's Commerce Policy)");
+{
+  const { claimOf, safeCard } = new Function(nodeSource("lib.js") + "\nreturn { claimOf, safeCard };")();
+  const claims = ["මේක සීනි අඩු කරනවා", "රුධිර සීනි මට්ටම පාලනයට සහාය වේ", "meka bada adu karanawa dr", "Ow dr, meka diabetes ekata hondai", "This reduces cholesterol naturally",
+    "athuru abadha na dr", "අතුරු ආබාධ නෑ", "මාසෙකින් කිලෝ 5ක් අඩු වෙනවා", "lose 5kg in a month", "guaranteed results", "meka fat burn karanawa", "ගැස්ට්‍රයිටිස් සුව කරනවා", "Helps with joint pain"];
+  const fine = ["Sugar ekata beheth bonawa nam mulinma doctor ge ahala balanna dr", "Fat Burn tablet eka order karannada?", "ආයුර්වේද ඖෂධ වලින් හදපු එකක් 😊 ගැබිනි අම්මලා doctor ගෙන් අහලා ගන්න.",
+    "Diabetes සඳහා ප්‍රතිකාර ලබන අය භාවිතයට පෙර වෛද්‍ය උපදෙස් ලබාගන්න.", "වෛද්‍යවරයා නියම කළ diabetes medicine හෝ insulin වෙනුවට භාවිතා නොකරන්න.", "නිල ඇඳුමේ පහසුවෙන් පැළඳ වේලාව බලාගැනීමට",
+    "නිරෝගී හිසකෙස් වර්ධනයට සහාය වන", "Badu gedarata awama thamai salli gewanne 😊", "Ehema promise karanna ba dr, hama kenatama wenas"];
+  const names = ["Ayora Fat Burn Tablet", "Ayora Diabetic Care Tablet"];
+  const missed = claims.filter((x) => !claimOf(x, names)), wrong = fine.filter((x) => claimOf(x, names));
+  ok(!missed.length, `health claims are caught in Sinhala, Singlish and English${missed.length ? " — missed: " + missed.join(" | ") : ""}`);
+  ok(!wrong.length, `…but not safety advice, product names or ordinary words${wrong.length ? " — wrongly caught: " + wrong.join(" | ") : ""}`);
+  const card = "🩸 *AYORA DIABETIC CARE TABLET* 🌿\n\n✨ රුධිරයේ සීනි මට්ටම පාලනය කිරීමට සහාය වීම සඳහා සකස් කර ඇති කරල් 30ක Herbal Supplement එකකි.\n\n✅ *උපකාරී විය හැක්කේ:*\n• Blood sugar management සඳහා\n• දියවැඩියා තත්ත්වය සමඟ ජීවන රටාව පාලනය කරන අයට\n\n🌿 *ප්‍රධාන අමුද්‍රව්‍ය:*\nඅරළු, බුළු, නෙල්ලි\n\n💰 *මිල:* Rs. 1,340\n\n⚠️ *වැදගත්:*\nවෛද්‍යවරයා නියම කළ diabetes medicine හෝ insulin වෙනුවට භාවිතා නොකරන්න.";
+  const safe = safeCard(card, ["Ayora Diabetic Care Tablet"]);
+  ok(!/පාලනය|management|උපකාරී/.test(safe) && /අරළු/.test(safe) && /1,340/.test(safe) && /insulin/.test(safe) && /DIABETIC CARE/.test(safe), "the product card drops the claim lines and keeps the name, ingredients, price and precautions");
+  const all = await q(`select name, long_description from lingo_feeder.products where long_description is not null`);
+  ok(all.every((p) => !claimOf(safeCard(p.long_description, [p.name]), [p.name])), `no product card in the catalogue (${all.length}) still makes a claim`);
+  const allNames = (await q(`select name from lingo_feeder.products`)).map((x) => x.name);
+  const said = sentToWa.map((b) => (b.text || {}).body || (b.image || {}).caption || ((b.interactive || {}).body || {}).text || "").filter(Boolean);
+  const bad = said.filter((t) => claimOf(t, allNames));
+  ok(said.length > 20 && !bad.length, `nothing Lingo sent to WhatsApp in this whole test (${said.length} messages) makes a health claim${bad.length ? ": " + bad[0].slice(0, 100) : ""}`);
+}
 
 console.log("Lingo Feeder: profit report");
 const pkgId = (await one(`select k.id from public.packages k join public.products p on p.id = k.product_id where p.slug = 'feeder' and k.slug = 'lingo-feeder'`)).id;

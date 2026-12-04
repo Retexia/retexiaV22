@@ -189,13 +189,13 @@ else if (needAi) {
     `PRODUCT (id ${p.id}): ${p.name}`,
     `Price Rs. ${money(p.price)} | Delivery Rs. ${money(p.delivery_fee)} to anywhere in Sri Lanka (charged once per order) | Total Rs. ${money(p.total)} | Cash on delivery`,
     `Totals: ${[1, 2, 3, 4, 5].map(n => `${n} = Rs. ${money(Number(p.price) * n + Number(p.delivery_fee))}`).join(', ')}`,
-    p.short_description ? `About: ${p.short_description}` : '',
-    p.benefits ? `Helps with: ${p.benefits}` : '',
+    p.short_description && !claimOf(p.short_description, [p.name]) ? `About: ${p.short_description}` : '',
+    p.benefits ? `Customers ask about it for (NEVER say it treats, controls, reduces or helps these): ${p.benefits}` : '',
     p.how_to_use ? `How to use: ${p.how_to_use}` : '',
     p.precautions ? `Precautions: ${p.precautions}` : '',
     p.ingredients ? `Ingredients: ${p.ingredients}` : '',
-    p.long_description ? `Description (already sent with the photo): ${fill(p.long_description).replace(/[*_]/g, '').replace(/\n+/g, ' / ')}` : '',
-    ...(Array.isArray(p.faqs) ? p.faqs.slice(0, 15).map(f => (f && f.q && f.a ? `FAQ: ${f.q} → ${f.a}` : '')) : []),
+    p.long_description ? `Description (already sent with the photo): ${safeCard(fill(p.long_description), [p.name]).replace(/[*_]/g, '').replace(/\n+/g, ' / ')}` : '',
+    ...(Array.isArray(p.faqs) ? p.faqs.filter(f => f && f.q && f.a && !claimOf(f.a, [p.name])).slice(0, 25).map(f => `FAQ: ${f.q} → ${f.a}`) : []),
   ].filter(Boolean).join('\n');
   const catalog = Array.isArray(ctx.catalog) ? ctx.catalog : [];
   const productBlock = prod ? facts(prod)

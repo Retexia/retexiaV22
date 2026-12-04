@@ -91,7 +91,8 @@ const answerAi = (r, note) => { if (r) { answers.push(...splitReply(r).map(x => 
 
 const intro = p => {
   const fillP = s => String(s || '').replace(/\{price\}/g, money(p.price)).replace(/\{delivery_fee\}/g, money(p.delivery_fee)).replace(/\{total\}/g, money(p.total));
-  const cap = clip(fillP(p.long_description || p.short_description || p.name), 1024);
+  // Health claims are left out of the card (Meta's Commerce Policy): ingredients, use, price and precautions stay.
+  const cap = clip(safeCard(fillP(p.long_description || p.short_description || p.name), [p.name]) || p.name, 1024);
   blocks.push(p.picture_url ? { kind: 'image', image: p.picture_url, caption: cap, pid: p.id } : { kind: 'text', text: cap, pid: p.id, sep: true });
   seenAdd.push(Number(p.id));
   log.push(`[sent ${p.name} photo + details]`);
@@ -258,9 +259,24 @@ function polish(r) {
   if (kept.length < parts.length) log.push(`[cleaned the answer: ${parts.length - kept.length} line(s) dropped]`);
   return kept.join(' ').trim();
 }
+// Every product name in this chat: "Fat Burn Tablet" is a name, "burns fat" is a claim.
+const productNames = [...new Set(Object.values(byId).map(p => p.name).concat(prod ? [prod.name] : []))];
+/** Sentences that make a health claim are dropped (never sent); what is left still has to pass the guard. */
+function dropClaims(r) {
+  const parts = String(r).split(/(?<=[.!?]|\p{Extended_Pictographic})\s+|\n+/u).map(x => x.trim()).filter(Boolean);
+  const kept = [];
+  for (const x of parts) {
+    const hit = claimOf(x, productNames);
+    if (hit) log.push(`[health claim left out: "${cut(hit, 40)}"]`); else kept.push(x);
+  }
+  return { text: kept.join(' ').trim(), dropped: parts.length - kept.length };
+}
 const aiReply = () => {
-  const r = polish(String(c.reply || '').trim());
+  let r = polish(String(c.reply || '').trim());
   if (!r) return '';
+  const dc = dropClaims(r);
+  if (dc.dropped && !dc.text) { needsCall = true; callReason = `Lingo's answer was held back (health claim): "${cut(u.now, 80)}"`; return T('will_check', V()); }
+  r = dc.text;
   const why = guard(r);
   if (why) { needsCall = true; callReason = `Lingo's answer was held back (${why}): "${cut(u.now, 80)}"`; log.push(`[AI answer blocked: ${why}]`); return T('will_check', V()); }
   return r;
@@ -288,7 +304,7 @@ if (intent === 'spam') {
   const r = aiFrom ? aiReply() : '';
   if (ms.length > 1) {
     step({ kind: 'list', text: [firstContact ? T('hello', V()) : '', r, T('pick_product', V())].filter(Boolean).join('\n\n'), button: T('btn_products'), section: 'Products',
-      rows: ms.map(p => ({ id: 'P_' + p.id, title: clip(p.name, 24), description: clip(`Rs. ${money(p.price)} · ${p.short_description || ''}`, 72) })) });
+      rows: ms.map(p => ({ id: 'P_' + p.id, title: clip(p.name, 24), description: clip(`Rs. ${money(p.price)} · ${claimOf(p.short_description, [p.name]) ? '' : (p.short_description || '')}`, 72) })) });
     log.push('[asked which product (list)]');
   } else if (firstContact || !r) {
     step({ kind: 'text', text: [r, T('ask_product', V())].filter(Boolean).join('\n\n') }); log.push('[asked which product]');
@@ -404,7 +420,7 @@ if (intent === 'spam') {
     const r = aiReply();
     if (ms.length > 1) {
       step({ kind: 'list', text: [r, T('pick_product', V())].filter(Boolean).join('\n\n'), button: T('btn_products'), section: 'Products',
-        rows: ms.map(p => ({ id: 'P_' + p.id, title: clip(p.name, 24), description: clip(`Rs. ${money(p.price)} · ${p.short_description || ''}`, 72) })) });
+        rows: ms.map(p => ({ id: 'P_' + p.id, title: clip(p.name, 24), description: clip(`Rs. ${money(p.price)} · ${claimOf(p.short_description, [p.name]) ? '' : (p.short_description || '')}`, 72) })) });
       log.push('[asked which product (list)]');
     } else if (r) answerAi(r, `[answered: ${cut(r, 120)}]`); else answer(T('will_check', V()), '[will check]');
   } else if (aiFrom) {

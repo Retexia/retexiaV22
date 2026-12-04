@@ -12,7 +12,7 @@
           ]
         }
       },
-      "id": "3cb498b2-08e9-49e8-9b9a-e22b6a7b2dee",
+      "id": "72b92493-6bc8-4ae6-ba09-60a934599ad9",
       "name": "Every 15 Minutes",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -32,7 +32,7 @@
           ]
         }
       },
-      "id": "3ce95680-adc1-439b-93ed-3efa9a3d275e",
+      "id": "4e94e5fb-2a88-4094-b3a6-262362eb6ee4",
       "name": "Every Hour",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -48,13 +48,13 @@
         "assignments": {
           "assignments": [
             {
-              "id": "8c02f743-e5ba-4a41-bea5-bf67f2dad81e",
+              "id": "470a8b45-2610-498b-9bf7-51335f707c7a",
               "name": "SUPABASE_URL",
               "value": "https://axommwxevnfpljroejmc.supabase.co",
               "type": "string"
             },
             {
-              "id": "1500f112-3a1d-46bf-ab69-af82d23a9859",
+              "id": "aa33da6e-2fe5-442f-b441-4f6e38f481e2",
               "name": "GRAPH_VERSION",
               "value": "v25.0",
               "type": "string"
@@ -64,7 +64,7 @@
         "includeOtherFields": true,
         "options": {}
       },
-      "id": "f39f0a36-607b-46dd-a79a-d6ffb8ed219c",
+      "id": "a6bba355-1570-49b5-ac59-5cdd6fef02b8",
       "name": "Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -85,7 +85,7 @@
           },
           "conditions": [
             {
-              "id": "659c3f25-d0a5-44f3-a87c-0d7136e28c3c",
+              "id": "c9e2b706-f793-4655-942d-e21438a0bd35",
               "leftValue": "={{ $('Every 15 Minutes').isExecuted }}",
               "rightValue": "",
               "operator": {
@@ -99,7 +99,7 @@
         },
         "options": {}
       },
-      "id": "97d744af-56ca-4422-995b-c33a25d8359c",
+      "id": "abfa744a-b841-4145-b646-c6b46057394f",
       "name": "Follow-ups?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -130,7 +130,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ p: { limit: 100 } }) }}"
       },
-      "id": "1b427669-9b6c-43f9-a7c4-14663d103ffc",
+      "id": "4db7c20f-6782-423a-ae3e-5c01827e7a33",
       "name": "Due Follow-ups",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -154,7 +154,7 @@
       "parameters": {
         "jsCode": "// Follow-ups (texts filled in and saved by bot_due_followups): one WhatsApp message each with a\n// 🛒 Order button, sent with that seller's own token.\nconst cfg = $('Config').first().json;\nconst res = $input.first().json || {};\nconst items = [];\nfor (const it of res.items || []) {\n  if (!it.text || !it.token || !it.phone_number_id) continue;\n  const body = { messaging_product: 'whatsapp', recipient_type: 'individual', to: String(it.to), type: 'interactive',\n    interactive: { type: 'button', body: { text: Array.from(it.text).slice(0, 1024).join('') },\n      action: { buttons: [{ type: 'reply', reply: { id: 'ORDER', title: Array.from(it.button || 'Order').slice(0, 20).join('') } }] } } };\n  items.push({ json: { msg_id: it.msg_id, auth: 'Bearer ' + it.token, url: `https://graph.facebook.com/${cfg.GRAPH_VERSION}/${it.phone_number_id}/messages`, body } });\n}\nreturn items;\n"
       },
-      "id": "837e7022-832d-4beb-8d75-98db3af9218c",
+      "id": "a4b6b77a-e3aa-4add-b6f7-4f4625a55dbb",
       "name": "Build Follow-ups",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -194,7 +194,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.body) }}"
       },
-      "id": "1f994c03-d505-4e92-98f4-d9ccaab1050b",
+      "id": "fb3ec6a5-e86f-4ba1-8c04-17a0b68de7b1",
       "name": "Send Follow-up",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -208,7 +208,7 @@
       "parameters": {
         "jsCode": "// WhatsApp message ids of the follow-ups just sent → saved with each message (for delivery statuses).\nconst sent = $('Build Follow-ups').all();\nconst items = $input.all().map((r, i) => {\n  const j = r.json || {};\n  const id = ((j.messages || [])[0] || {}).id || null;\n  const e = j.error ? (typeof j.error === 'string' ? j.error : `${j.error.code || ''} ${j.error.message || ''}`.trim()) : null;\n  return { msg_id: sent[i] ? sent[i].json.msg_id : null, wa_id: id, error: e || (id ? null : 'no message id') };\n}).filter(x => x.msg_id);\nreturn [{ json: { p: { items } } }];\n"
       },
-      "id": "b0dff771-e832-4774-9f86-030376bbef19",
+      "id": "3ba6ad10-c49e-4cd3-975c-cbc9a9778ce4",
       "name": "Collect Ids",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -239,7 +239,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ p: $json.p }) }}"
       },
-      "id": "1de6436f-7373-4b54-8b39-0afd0155dc97",
+      "id": "7bb3aa2d-0de2-4999-b412-5850a02185b1",
       "name": "Save Ids",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -279,7 +279,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ p: {} }) }}"
       },
-      "id": "5db95c84-41b3-405c-902f-a0bcdffc7f48",
+      "id": "c2a98765-f587-49fb-ad49-85a37ac68e8d",
       "name": "Numbers To Check",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -301,7 +301,7 @@
       "parameters": {
         "jsCode": "// Every connected WhatsApp number → one health check each: token valid, number status, quality rating and\n// Meta's health_status (can it send? BLOCKED when the number, its WhatsApp account, business or app is banned).\nconst cfg = $('Config').first().json;\nconst list = Array.isArray($input.first().json) ? $input.first().json : ($input.first().json || {}).items || $input.all().map(i => i.json);\nreturn (list || []).filter(n => n && n.token && n.phone_number_id).map(n => ({ json: {\n  phone_number_id: n.phone_number_id,\n  auth: 'Bearer ' + n.token,\n  url: `https://graph.facebook.com/${cfg.GRAPH_VERSION}/${n.phone_number_id}`,\n  qs: { fields: 'display_phone_number,verified_name,quality_rating,code_verification_status,name_status,platform_type,status,health_status' },\n} }));\n"
       },
-      "id": "fc5e772f-87cd-4da7-aa58-2ef064e7c0f3",
+      "id": "ba274d1d-b2ab-4370-9cdc-1851842c421a",
       "name": "Split Numbers",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -341,7 +341,7 @@
         "specifyQuery": "json",
         "jsonQuery": "={{ JSON.stringify($json.qs) }}"
       },
-      "id": "44635f2a-38fa-48bf-8d5b-ea50e134d326",
+      "id": "6cda2d24-fbd2-4b77-a1d8-ddc4fd9e9c29",
       "name": "WA: Number Info",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -355,7 +355,7 @@
       "parameters": {
         "jsCode": "// Health answer per number → bot_save_check (problems show as a banner in the seller's Lingo Feeder and in admin).\n// health_status.can_send_message: AVAILABLE · LIMITED · BLOCKED (the worst of the number, its WhatsApp account,\n// the business and the app). BLOCKED or a BANNED number = WhatsApp has stopped it: Lingo stops too.\nconst asked = $('Split Numbers').all();\nreturn $input.all().map((r, i) => {\n  const j = r.json || {};\n  const b = j.body !== undefined ? j.body : j;\n  const e = (b && b.error) || null;\n  const err = e ? `${e.code ? '(' + e.code + ') ' : ''}${e.error_user_msg || e.message || 'error'}`.slice(0, 300) : null;\n  const h = (b && b.health_status) || {};\n  const why = [];\n  for (const en of h.entities || []) {\n    if (!en || en.can_send_message === 'AVAILABLE') continue;\n    for (const x of en.errors || []) why.push(`${en.entity_type || ''} ${x.error_code || ''}: ${x.error_description || ''}`.trim());\n    for (const x of en.additional_info || []) why.push(`${en.entity_type || ''}: ${x}`.trim());\n  }\n  return { json: { p: {\n    phone_number_id: asked[i] ? asked[i].json.phone_number_id : null,\n    ok: !err && !!(b && b.id),\n    error: err || (b && b.id ? null : 'WhatsApp did not answer'),\n    info: err ? {} : { display_phone_number: b.display_phone_number || '', verified_name: b.verified_name || '', quality_rating: b.quality_rating || '',\n                        code_verification_status: b.code_verification_status || '', name_status: b.name_status || '',\n                        status: b.status || '', can_send: h.can_send_message || '', health_errors: why.join(' · ').slice(0, 160) },\n  } } };\n}).filter(x => x.json.p.phone_number_id);\n"
       },
-      "id": "11baa5ca-d669-48d3-a8f8-23ded5bad5b8",
+      "id": "50fa956e-37a7-4088-8fd2-36e6efd68739",
       "name": "Health Result",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -386,7 +386,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ p: $json.p }) }}"
       },
-      "id": "a329b210-7526-4f92-86c8-0a75dde17dfd",
+      "id": "9c3d6013-aee7-42c2-94df-cba3ddc0b2a9",
       "name": "Save Check",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -413,8 +413,8 @@
         "width": 1000,
         "color": 6
       },
-      "id": "2bbadc16-1c5c-4457-892f-c8451a99a00a",
-      "name": "Note 8cac5e",
+      "id": "eec98987-c046-4057-a936-e53e2f6a8c85",
+      "name": "Note 447c72",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
