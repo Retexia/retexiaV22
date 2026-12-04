@@ -32,7 +32,12 @@
   .dot.live { background:var(--ok); box-shadow:0 0 0 4px var(--ok-soft); }
   .dot.wait { background:var(--warn); }
   #state { font-weight:600; }
-  #timer, #tokens { color:var(--mute); font-variant-numeric:tabular-nums; font-size:13px; }
+  .hint { display:block; font-size:12px; color:var(--mute); margin-top:4px; }
+  input[type=range] { padding:0; border:0; }
+  .cost { font-size:12px; color:var(--mute); margin:-4px 0 10px; min-height:16px; }
+  .msg b i { font-style:normal; text-transform:none; letter-spacing:0; margin-left:6px; }
+  .msg b i.slow { color:var(--warn); }
+  #timer, #lat { color:var(--mute); font-variant-numeric:tabular-nums; font-size:13px; }
   .meters { display:flex; gap:14px; margin-left:auto; align-items:center; font-size:12px; color:var(--mute); }
   .meter { width:70px; height:6px; background:var(--line); border-radius:9px; overflow:hidden; }
   .meter i { display:block; height:100%; width:0; background:var(--brand); transition:width .08s; }
@@ -74,6 +79,10 @@
     <select id="voice"></select>
     <label for="model">Gemini model</label>
     <select id="model"><option value="">Loading…</option></select>
+    <small class="hint">Chosen when the call starts. To try another model, hang up and call again.</small>
+    <label for="silence">Wait after you stop talking: <b id="silv">500</b> ms</label>
+    <input type="range" id="silence" min="300" max="1200" step="50" value="500">
+    <small class="hint">Shorter = she answers faster, but may cut in when you pause mid-sentence.</small>
     <div class="check"><input type="checkbox" id="phoneq" checked><label for="phoneq" style="margin:0;color:inherit">Phone-line sound<small>Cuts the sound to 300–3,400 Hz both ways, like a normal mobile call.</small></label></div>
     <div class="check"><input type="checkbox" id="disclose" checked><label for="disclose" style="margin:0;color:inherit">Say she's an AI assistant in the greeting<small>She always admits it when asked, either way.</small></label></div>
     <div class="row">
@@ -90,9 +99,10 @@
   <section class="card">
     <div class="status">
       <span id="dot" class="dot"></span><span id="state">Not connected</span>
-      <span id="timer"></span><span id="tokens"></span>
+      <span id="timer"></span><span id="lat"></span>
       <div class="meters"><span>You</span><div class="meter"><i id="micm"></i></div><span>Lingo</span><div class="meter"><i id="outm"></i></div></div>
     </div>
+    <div id="cost" class="cost"></div>
     <div id="log"><div class="msg sys">Pick a product and press “Call me”.</div></div>
     <div id="order" class="order"></div>
     <details><summary>What Lingo was told (the call prompt)</summary><pre id="prompt">Shown when a call starts.</pre></details>
@@ -105,6 +115,14 @@ const WS_URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativel
 // Female voices first (Lingo is a young woman), then the rest.
 const VOICES = ["Kore", "Aoede", "Leda", "Zephyr", "Autonoe", "Callirrhoe", "Despina", "Erinome", "Laomedeia", "Pulcherrima", "Sulafat", "Vindemiatrix", "Achernar", "Gacrux",
   "Puck", "Charon", "Fenrir", "Orus", "Achird", "Algenib", "Algieba", "Alnilam", "Enceladus", "Iapetus", "Rasalgethi", "Sadachbia", "Sadaltager", "Schedar", "Umbriel", "Zubenelgenubi"];
+// Paid-tier USD per 1M tokens (Gemini API pricing page, Dec 2026). Live models bill the whole
+// conversation again on every turn, so long calls cost more per minute than short ones.
+const PRICES = {
+  live: { in: { TEXT: 0.75, AUDIO: 3 }, out: { TEXT: 4.5, AUDIO: 12 } }, // gemini-4-live, 3.8-live, 3.1-flash-live
+  old: { in: { TEXT: 0.5, AUDIO: 3 }, out: { TEXT: 2, AUDIO: 12 } }, // 2.5 native audio
+};
+const LKR_PER_USD = 300; // rough, only for the estimate
+const LOCKED = ["product", "customer", "phone", "shop", "voice", "model", "silence", "disclose"];
 let KEY = "";
 let call = null; // everything about the call in progress
 
@@ -127,22 +145,42 @@ function sys(text, kind = "") {
   $("log").scrollTop = 1e9;
 }
 
-/** Transcripts arrive in small pieces; keep adding to the current bubble until the speaker changes. */
-function say(who, text) {
-  if (!call || !text) return;
+/** The current speech bubble for this speaker (transcripts arrive in small pieces). */
+function bubble(who) {
   if (!call.bubble || call.bubble.who !== who) {
     const d = document.createElement("div");
     d.className = `msg ${who}`;
-    d.innerHTML = `<b>${who === "lingo" ? "Lingo" : "Customer (you)"}</b><span></span>`;
+    const b = document.createElement("b");
+    b.textContent = who === "lingo" ? "Lingo" : "Customer (you)";
+    const span = document.createElement("span");
+    d.append(b, span);
     $("log").append(d);
-    call.bubble = { who, el: d.querySelector("span") };
+    call.bubble = { who, el: span, label: b };
   }
-  call.bubble.el.textContent += text;
+  return call.bubble;
+}
+
+function say(who, text) {
+  if (!call || !text) return;
+  bubble(who).el.textContent += text;
   $("log").scrollTop = 1e9;
+}
+
+/** Model family → the extra settings it accepts (Live API docs, Dec 2026). */
+function features(model) {
+  const old = /2\.5/.test(model);
+  return {
+    prices: old ? PRICES.old : PRICES.live,
+    // Sinhala ("si") is a listed language; 2.5 native audio can't take a language code.
+    languageCode: old ? null : "si",
+    // 2.5 thinks before answering unless the budget is 0; 4 Live and 3.1 Flash Live default to their fastest mode; 3.8 Live can't be changed.
+    thinking: old ? { thinkingBudget: 0 } : null,
+  };
 }
 
 async function boot() {
   for (const v of VOICES) $("voice").add(new Option(v, v));
+  $("silence").oninput = () => ($("silv").textContent = $("silence").value);
   let c;
   try {
     c = await (await fetch("/config")).json();
@@ -155,7 +193,7 @@ async function boot() {
   $("model").innerHTML = "";
   for (const m of c.models) $("model").add(new Option(`${m.id}${m.label && m.label !== m.id ? ` · ${m.label}` : ""}`, m.id));
   if (!c.models.length) {
-    $("model").add(new Option("gemini-live-2.5-flash-preview", "gemini-live-2.5-flash-preview"));
+    $("model").add(new Option("gemini-4-live", "gemini-4-live"));
     banner(c.modelError ? `Couldn't list Gemini models: ${c.modelError}` : "This key lists no live (voice) models. Check that the Gemini API is enabled for it.", "warn");
   }
   $("call").disabled = false;
@@ -212,7 +250,7 @@ function play(data, mime) {
   const src = call.out.createBufferSource();
   src.buffer = buf;
   src.connect(call.outGain);
-  const at = Math.max(call.out.currentTime + 0.03, call.playUntil);
+  const at = Math.max(call.out.currentTime + 0.02, call.playUntil);
   src.start(at);
   call.playUntil = at + buf.duration;
   call.sources.add(src);
@@ -242,17 +280,64 @@ function routeMic() {
 
 $("phoneq").addEventListener("change", () => { routeOut(); routeMic(); });
 
+// ---------- reply time and cost ----------
+
+/** First sound of a new Lingo turn: how long after you stopped talking did it come? */
+function markReply() {
+  if (call.speaking) return;
+  call.speaking = true;
+  const b = bubble("lingo");
+  if (!call.lastVoice || call.lastVoice < call.lastReply) return; // her opening, or she spoke without you
+  const ms = performance.now() - call.lastVoice;
+  call.lastReply = performance.now();
+  call.replies.push(ms);
+  const tag = document.createElement("i");
+  tag.textContent = `${(ms / 1000).toFixed(1)} s`;
+  if (ms > 2000) tag.className = "slow";
+  b.label.append(tag);
+  const avg = call.replies.reduce((a, x) => a + x, 0) / call.replies.length;
+  $("lat").textContent = `· replies in ${(avg / 1000).toFixed(1)} s on average`;
+}
+
+function addUsage(u) {
+  const p = call.features.prices;
+  const add = (side, list, fallback) => {
+    if (Array.isArray(list) && list.length) {
+      for (const d of list) {
+        const m = d.modality === "AUDIO" ? "AUDIO" : "TEXT";
+        call.tokens[side][m] += d.tokenCount || 0;
+      }
+    } else if (fallback) call.tokens[side].AUDIO += fallback;
+  };
+  add("in", u.promptTokensDetails, u.promptTokenCount);
+  add("out", u.responseTokensDetails, u.responseTokenCount);
+  call.tokens.out.TEXT += u.thoughtsTokenCount || 0;
+  call.tokens.context = u.promptTokenCount || call.tokens.context;
+  call.tokens.reports++;
+  const t = call.tokens;
+  call.usd = (t.in.TEXT * p.in.TEXT + t.in.AUDIO * p.in.AUDIO + t.out.TEXT * p.out.TEXT + t.out.AUDIO * p.out.AUDIO) / 1e6;
+  const billed = t.in.TEXT + t.in.AUDIO + t.out.TEXT + t.out.AUDIO;
+  $("cost").textContent = `Cost so far ≈ $${call.usd.toFixed(3)} (≈ Rs ${Math.round(call.usd * LKR_PER_USD)}) · ${billed.toLocaleString()} tokens billed (in: ${(t.in.AUDIO).toLocaleString()} audio + ${(t.in.TEXT).toLocaleString()} text, out: ${(t.out.AUDIO).toLocaleString()} audio) · conversation now ${t.context.toLocaleString()} tokens`;
+}
+
 // ---------- the call ----------
 
 function wsSend(obj) {
   if (call?.ws?.readyState === WebSocket.OPEN) call.ws.send(JSON.stringify(obj));
 }
 
+function lock(on) {
+  for (const id of LOCKED) $(id).disabled = on;
+}
+
 async function start() {
   banner("");
   $("call").disabled = true;
+  lock(true);
   $("order").className = "order";
   $("log").innerHTML = "";
+  $("cost").textContent = "";
+  $("lat").textContent = "";
   setState("Getting the microphone…", "wait");
   let stream;
   try {
@@ -260,6 +345,7 @@ async function start() {
   } catch (e) {
     setState("Not connected");
     $("call").disabled = false;
+    lock(false);
     return banner(`The browser didn't give the microphone (${e.name}). Allow it in the address bar and try again.`);
   }
 
@@ -280,80 +366,104 @@ async function start() {
   const outFilter = phoneFilter(out);
   outFilter.output.connect(out.destination);
 
+  const model = $("model").value;
   call = {
     stream, inCtx, out, worklet, micFilter, outGain, outFilter, micSrc: inCtx.createMediaStreamSource(stream),
-    sources: new Set(), playUntil: 0, lastAudio: 0, bubble: null, ready: false, ended: false, endSent: false,
-    started: Date.now(), tokens: 0, model: $("model").value, outcome: null,
+    sources: new Set(), playUntil: 0, lastAudio: 0, bubble: null, ready: false, ended: false,
+    started: Date.now(), model, voice: $("voice").value, silence: Number($("silence").value), features: features(model),
+    prompt, tools, plain: false, speaking: false, lastVoice: 0, lastReply: 0, replies: [],
+    tokens: { in: { TEXT: 0, AUDIO: 0 }, out: { TEXT: 0, AUDIO: 0 }, context: 0, reports: 0 }, usd: 0,
   };
   routeMic();
   routeOut();
 
   worklet.port.onmessage = ({ data }) => {
+    if (!call) return;
     $("micm").style.width = `${Math.min(100, data.rms * 400)}%`;
-    if (call?.ready) wsSend({ realtimeInput: { audio: { data: b64(data.pcm), mimeType: "audio/pcm;rate=16000" } } });
+    if (data.rms > 0.02) call.lastVoice = performance.now();
+    if (call.ready) wsSend({ realtimeInput: { audio: { data: b64(data.pcm), mimeType: "audio/pcm;rate=16000" } } });
   };
 
-  setState("Connecting to Gemini…", "wait");
-  const ws = new WebSocket(WS_URL + encodeURIComponent(KEY));
-  ws.binaryType = "arraybuffer";
-  call.ws = ws;
-  ws.onopen = () => wsSend({
-    setup: {
-      model: `models/${call.model}`,
-      generationConfig: {
-        responseModalities: ["AUDIO"],
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: $("voice").value } } },
-      },
-      systemInstruction: { parts: [{ text: prompt }] },
-      tools,
-      inputAudioTranscription: {},
-      outputAudioTranscription: {},
-    },
-  });
-  ws.onmessage = (e) => onMessage(JSON.parse(typeof e.data === "string" ? e.data : new TextDecoder().decode(e.data)));
-  ws.onerror = () => {};
-  ws.onclose = (e) => {
-    if (!call || call.ended) return;
-    const why = e.reason || (e.code === 1006 ? "the connection dropped (check the internet, or the key)" : `code ${e.code}`);
-    sys(`Gemini closed the call: ${why}`, "bad");
-    if (/not found|not supported/i.test(why)) banner(`This model can't do live voice: pick another model. (${why})`);
-    else if (/key|permission|quota|billing/i.test(why)) banner(`Gemini refused the key: ${why}`);
-    hangUp("other", `Gemini closed: ${why}`);
-  };
+  connect();
   $("hang").disabled = false;
-
   call.tick = setInterval(() => {
     const s = Math.round((Date.now() - call.started) / 1000);
     $("timer").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   }, 500);
 }
 
+/** The setup message. "plain" leaves out the speed and language settings, for a model that refuses them. */
+function setupMessage() {
+  const f = call.features;
+  const speechConfig = { voiceConfig: { prebuiltVoiceConfig: { voiceName: call.voice } } };
+  const generationConfig = { responseModalities: ["AUDIO"], speechConfig };
+  const setup = {
+    model: `models/${call.model}`,
+    generationConfig,
+    systemInstruction: { parts: [{ text: call.prompt }] },
+    tools: call.tools,
+    inputAudioTranscription: {},
+    outputAudioTranscription: {},
+  };
+  if (!call.plain) {
+    if (f.languageCode) speechConfig.languageCode = f.languageCode;
+    if (f.thinking) generationConfig.thinkingConfig = f.thinking;
+    // Answer sooner after the customer stops talking (the server default waits about 800 ms).
+    setup.realtimeInputConfig = { automaticActivityDetection: { endOfSpeechSensitivity: "END_SENSITIVITY_HIGH", prefixPaddingMs: 100, silenceDurationMs: call.silence } };
+  }
+  return { setup };
+}
+
+function connect() {
+  setState("Connecting to Gemini…", "wait");
+  const ws = new WebSocket(WS_URL + encodeURIComponent(KEY));
+  ws.binaryType = "arraybuffer";
+  call.ws = ws;
+  ws.onopen = () => wsSend(setupMessage());
+  ws.onmessage = (e) => { if (call?.ws === ws) onMessage(JSON.parse(typeof e.data === "string" ? e.data : new TextDecoder().decode(e.data))); };
+  ws.onerror = () => {};
+  ws.onclose = (e) => {
+    if (!call || call.ended || call.ws !== ws) return;
+    const why = e.reason || (e.code === 1006 ? "the connection dropped (check the internet, or the key)" : `code ${e.code}`);
+    if (!call.ready && !call.plain && !/key|permission|quota|billing|not found/i.test(why)) {
+      sys(`${call.model} refused the speed/Sinhala settings (${why}). Trying again without them…`, "bad");
+      call.plain = true;
+      return connect();
+    }
+    sys(`Gemini closed the call: ${why}`, "bad");
+    if (/not found|not supported/i.test(why)) banner(`This model can't do live voice: pick another model. (${why})`);
+    else if (/key|permission|quota|billing/i.test(why)) banner(`Gemini refused the key: ${why}`);
+    hangUp("other", `Gemini closed: ${why}`);
+  };
+}
+
 async function onMessage(m) {
   if (!call) return;
   if (m.setupComplete) {
     call.ready = true;
-    setState("On the call", "live");
-    sys(`Connected · ${call.model} · voice ${$("voice").value}`);
+    setState(`On the call · ${call.model}`, "live");
+    const f = call.features;
+    const extras = call.plain ? "plain settings" : [f.languageCode && "Sinhala language set", f.thinking && "thinking off", `answers ${call.silence} ms after you stop`].filter(Boolean).join(", ");
+    sys(`Connected · ${call.model} · voice ${call.voice} · ${extras}`);
     // The customer picks up; Lingo speaks first.
     wsSend({ clientContent: { turns: [{ role: "user", parts: [{ text: "[The call has connected. The customer picked up and said: \"හලෝ?\"] Start now with your opening, in spoken Sinhala." }] }], turnComplete: true } });
   }
   const sc = m.serverContent;
   if (sc) {
-    if (sc.interrupted) { stopPlayback(); call.bubble = null; }
-    for (const p of sc.modelTurn?.parts || []) if (p.inlineData?.data) play(p.inlineData.data, p.inlineData.mimeType);
+    if (sc.interrupted) { stopPlayback(); call.bubble = null; call.speaking = false; }
+    for (const p of sc.modelTurn?.parts || []) {
+      if (p.inlineData?.data) { markReply(); play(p.inlineData.data, p.inlineData.mimeType); }
+    }
     if (sc.inputTranscription?.text) say("you", sc.inputTranscription.text);
     if (sc.outputTranscription?.text) say("lingo", sc.outputTranscription.text);
-    if (sc.turnComplete) call.bubble = null;
+    if (sc.turnComplete) { call.bubble = null; call.speaking = false; }
   }
   if (m.toolCall) {
     const functionResponses = [];
     for (const f of m.toolCall.functionCalls || []) functionResponses.push({ id: f.id, name: f.name, response: await tool(f.name, f.args || {}) });
     wsSend({ toolResponse: { functionResponses } });
   }
-  if (m.usageMetadata?.totalTokenCount) {
-    call.tokens = m.usageMetadata.totalTokenCount;
-    $("tokens").textContent = `· ${call.tokens.toLocaleString()} tokens`;
-  }
+  if (m.usageMetadata) addUsage(m.usageMetadata);
   if (m.goAway) sys(`Gemini will end this session in ${m.goAway.timeLeft || "a moment"}.`, "bad");
 }
 
@@ -379,7 +489,6 @@ async function tool(name, a) {
     return r;
   }
   if (name === "end_call") {
-    call.outcome = a;
     sys(`Lingo is ending the call: ${a.outcome}${a.callback_time ? ` (call back ${a.callback_time})` : ""}`);
     // Let her finish the goodbye, then hang up.
     const t0 = performance.now();
@@ -403,16 +512,24 @@ function hangUp(outcome = "hung_up_by_customer", summary = "", callback_time) {
   c.inCtx.close();
   setTimeout(() => c.out.close(), 300);
   const seconds = Math.round((Date.now() - c.started) / 1000);
-  fetch("/end", { method: "POST", body: JSON.stringify({ outcome, summary, callback_time, seconds, tokens: c.tokens }) });
+  const avg = c.replies.length ? c.replies.reduce((a, x) => a + x, 0) / c.replies.length / 1000 : 0;
+  const t = c.tokens;
+  const stats = [
+    `${c.model} · ${c.voice}${c.plain ? " · plain settings" : ""}`,
+    c.replies.length ? `replies ${avg.toFixed(1)} s average, slowest ${(Math.max(...c.replies) / 1000).toFixed(1)} s (${c.replies.length} replies)` : "no reply times",
+    `≈ $${c.usd.toFixed(3)} (≈ Rs ${Math.round(c.usd * LKR_PER_USD)}) · in ${t.in.AUDIO} audio + ${t.in.TEXT} text, out ${t.out.AUDIO} audio + ${t.out.TEXT} text · ${t.reports} usage reports`,
+  ];
+  fetch("/end", { method: "POST", body: JSON.stringify({ outcome, summary, callback_time, seconds, stats }) });
   sys(`Call ended · ${outcome}${summary ? ` · ${summary}` : ""}`);
   setState("Not connected");
   $("micm").style.width = $("outm").style.width = "0";
   $("hang").disabled = true;
   $("call").disabled = false;
+  lock(false);
   call = null;
 }
 
-$("call").onclick = () => start().catch((e) => { banner(`Couldn't start the call: ${e.message}`); if (call) hangUp("other", e.message); else { setState("Not connected"); $("call").disabled = false; } });
+$("call").onclick = () => start().catch((e) => { banner(`Couldn't start the call: ${e.message}`); if (call) hangUp("other", e.message); else { setState("Not connected"); $("call").disabled = false; lock(false); } });
 $("hang").onclick = () => hangUp();
 boot();
 </script>

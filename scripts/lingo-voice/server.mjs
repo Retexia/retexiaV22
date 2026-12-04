@@ -43,11 +43,15 @@ async function liveModels() {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j?.error?.message || `Google said ${r.status}`);
     for (const m of j.models || []) {
+      const id = m.name.replace(/^models\//, "");
+      if (/robotics|translate|transcribe/.test(id)) continue; // live, but not for conversations
       if ((m.supportedGenerationMethods || []).includes("bidiGenerateContent")) out.push({ id: m.name.replace(/^models\//, ""), label: m.displayName || m.name });
     }
     if (!(page = j.nextPageToken)) break;
   }
-  const rank = (id) => (id.includes("native-audio") ? 0 : id.includes("live") ? 1 : 2);
+  // Newest fast live models first; 2.5 (slower, can't be told to speak Sinhala, retiring) and extended thinking last.
+  const rank = (id) =>
+    /^gemini-4[.\d]*-live$/.test(id) ? 0 : /^gemini-3\.8-live$/.test(id) ? 1 : /3\.\d.*flash-live/.test(id) ? 2 : /extended-thinking/.test(id) ? 4 : /2\.5/.test(id) ? 5 : 3;
   out.sort((a, b) => rank(a.id) - rank(b.id) || b.id.localeCompare(a.id));
   return (modelCache = out);
 }
@@ -129,7 +133,7 @@ const server = createServer(async (req, res) => {
       const e = await readJson(req);
       line(`  ☎️  Call ended: ${e.outcome}${e.callback_time ? ` (call back: ${e.callback_time})` : ""} · ${e.seconds ?? "?"}s`);
       if (e.summary) line(`     ${e.summary}`);
-      if (e.tokens) line(`     tokens: ${e.tokens}`);
+      for (const st of Array.isArray(e.stats) ? e.stats : []) line(`     ${st}`);
       return send(res, 200, { ok: true });
     }
 
