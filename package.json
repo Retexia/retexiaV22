@@ -16,7 +16,8 @@
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "e2e:mock": "node scripts/e2e/mock-supabase.mjs",
     "lingo-feeder:n8n": "node scripts/build-lingo-feeder-n8n.mjs",
-    "lingo-feeder:catalog": "node scripts/lingo-feeder-catalog.mjs"
+    "lingo-feeder:catalog": "node scripts/lingo-feeder-catalog.mjs",
+    "lingo:voice": "node scripts/lingo-voice/server.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",

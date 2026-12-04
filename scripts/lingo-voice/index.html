@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lingo voice test</title>
+<style>
+  :root { --bg:#f6f6f4; --card:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e4e4df; --brand:#0f766e; --brand-soft:#e6f3f1; --warn:#b45309; --warn-soft:#fef3e2; --bad:#b91c1c; --bad-soft:#fdecec; --ok:#15803d; --ok-soft:#e8f6ec; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Sinhala", "Iskoola Pota", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:1060px; margin:0 auto; padding:24px 20px 60px; display:grid; grid-template-columns:330px 1fr; gap:20px; }
+  h1 { font-size:20px; margin:0 0 2px; grid-column:1/-1; }
+  .sub { color:var(--mute); margin:0 0 6px; grid-column:1/-1; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  label { display:block; font-size:13px; color:var(--mute); margin:12px 0 4px; }
+  label:first-child { margin-top:0; }
+  input, select { width:100%; font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:9px; background:#fff; color:var(--ink); }
+  .check { display:flex; gap:8px; align-items:flex-start; margin-top:12px; font-size:14px; color:var(--ink); }
+  .check input { width:auto; margin-top:4px; }
+  .check small { display:block; color:var(--mute); }
+  .row { display:flex; gap:10px; margin-top:16px; }
+  button { font:inherit; font-weight:600; border:0; border-radius:999px; padding:11px 18px; cursor:pointer; flex:1; }
+  #call { background:var(--brand); color:#fff; }
+  #hang { background:var(--bad); color:#fff; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .banner { grid-column:1/-1; border-radius:12px; padding:12px 14px; display:none; }
+  .banner.show { display:block; }
+  .banner.bad { background:var(--bad-soft); color:var(--bad); }
+  .banner.warn { background:var(--warn-soft); color:var(--warn); }
+  .status { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .dot { width:10px; height:10px; border-radius:50%; background:#c9c9c3; flex:none; }
+  .dot.live { background:var(--ok); box-shadow:0 0 0 4px var(--ok-soft); }
+  .dot.wait { background:var(--warn); }
+  #state { font-weight:600; }
+  #timer, #tokens { color:var(--mute); font-variant-numeric:tabular-nums; font-size:13px; }
+  .meters { display:flex; gap:14px; margin-left:auto; align-items:center; font-size:12px; color:var(--mute); }
+  .meter { width:70px; height:6px; background:var(--line); border-radius:9px; overflow:hidden; }
+  .meter i { display:block; height:100%; width:0; background:var(--brand); transition:width .08s; }
+  #log { height:440px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding:4px 2px; }
+  .msg { max-width:82%; padding:8px 12px; border-radius:14px; white-space:pre-wrap; }
+  .msg b { display:block; font-size:11px; letter-spacing:.03em; text-transform:uppercase; color:var(--mute); margin-bottom:2px; }
+  .lingo { background:var(--brand-soft); align-self:flex-start; border-bottom-left-radius:4px; }
+  .you { background:#eef0f3; align-self:flex-end; border-bottom-right-radius:4px; }
+  .sys { align-self:center; font-size:13px; color:var(--mute); text-align:center; max-width:95%; }
+  .sys.ok { color:var(--ok); } .sys.bad { color:var(--bad); }
+  .order { margin-top:14px; border:1px solid var(--ok); background:var(--ok-soft); border-radius:12px; padding:12px 14px; display:none; }
+  .order.show { display:block; }
+  .order h3 { margin:0 0 6px; font-size:14px; color:var(--ok); }
+  .order dl { margin:0; display:grid; grid-template-columns:90px 1fr; gap:2px 10px; font-size:14px; }
+  .order dt { color:var(--mute); }
+  .order dd { margin:0; }
+  details { margin-top:14px; font-size:13px; color:var(--mute); }
+  details pre { white-space:pre-wrap; background:#fafaf8; border:1px solid var(--line); border-radius:9px; padding:10px; max-height:300px; overflow:auto; color:var(--ink); }
+  .tips { font-size:13px; color:var(--mute); margin:14px 0 0; padding-left:18px; }
+  @media (max-width:820px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lingo voice test</h1>
+  <p class="sub">Pretend you are a customer who just filled a lead form. Lingo “calls” you through this page; talk to her through your microphone. Nothing is saved: orders only show up here and in the terminal.</p>
+  <div id="banner" class="banner"></div>
+
+  <section class="card">
+    <label for="product">Product they asked about</label>
+    <select id="product"></select>
+    <label for="customer">Customer name (from the form)</label>
+    <input id="customer" value="Nimal">
+    <label for="phone">Customer phone (from the form)</label>
+    <input id="phone" value="0771234567" inputmode="tel">
+    <label for="shop">Shop name</label>
+    <input id="shop" value="Ayora">
+    <label for="voice">Lingo's voice</label>
+    <select id="voice"></select>
+    <label for="model">Gemini model</label>
+    <select id="model"><option value="">Loading…</option></select>
+    <div class="check"><input type="checkbox" id="phoneq" checked><label for="phoneq" style="margin:0;color:inherit">Phone-line sound<small>Cuts the sound to 300–3,400 Hz both ways, like a normal mobile call.</small></label></div>
+    <div class="check"><input type="checkbox" id="disclose" checked><label for="disclose" style="margin:0;color:inherit">Say she's an AI assistant in the greeting<small>She always admits it when asked, either way.</small></label></div>
+    <div class="row">
+      <button id="call" disabled>Call me</button>
+      <button id="hang" disabled>Hang up</button>
+    </div>
+    <ul class="tips">
+      <li>Use headphones, or she hears herself and stops talking.</li>
+      <li>Answer naturally in Sinhala: interrupt her, say “ගණන් වැඩියි”, ask about side effects, give a half address.</li>
+      <li>Try the other voices: the voice changes how natural the Sinhala sounds.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <div class="status">
+      <span id="dot" class="dot"></span><span id="state">Not connected</span>
+      <span id="timer"></span><span id="tokens"></span>
+      <div class="meters"><span>You</span><div class="meter"><i id="micm"></i></div><span>Lingo</span><div class="meter"><i id="outm"></i></div></div>
+    </div>
+    <div id="log"><div class="msg sys">Pick a product and press “Call me”.</div></div>
+    <div id="order" class="order"></div>
+    <details><summary>What Lingo was told (the call prompt)</summary><pre id="prompt">Shown when a call starts.</pre></details>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const WS_URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=";
+// Female voices first (Lingo is a young woman), then the rest.
+const VOICES = ["Kore", "Aoede", "Leda", "Zephyr", "Autonoe", "Callirrhoe", "Despina", "Erinome", "Laomedeia", "Pulcherrima", "Sulafat", "Vindemiatrix", "Achernar", "Gacrux",
+  "Puck", "Charon", "Fenrir", "Orus", "Achird", "Algenib", "Algieba", "Alnilam", "Enceladus", "Iapetus", "Rasalgethi", "Sadachbia", "Sadaltager", "Schedar", "Umbriel", "Zubenelgenubi"];
+let KEY = "";
+let call = null; // everything about the call in progress
+
+function banner(text, kind = "bad") {
+  const b = $("banner");
+  b.className = text ? `banner show ${kind}` : "banner";
+  b.textContent = text || "";
+}
+
+function setState(text, kind) {
+  $("state").textContent = text;
+  $("dot").className = `dot ${kind || ""}`;
+}
+
+function sys(text, kind = "") {
+  const d = document.createElement("div");
+  d.className = `msg sys ${kind}`;
+  d.textContent = text;
+  $("log").append(d);
+  $("log").scrollTop = 1e9;
+}
+
+/** Transcripts arrive in small pieces; keep adding to the current bubble until the speaker changes. */
+function say(who, text) {
+  if (!call || !text) return;
+  if (!call.bubble || call.bubble.who !== who) {
+    const d = document.createElement("div");
+    d.className = `msg ${who}`;
+    d.innerHTML = `<b>${who === "lingo" ? "Lingo" : "Customer (you)"}</b><span></span>`;
+    $("log").append(d);
+    call.bubble = { who, el: d.querySelector("span") };
+  }
+  call.bubble.el.textContent += text;
+  $("log").scrollTop = 1e9;
+}
+
+async function boot() {
+  for (const v of VOICES) $("voice").add(new Option(v, v));
+  let c;
+  try {
+    c = await (await fetch("/config")).json();
+  } catch {
+    return banner("Can't reach the local server. Is `npm run lingo:voice` still running?");
+  }
+  if (c.error) return banner(c.error);
+  KEY = c.key;
+  for (const p of c.products) $("product").add(new Option(`${p.name} (Rs. ${p.price})`, p.product_id));
+  $("model").innerHTML = "";
+  for (const m of c.models) $("model").add(new Option(`${m.id}${m.label && m.label !== m.id ? ` · ${m.label}` : ""}`, m.id));
+  if (!c.models.length) {
+    $("model").add(new Option("gemini-live-2.5-flash-preview", "gemini-live-2.5-flash-preview"));
+    banner(c.modelError ? `Couldn't list Gemini models: ${c.modelError}` : "This key lists no live (voice) models. Check that the Gemini API is enabled for it.", "warn");
+  }
+  $("call").disabled = false;
+}
+
+// ---------- audio ----------
+
+const WORKLET = `
+class Mic extends AudioWorkletProcessor {
+  constructor() { super(); this.buf = new Int16Array(640); this.n = 0; this.sum = 0; }
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0];
+    if (!ch) return true;
+    for (let i = 0; i < ch.length; i++) {
+      const s = Math.max(-1, Math.min(1, ch[i]));
+      this.sum += s * s;
+      this.buf[this.n++] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      if (this.n === 640) { // 40 ms at 16 kHz
+        this.port.postMessage({ pcm: this.buf.buffer, rms: Math.sqrt(this.sum / 640) }, [this.buf.buffer]);
+        this.buf = new Int16Array(640); this.n = 0; this.sum = 0;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor("mic", Mic);`;
+
+function phoneFilter(ctx) {
+  const hp = ctx.createBiquadFilter();
+  hp.type = "highpass"; hp.frequency.value = 300;
+  const lp = ctx.createBiquadFilter();
+  lp.type = "lowpass"; lp.frequency.value = 3400;
+  hp.connect(lp);
+  return { input: hp, output: lp };
+}
+
+function b64(buf) {
+  const u = new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+function play(data, mime) {
+  const rate = Number((/rate=(\d+)/.exec(mime || "") || [])[1]) || 24000;
+  const bin = atob(data);
+  const n = bin.length >> 1;
+  const dv = new DataView(new ArrayBuffer(n * 2));
+  for (let i = 0; i < n * 2; i++) dv.setUint8(i, bin.charCodeAt(i));
+  const buf = call.out.createBuffer(1, n, rate);
+  const ch = buf.getChannelData(0);
+  let peak = 0;
+  for (let i = 0; i < n; i++) { ch[i] = dv.getInt16(i * 2, true) / 32768; peak = Math.max(peak, Math.abs(ch[i])); }
+  const src = call.out.createBufferSource();
+  src.buffer = buf;
+  src.connect(call.outGain);
+  const at = Math.max(call.out.currentTime + 0.03, call.playUntil);
+  src.start(at);
+  call.playUntil = at + buf.duration;
+  call.sources.add(src);
+  src.onended = () => call && call.sources.delete(src);
+  call.lastAudio = performance.now();
+  $("outm").style.width = `${Math.min(100, peak * 140)}%`;
+  setTimeout(() => ($("outm").style.width = "0"), buf.duration * 1000 + 50);
+}
+
+function stopPlayback() {
+  for (const s of call.sources) try { s.stop(); } catch {}
+  call.sources.clear();
+  call.playUntil = 0;
+}
+
+function routeOut() {
+  if (!call) return;
+  call.outGain.disconnect();
+  call.outGain.connect($("phoneq").checked ? call.outFilter.input : call.out.destination);
+}
+
+function routeMic() {
+  if (!call) return;
+  call.micSrc.disconnect();
+  call.micSrc.connect($("phoneq").checked ? call.micFilter.input : call.worklet);
+}
+
+$("phoneq").addEventListener("change", () => { routeOut(); routeMic(); });
+
+// ---------- the call ----------
+
+function wsSend(obj) {
+  if (call?.ws?.readyState === WebSocket.OPEN) call.ws.send(JSON.stringify(obj));
+}
+
+async function start() {
+  banner("");
+  $("call").disabled = true;
+  $("order").className = "order";
+  $("log").innerHTML = "";
+  setState("Getting the microphone…", "wait");
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  } catch (e) {
+    setState("Not connected");
+    $("call").disabled = false;
+    return banner(`The browser didn't give the microphone (${e.name}). Allow it in the address bar and try again.`);
+  }
+
+  const body = { product_id: $("product").value, customer: $("customer").value, phone: $("phone").value, shop: $("shop").value, discloseAi: $("disclose").checked };
+  const { prompt, tools } = await (await fetch("/prompt", { method: "POST", body: JSON.stringify(body) })).json();
+  $("prompt").textContent = prompt;
+
+  const inCtx = new AudioContext({ sampleRate: 16000 });
+  const out = new AudioContext({ sampleRate: 24000 });
+  await inCtx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+  const worklet = new AudioWorkletNode(inCtx, "mic");
+  const sink = inCtx.createGain();
+  sink.gain.value = 0;
+  worklet.connect(sink).connect(inCtx.destination); // keeps the worklet running, silently
+  const micFilter = phoneFilter(inCtx);
+  micFilter.output.connect(worklet);
+  const outGain = out.createGain();
+  const outFilter = phoneFilter(out);
+  outFilter.output.connect(out.destination);
+
+  call = {
+    stream, inCtx, out, worklet, micFilter, outGain, outFilter, micSrc: inCtx.createMediaStreamSource(stream),
+    sources: new Set(), playUntil: 0, lastAudio: 0, bubble: null, ready: false, ended: false, endSent: false,
+    started: Date.now(), tokens: 0, model: $("model").value, outcome: null,
+  };
+  routeMic();
+  routeOut();
+
+  worklet.port.onmessage = ({ data }) => {
+    $("micm").style.width = `${Math.min(100, data.rms * 400)}%`;
+    if (call?.ready) wsSend({ realtimeInput: { audio: { data: b64(data.pcm), mimeType: "audio/pcm;rate=16000" } } });
+  };
+
+  setState("Connecting to Gemini…", "wait");
+  const ws = new WebSocket(WS_URL + encodeURIComponent(KEY));
+  ws.binaryType = "arraybuffer";
+  call.ws = ws;
+  ws.onopen = () => wsSend({
+    setup: {
+      model: `models/${call.model}`,
+      generationConfig: {
+        responseModalities: ["AUDIO"],
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: $("voice").value } } },
+      },
+      systemInstruction: { parts: [{ text: prompt }] },
+      tools,
+      inputAudioTranscription: {},
+      outputAudioTranscription: {},
+    },
+  });
+  ws.onmessage = (e) => onMessage(JSON.parse(typeof e.data === "string" ? e.data : new TextDecoder().decode(e.data)));
+  ws.onerror = () => {};
+  ws.onclose = (e) => {
+    if (!call || call.ended) return;
+    const why = e.reason || (e.code === 1006 ? "the connection dropped (check the internet, or the key)" : `code ${e.code}`);
+    sys(`Gemini closed the call: ${why}`, "bad");
+    if (/not found|not supported/i.test(why)) banner(`This model can't do live voice: pick another model. (${why})`);
+    else if (/key|permission|quota|billing/i.test(why)) banner(`Gemini refused the key: ${why}`);
+    hangUp("other", `Gemini closed: ${why}`);
+  };
+  $("hang").disabled = false;
+
+  call.tick = setInterval(() => {
+    const s = Math.round((Date.now() - call.started) / 1000);
+    $("timer").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  }, 500);
+}
+
+async function onMessage(m) {
+  if (!call) return;
+  if (m.setupComplete) {
+    call.ready = true;
+    setState("On the call", "live");
+    sys(`Connected · ${call.model} · voice ${$("voice").value}`);
+    // The customer picks up; Lingo speaks first.
+    wsSend({ clientContent: { turns: [{ role: "user", parts: [{ text: "[The call has connected. The customer picked up and said: \"හලෝ?\"] Start now with your opening, in spoken Sinhala." }] }], turnComplete: true } });
+  }
+  const sc = m.serverContent;
+  if (sc) {
+    if (sc.interrupted) { stopPlayback(); call.bubble = null; }
+    for (const p of sc.modelTurn?.parts || []) if (p.inlineData?.data) play(p.inlineData.data, p.inlineData.mimeType);
+    if (sc.inputTranscription?.text) say("you", sc.inputTranscription.text);
+    if (sc.outputTranscription?.text) say("lingo", sc.outputTranscription.text);
+    if (sc.turnComplete) call.bubble = null;
+  }
+  if (m.toolCall) {
+    const functionResponses = [];
+    for (const f of m.toolCall.functionCalls || []) functionResponses.push({ id: f.id, name: f.name, response: await tool(f.name, f.args || {}) });
+    wsSend({ toolResponse: { functionResponses } });
+  }
+  if (m.usageMetadata?.totalTokenCount) {
+    call.tokens = m.usageMetadata.totalTokenCount;
+    $("tokens").textContent = `· ${call.tokens.toLocaleString()} tokens`;
+  }
+  if (m.goAway) sys(`Gemini will end this session in ${m.goAway.timeLeft || "a moment"}.`, "bad");
+}
+
+async function tool(name, a) {
+  if (name === "save_order") {
+    const r = await (await fetch("/order", { method: "POST", body: JSON.stringify(a) })).json();
+    if (!r.ok) { sys(`Lingo tried to save the order, but: ${r.error}`, "bad"); return r; }
+    sys(`Order saved (test): ${r.order_ref}`, "ok");
+    const product = $("product").querySelector(`option[value="${a.product_id}"]`)?.textContent || a.product_id;
+    const rows = [["Ref", r.order_ref], ["Product", product], ["Packs", a.quantity], ["Total", `${r.total} (cash on delivery)`], ["Name", a.name], ["Address", a.address], ["Phone", [a.phone, a.phone2].filter(Boolean).join(" / ")], ["Note", a.note]];
+    const o = $("order");
+    o.innerHTML = "<h3>Order taken on this call</h3><dl></dl>";
+    const dl = o.querySelector("dl");
+    for (const [k, v] of rows) {
+      if (!v) continue;
+      const dt = document.createElement("dt");
+      const dd = document.createElement("dd");
+      dt.textContent = k;
+      dd.textContent = v;
+      dl.append(dt, dd);
+    }
+    o.className = "order show";
+    return r;
+  }
+  if (name === "end_call") {
+    call.outcome = a;
+    sys(`Lingo is ending the call: ${a.outcome}${a.callback_time ? ` (call back ${a.callback_time})` : ""}`);
+    // Let her finish the goodbye, then hang up.
+    const t0 = performance.now();
+    const wait = setInterval(() => {
+      if (!call) return clearInterval(wait);
+      const quiet = performance.now() - call.lastAudio > 1200 && call.out.currentTime >= call.playUntil;
+      if (quiet || performance.now() - t0 > 12000) { clearInterval(wait); hangUp(a.outcome, a.summary, a.callback_time); }
+    }, 250);
+    return { ok: true };
+  }
+  return { ok: false, error: `Unknown tool ${name}` };
+}
+
+function hangUp(outcome = "hung_up_by_customer", summary = "", callback_time) {
+  if (!call || call.ended) return;
+  call.ended = true;
+  const c = call;
+  clearInterval(c.tick);
+  try { c.ws.close(); } catch {}
+  c.stream.getTracks().forEach((t) => t.stop());
+  c.inCtx.close();
+  setTimeout(() => c.out.close(), 300);
+  const seconds = Math.round((Date.now() - c.started) / 1000);
+  fetch("/end", { method: "POST", body: JSON.stringify({ outcome, summary, callback_time, seconds, tokens: c.tokens }) });
+  sys(`Call ended · ${outcome}${summary ? ` · ${summary}` : ""}`);
+  setState("Not connected");
+  $("micm").style.width = $("outm").style.width = "0";
+  $("hang").disabled = true;
+  $("call").disabled = false;
+  call = null;
+}
+
+$("call").onclick = () => start().catch((e) => { banner(`Couldn't start the call: ${e.message}`); if (call) hangUp("other", e.message); else { setState("Not connected"); $("call").disabled = false; } });
+$("hang").onclick = () => hangUp();
+boot();
+</script>
+</body>
+</html>
