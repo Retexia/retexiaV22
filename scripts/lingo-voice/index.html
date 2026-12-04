@@ -67,6 +67,12 @@
   <div id="banner" class="banner"></div>
 
   <section class="card">
+    <label for="mode">Mode</label>
+    <select id="mode">
+      <option value="saver" selected>Saver: recorded lines + short instructions</option>
+      <option value="full">Full live voice (the first test)</option>
+    </select>
+    <small class="hint">Saver plays recordings of Lingo's usual answers (free) and speaks live only for the rest.</small>
     <label for="product">Product they asked about</label>
     <select id="product"></select>
     <label for="customer">Customer name (from the form)</label>
@@ -122,7 +128,7 @@ const PRICES = {
   old: { in: { TEXT: 0.5, AUDIO: 3 }, out: { TEXT: 2, AUDIO: 12 } }, // 2.5 native audio
 };
 const LKR_PER_USD = 300; // rough, only for the estimate
-const LOCKED = ["product", "customer", "phone", "shop", "voice", "model", "silence", "disclose"];
+const LOCKED = ["mode", "product", "customer", "phone", "shop", "voice", "model", "silence", "disclose"];
 let KEY = "";
 let call = null; // everything about the call in progress
 
@@ -237,16 +243,29 @@ function b64(buf) {
   return btoa(s);
 }
 
+/** 16-bit little-endian PCM bytes → samples. */
+function toSamples(bytes) {
+  const n = bytes.byteLength >> 1;
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, n * 2);
+  const f = new Float32Array(n);
+  for (let i = 0; i < n; i++) f[i] = dv.getInt16(i * 2, true) / 32768;
+  return f;
+}
+
 function play(data, mime) {
   const rate = Number((/rate=(\d+)/.exec(mime || "") || [])[1]) || 24000;
   const bin = atob(data);
-  const n = bin.length >> 1;
-  const dv = new DataView(new ArrayBuffer(n * 2));
-  for (let i = 0; i < n * 2; i++) dv.setUint8(i, bin.charCodeAt(i));
-  const buf = call.out.createBuffer(1, n, rate);
-  const ch = buf.getChannelData(0);
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  playSamples(toSamples(u), rate);
+}
+
+/** Queue samples after whatever Lingo is already saying. */
+function playSamples(samples, rate = 24000) {
+  const buf = call.out.createBuffer(1, samples.length, rate);
+  buf.copyToChannel(samples, 0);
   let peak = 0;
-  for (let i = 0; i < n; i++) { ch[i] = dv.getInt16(i * 2, true) / 32768; peak = Math.max(peak, Math.abs(ch[i])); }
+  for (let i = 0; i < samples.length; i += 64) peak = Math.max(peak, Math.abs(samples[i]));
   const src = call.out.createBufferSource();
   src.buffer = buf;
   src.connect(call.outGain);
@@ -316,8 +335,14 @@ function addUsage(u) {
   call.tokens.reports++;
   const t = call.tokens;
   call.usd = (t.in.TEXT * p.in.TEXT + t.in.AUDIO * p.in.AUDIO + t.out.TEXT * p.out.TEXT + t.out.AUDIO * p.out.AUDIO) / 1e6;
+  showCost();
+}
+
+function showCost() {
+  const t = call.tokens;
   const billed = t.in.TEXT + t.in.AUDIO + t.out.TEXT + t.out.AUDIO;
-  $("cost").textContent = `Cost so far ≈ $${call.usd.toFixed(3)} (≈ Rs ${Math.round(call.usd * LKR_PER_USD)}) · ${billed.toLocaleString()} tokens billed (in: ${(t.in.AUDIO).toLocaleString()} audio + ${(t.in.TEXT).toLocaleString()} text, out: ${(t.out.AUDIO).toLocaleString()} audio) · conversation now ${t.context.toLocaleString()} tokens`;
+  const rec = call.recorded.n ? ` · ${call.recorded.n} recorded line${call.recorded.n > 1 ? "s" : ""} (${call.recorded.s.toFixed(0)} s, free)` : "";
+  $("cost").textContent = `Cost so far ≈ $${call.usd.toFixed(3)} (≈ Rs ${Math.round(call.usd * LKR_PER_USD)}) · ${billed.toLocaleString()} tokens billed (in: ${(t.in.AUDIO).toLocaleString()} audio + ${(t.in.TEXT).toLocaleString()} text, out: ${(t.out.AUDIO).toLocaleString()} audio) · conversation now ${t.context.toLocaleString()} tokens${rec}`;
 }
 
 // ---------- the call ----------
@@ -349,9 +374,18 @@ async function start() {
     return banner(`The browser didn't give the microphone (${e.name}). Allow it in the address bar and try again.`);
   }
 
-  const body = { product_id: $("product").value, customer: $("customer").value, phone: $("phone").value, shop: $("shop").value, discloseAi: $("disclose").checked };
-  const { prompt, tools } = await (await fetch("/prompt", { method: "POST", body: JSON.stringify(body) })).json();
+  const mode = $("mode").value;
+  const body = { mode, model: $("model").value, voice: $("voice").value, product_id: $("product").value, customer: $("customer").value, phone: $("phone").value, shop: $("shop").value, discloseAi: $("disclose").checked };
+  if (mode === "saver") setState(`Getting Lingo's recorded lines ready (the first time for a voice takes about 30 s)…`, "wait");
+  const ready = await (await fetch("/prompt", { method: "POST", body: JSON.stringify(body) })).json();
+  if (ready.error) { stream.getTracks().forEach((t) => t.stop()); throw new Error(ready.error); }
+  const { prompt, tools } = ready;
   $("prompt").textContent = prompt;
+  const clips = {};
+  for (const c of ready.clips || []) {
+    const bytes = new Uint8Array(await (await fetch(`/clip?k=${c.k}`)).arrayBuffer());
+    clips[c.id] = { text: c.text, samples: toSamples(bytes), seconds: c.seconds };
+  }
 
   const inCtx = new AudioContext({ sampleRate: 16000 });
   const out = new AudioContext({ sampleRate: 24000 });
@@ -372,6 +406,7 @@ async function start() {
     sources: new Set(), playUntil: 0, lastAudio: 0, bubble: null, ready: false, ended: false,
     started: Date.now(), model, voice: $("voice").value, silence: Number($("silence").value), features: features(model),
     prompt, tools, plain: false, speaking: false, lastVoice: 0, lastReply: 0, replies: [],
+    mode, clips, turnAudio: false, recorded: { n: 0, s: 0 }, capSent: false,
     tokens: { in: { TEXT: 0, AUDIO: 0 }, out: { TEXT: 0, AUDIO: 0 }, context: 0, reports: 0 }, usd: 0,
   };
   routeMic();
@@ -389,6 +424,12 @@ async function start() {
   call.tick = setInterval(() => {
     const s = Math.round((Date.now() - call.started) / 1000);
     $("timer").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    // Cap long calls: at 2:45 ask her to wrap up.
+    if (call.mode === "saver" && call.ready && !call.capSent && s >= 165) {
+      call.capSent = true;
+      sys("2:45: asking Lingo to wrap up the call.");
+      wsSend({ clientContent: { turns: [{ role: "user", parts: [{ text: "[Time check: this call is almost 3 minutes long. Wrap up now: if there is no order yet, offer a call from the team, say goodbye and end_call.]" }] }], turnComplete: true } });
+    }
   }, 500);
 }
 
@@ -446,17 +487,17 @@ async function onMessage(m) {
     const extras = call.plain ? "plain settings" : [f.languageCode && "Sinhala language set", f.thinking && "thinking off", `answers ${call.silence} ms after you stop`].filter(Boolean).join(", ");
     sys(`Connected · ${call.model} · voice ${call.voice} · ${extras}`);
     // The customer picks up; Lingo speaks first.
-    wsSend({ clientContent: { turns: [{ role: "user", parts: [{ text: "[The call has connected. The customer picked up and said: \"හලෝ?\"] Start now with your opening, in spoken Sinhala." }] }], turnComplete: true } });
+    wsSend({ clientContent: { turns: [{ role: "user", parts: [{ text: `[The call has connected. The customer picked up and said: "හලෝ?"] ${call.mode === "saver" ? "Start now: play_line greeting." : "Start now with your opening, in spoken Sinhala."}` }] }], turnComplete: true } });
   }
   const sc = m.serverContent;
   if (sc) {
-    if (sc.interrupted) { stopPlayback(); call.bubble = null; call.speaking = false; }
+    if (sc.interrupted) { stopPlayback(); call.bubble = null; call.speaking = false; call.turnAudio = false; }
     for (const p of sc.modelTurn?.parts || []) {
-      if (p.inlineData?.data) { markReply(); play(p.inlineData.data, p.inlineData.mimeType); }
+      if (p.inlineData?.data) { markReply(); call.turnAudio = true; play(p.inlineData.data, p.inlineData.mimeType); }
     }
     if (sc.inputTranscription?.text) say("you", sc.inputTranscription.text);
     if (sc.outputTranscription?.text) say("lingo", sc.outputTranscription.text);
-    if (sc.turnComplete) { call.bubble = null; call.speaking = false; }
+    if (sc.turnComplete) { call.bubble = null; call.speaking = false; call.turnAudio = false; }
   }
   if (m.toolCall) {
     const functionResponses = [];
@@ -488,6 +529,23 @@ async function tool(name, a) {
     o.className = "order show";
     return r;
   }
+  if (name === "play_line") {
+    const c = call.clips[a.id];
+    if (!c) return { played: false, error: `No recording called ${a.id}. Say it yourself.` };
+    // She sometimes says it herself and then also asks for the recording: don't play it twice.
+    if (call.turnAudio) return { played: false, note: "You already said this yourself; don't repeat it." };
+    markReply();
+    call.bubble = null;
+    const b = bubble("lingo");
+    b.label.firstChild.textContent = "Lingo · recorded";
+    b.el.textContent = c.text;
+    call.bubble = null;
+    playSamples(c.samples);
+    call.recorded.n++;
+    call.recorded.s += c.seconds;
+    showCost();
+    return { played: true };
+  }
   if (name === "end_call") {
     sys(`Lingo is ending the call: ${a.outcome}${a.callback_time ? ` (call back ${a.callback_time})` : ""}`);
     // Let her finish the goodbye, then hang up.
@@ -515,7 +573,7 @@ function hangUp(outcome = "hung_up_by_customer", summary = "", callback_time) {
   const avg = c.replies.length ? c.replies.reduce((a, x) => a + x, 0) / c.replies.length / 1000 : 0;
   const t = c.tokens;
   const stats = [
-    `${c.model} · ${c.voice}${c.plain ? " · plain settings" : ""}`,
+    `${c.model} · ${c.voice} · ${c.mode === "saver" ? `saver mode, ${c.recorded.n} recorded lines (${c.recorded.s.toFixed(0)} s)` : "full live voice"}${c.plain ? " · plain settings" : ""}`,
     c.replies.length ? `replies ${avg.toFixed(1)} s average, slowest ${(Math.max(...c.replies) / 1000).toFixed(1)} s (${c.replies.length} replies)` : "no reply times",
     `≈ $${c.usd.toFixed(3)} (≈ Rs ${Math.round(c.usd * LKR_PER_USD)}) · in ${t.in.AUDIO} audio + ${t.in.TEXT} text, out ${t.out.AUDIO} audio + ${t.out.TEXT} text · ${t.reports} usage reports`,
   ];

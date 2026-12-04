@@ -12,6 +12,8 @@ import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { callPrompt, TOOLS } from "./persona.mjs";
+import { callLines, saverPrompt, saverTools } from "./saver.mjs";
+import { ensureClips, readClip } from "./clips.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
@@ -100,16 +102,29 @@ const server = createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/prompt") {
       const b = await readJson(req);
       const product = products.find((p) => p.product_id === Number(b.product_id)) || products[0];
-      const prompt = callPrompt({
+      const who = {
         shop: String(b.shop || "Ayora").slice(0, 60),
         customer: String(b.customer || "").slice(0, 60),
         phone: String(b.phone || "").replace(/[^\d+]/g, "").slice(0, 15),
         product,
         others: products.filter((p) => p.product_id !== product.product_id),
         discloseAi: b.discloseAi !== false,
-      });
-      line(`\n──── New test call · ${product.name} · ${new Date().toLocaleTimeString()} ────`);
-      return send(res, 200, { prompt, tools: TOOLS });
+      };
+      const saver = b.mode === "saver";
+      line(`\n──── New test call · ${product.name} · ${saver ? "saver mode" : "full live voice"} · ${new Date().toLocaleTimeString()} ────`);
+      if (!saver) return send(res, 200, { prompt: callPrompt(who), tools: TOOLS });
+      const model = String(b.model || "gemini-4-live").replace(/[^\w.-]/g, "");
+      const voice = String(b.voice || "Kore").replace(/[^\w]/g, "");
+      const lines = callLines(who);
+      const clips = await ensureClips({ key: KEY, model, voice, lines, log: line });
+      return send(res, 200, { prompt: saverPrompt({ ...who, lines }), tools: saverTools(lines), clips });
+    }
+
+    if (req.method === "GET" && url.pathname === "/clip") {
+      const pcm = readClip(url.searchParams.get("k") || "");
+      if (!pcm) return send(res, 404, { error: "no such clip" });
+      res.writeHead(200, { "content-type": "application/octet-stream", "cache-control": "no-store" });
+      return res.end(pcm);
     }
 
     if (req.method === "POST" && url.pathname === "/order") {
