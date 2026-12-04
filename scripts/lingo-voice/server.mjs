@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { callPrompt, TOOLS } from "./persona.mjs";
 import { callLines, saverPrompt, saverTools } from "./saver.mjs";
+import { recordedLines, recordedPrompt, recordedTools } from "./recorded.mjs";
 import { ensureClips, readClip } from "./clips.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -110,13 +111,14 @@ const server = createServer(async (req, res) => {
         others: products.filter((p) => p.product_id !== product.product_id),
         discloseAi: b.discloseAi !== false,
       };
-      const saver = b.mode === "saver";
-      line(`\n──── New test call · ${product.name} · ${saver ? "saver mode" : "full live voice"} · ${new Date().toLocaleTimeString()} ────`);
-      if (!saver) return send(res, 200, { prompt: callPrompt(who), tools: TOOLS });
+      const mode = ["saver", "recorded"].includes(b.mode) ? b.mode : "full";
+      line(`\n──── New test call · ${product.name} · ${mode === "full" ? "full live voice" : `${mode} mode`} · ${new Date().toLocaleTimeString()} ────`);
+      if (mode === "full") return send(res, 200, { prompt: callPrompt(who), tools: TOOLS });
       const model = String(b.model || "gemini-4-live").replace(/[^\w.-]/g, "");
       const voice = String(b.voice || "Kore").replace(/[^\w]/g, "");
-      const lines = callLines(who);
+      const lines = mode === "recorded" ? recordedLines(who) : callLines(who);
       const clips = await ensureClips({ key: KEY, model, voice, lines, log: line });
+      if (mode === "recorded") return send(res, 200, { prompt: recordedPrompt({ ...who, lines }), tools: recordedTools(lines), clips });
       return send(res, 200, { prompt: saverPrompt({ ...who, lines }), tools: saverTools(lines), clips });
     }
 

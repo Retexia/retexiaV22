@@ -69,10 +69,11 @@
   <section class="card">
     <label for="mode">Mode</label>
     <select id="mode">
-      <option value="saver" selected>Saver: recorded lines + short instructions</option>
+      <option value="recorded" selected>Recorded: every line recorded, cheapest</option>
+      <option value="saver">Saver: recorded lines + short instructions</option>
       <option value="full">Full live voice (the first test)</option>
     </select>
-    <small class="hint">Saver plays recordings of Lingo's usual answers (free) and speaks live only for the rest.</small>
+    <small class="hint">Recorded: Gemini only listens and picks Lingo's recorded lines. Saver: recordings for usual answers, live voice for the rest.</small>
     <label for="product">Product they asked about</label>
     <select id="product"></select>
     <label for="customer">Customer name (from the form)</label>
@@ -279,6 +280,24 @@ function playSamples(samples, rate = 24000) {
   setTimeout(() => ($("outm").style.width = "0"), buf.duration * 1000 + 50);
 }
 
+/** Play recorded lines one after another, each shown in the chat. */
+function playLines(ids) {
+  markReply();
+  for (const id of ids) {
+    const c = call.clips[id];
+    if (!c) continue;
+    call.bubble = null;
+    const b = bubble("lingo");
+    b.label.firstChild.textContent = "Lingo · recorded";
+    b.el.textContent = c.text;
+    call.bubble = null;
+    playSamples(c.samples);
+    call.recorded.n++;
+    call.recorded.s += c.seconds;
+  }
+  showCost();
+}
+
 function stopPlayback() {
   for (const s of call.sources) try { s.stop(); } catch {}
   call.sources.clear();
@@ -407,6 +426,7 @@ async function start() {
     started: Date.now(), model, voice: $("voice").value, silence: Number($("silence").value), features: features(model),
     prompt, tools, plain: false, speaking: false, lastVoice: 0, lastReply: 0, replies: [],
     mode, clips, turnAudio: false, recorded: { n: 0, s: 0 }, capSent: false,
+    history: [], heard: "", liveText: "", turnTool: false, sessions: 0, pending: [],
     tokens: { in: { TEXT: 0, AUDIO: 0 }, out: { TEXT: 0, AUDIO: 0 }, context: 0, reports: 0 }, usd: 0,
   };
   routeMic();
@@ -416,7 +436,9 @@ async function start() {
     if (!call) return;
     $("micm").style.width = `${Math.min(100, data.rms * 400)}%`;
     if (data.rms > 0.02) call.lastVoice = performance.now();
-    if (call.ready) wsSend({ realtimeInput: { audio: { data: b64(data.pcm), mimeType: "audio/pcm;rate=16000" } } });
+    const chunk = { realtimeInput: { audio: { data: b64(data.pcm), mimeType: "audio/pcm;rate=16000" } } };
+    if (call.ready) wsSend(chunk);
+    else if (call.sessions > 0) { call.pending.push(chunk); if (call.pending.length > 250) call.pending.shift(); } // keep up to 10 s while the next session connects
   };
 
   connect();
@@ -425,7 +447,7 @@ async function start() {
     const s = Math.round((Date.now() - call.started) / 1000);
     $("timer").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
     // Cap long calls: at 2:45 ask her to wrap up.
-    if (call.mode === "saver" && call.ready && !call.capSent && s >= 165) {
+    if (call.mode !== "full" && call.ready && !call.capSent && s >= 165) {
       call.capSent = true;
       sys("2:45: asking Lingo to wrap up the call.");
       wsSend({ clientContent: { turns: [{ role: "user", parts: [{ text: "[Time check: this call is almost 3 minutes long. Wrap up now: if there is no order yet, offer a call from the team, say goodbye and end_call.]" }] }], turnComplete: true } });
@@ -441,7 +463,7 @@ function setupMessage() {
   const setup = {
     model: `models/${call.model}`,
     generationConfig,
-    systemInstruction: { parts: [{ text: call.prompt }] },
+    systemInstruction: { parts: [{ text: call.prompt + (call.mode === "recorded" && call.history.length ? `\n\nCALL SO FAR:\n${call.history.join("\n")}` : "") }] },
     tools: call.tools,
     inputAudioTranscription: {},
     outputAudioTranscription: {},
@@ -449,6 +471,7 @@ function setupMessage() {
   if (!call.plain) {
     if (f.languageCode) speechConfig.languageCode = f.languageCode;
     if (f.thinking) generationConfig.thinkingConfig = f.thinking;
+    else if (call.mode === "recorded" && /^gemini-4/.test(call.model)) generationConfig.thinkingConfig = { thinkingLevel: "MINIMAL" };
     // Answer sooner after the customer stops talking (the server default waits about 800 ms).
     setup.realtimeInputConfig = { automaticActivityDetection: { endOfSpeechSensitivity: "END_SENSITIVITY_HIGH", prefixPaddingMs: 100, silenceDurationMs: call.silence } };
   }
@@ -461,7 +484,12 @@ function connect() {
   ws.binaryType = "arraybuffer";
   call.ws = ws;
   ws.onopen = () => wsSend(setupMessage());
-  ws.onmessage = (e) => { if (call?.ws === ws) onMessage(JSON.parse(typeof e.data === "string" ? e.data : new TextDecoder().decode(e.data))); };
+  ws.onmessage = (e) => {
+    if (!call) return;
+    const m = JSON.parse(typeof e.data === "string" ? e.data : new TextDecoder().decode(e.data));
+    if (call.ws === ws) onMessage(m);
+    else if (m.usageMetadata) addUsage(m.usageMetadata); // a finished session's last bill
+  };
   ws.onerror = () => {};
   ws.onclose = (e) => {
     if (!call || call.ended || call.ws !== ws) return;
@@ -478,8 +506,28 @@ function connect() {
   };
 }
 
+/** Recorded mode: start the next reply in a fresh session, so earlier audio isn't billed again. */
+function roll() {
+  const old = call.ws;
+  call.ready = false;
+  connect();
+  setTimeout(() => { try { old.close(); } catch {} }, 3000);
+}
+
 async function onMessage(m) {
   if (!call) return;
+  if (m.setupComplete && call.mode === "recorded") {
+    call.ready = true;
+    call.sessions++;
+    for (const c of call.pending.splice(0)) wsSend(c);
+    if (call.sessions === 1) {
+      setState(`On the call · ${call.model} · recorded mode`, "live");
+      sys(`Connected · ${call.model} · voice ${call.voice} · a fresh session for every reply`);
+      playLines(["greeting"]);
+      call.history.push("Lingo: greeting");
+    }
+    return;
+  }
   if (m.setupComplete) {
     call.ready = true;
     setState(`On the call · ${call.model}`, "live");
@@ -495,9 +543,23 @@ async function onMessage(m) {
     for (const p of sc.modelTurn?.parts || []) {
       if (p.inlineData?.data) { markReply(); call.turnAudio = true; play(p.inlineData.data, p.inlineData.mimeType); }
     }
-    if (sc.inputTranscription?.text) say("you", sc.inputTranscription.text);
-    if (sc.outputTranscription?.text) say("lingo", sc.outputTranscription.text);
-    if (sc.turnComplete) { call.bubble = null; call.speaking = false; call.turnAudio = false; }
+    if (sc.inputTranscription?.text) {
+      say("you", sc.inputTranscription.text);
+      call.heard += sc.inputTranscription.text;
+      // The customer talks over a recording: stop it (Gemini ignores Lingo's own voice, so this is really them).
+      if (call.mode === "recorded" && call.out.currentTime < call.playUntil - 0.2) stopPlayback();
+    }
+    if (sc.outputTranscription?.text) { say("lingo", sc.outputTranscription.text); call.liveText += sc.outputTranscription.text; }
+    if (sc.turnComplete) {
+      call.bubble = null; call.speaking = false; call.turnAudio = false;
+      if (call.mode === "recorded") {
+        if (call.heard.trim()) call.history.push(`Customer: ${call.heard.trim()}`);
+        if (call.liveText.trim()) call.history.push(`Lingo (spoke live): ${call.liveText.trim()}`);
+        const acted = call.turnTool || call.liveText.trim();
+        call.heard = ""; call.liveText = ""; call.turnTool = false;
+        if (acted && !call.ending) roll();
+      }
+    }
   }
   if (m.toolCall) {
     const functionResponses = [];
@@ -513,6 +575,8 @@ async function tool(name, a) {
     const r = await (await fetch("/order", { method: "POST", body: JSON.stringify(a) })).json();
     if (!r.ok) { sys(`Lingo tried to save the order, but: ${r.error}`, "bad"); return r; }
     sys(`Order saved (test): ${r.order_ref}`, "ok");
+    call.turnTool = true;
+    call.history.push(`Lingo saved the order ${r.order_ref}: ${a.quantity} pack(s), ${a.name}, ${a.address}, ${a.phone}`);
     const product = $("product").querySelector(`option[value="${a.product_id}"]`)?.textContent || a.product_id;
     const rows = [["Ref", r.order_ref], ["Product", product], ["Packs", a.quantity], ["Total", `${r.total} (cash on delivery)`], ["Name", a.name], ["Address", a.address], ["Phone", [a.phone, a.phone2].filter(Boolean).join(" / ")], ["Note", a.note]];
     const o = $("order");
@@ -528,6 +592,17 @@ async function tool(name, a) {
     }
     o.className = "order show";
     return r;
+  }
+  if (name === "say") {
+    const ids = (a.lines || []).filter((id) => call.clips[id]);
+    // Lingo's own note of what the customer said is clearer than the raw transcript; keep that for the next session.
+    if (call.heard.trim() || a.heard) { call.history.push(`Customer: ${call.heard.trim()}${a.heard ? ` (noted: ${a.heard})` : ""}`); call.heard = ""; }
+    call.turnTool = true;
+    if (!ids.length) return { played: false, error: "Use the recorded line ids." };
+    if (call.turnAudio) return { played: false, note: "You already spoke; don't repeat it." };
+    playLines(ids);
+    call.history.push(`Lingo: ${ids.join(", ")}`);
+    return { played: ids };
   }
   if (name === "play_line") {
     const c = call.clips[a.id];
@@ -547,6 +622,8 @@ async function tool(name, a) {
     return { played: true };
   }
   if (name === "end_call") {
+    call.ending = true;
+    call.turnTool = true;
     sys(`Lingo is ending the call: ${a.outcome}${a.callback_time ? ` (call back ${a.callback_time})` : ""}`);
     // Let her finish the goodbye, then hang up.
     const t0 = performance.now();
@@ -573,7 +650,7 @@ function hangUp(outcome = "hung_up_by_customer", summary = "", callback_time) {
   const avg = c.replies.length ? c.replies.reduce((a, x) => a + x, 0) / c.replies.length / 1000 : 0;
   const t = c.tokens;
   const stats = [
-    `${c.model} · ${c.voice} · ${c.mode === "saver" ? `saver mode, ${c.recorded.n} recorded lines (${c.recorded.s.toFixed(0)} s)` : "full live voice"}${c.plain ? " · plain settings" : ""}`,
+    `${c.model} · ${c.voice} · ${c.mode !== "full" ? `${c.mode} mode, ${c.recorded.n} recorded lines (${c.recorded.s.toFixed(0)} s)${c.sessions ? `, ${c.sessions} sessions` : ""}` : "full live voice"}${c.plain ? " · plain settings" : ""}`,
     c.replies.length ? `replies ${avg.toFixed(1)} s average, slowest ${(Math.max(...c.replies) / 1000).toFixed(1)} s (${c.replies.length} replies)` : "no reply times",
     `≈ $${c.usd.toFixed(3)} (≈ Rs ${Math.round(c.usd * LKR_PER_USD)}) · in ${t.in.AUDIO} audio + ${t.in.TEXT} text, out ${t.out.AUDIO} audio + ${t.out.TEXT} text · ${t.reports} usage reports`,
   ];
