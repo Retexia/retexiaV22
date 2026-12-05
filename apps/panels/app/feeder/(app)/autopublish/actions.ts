@@ -449,6 +449,11 @@ const launchInput = z.object({
     .default({}),
   meta_form: formPick,
   tiktok_form: formPick,
+  /** A new Facebook Instant Form made with the ads: its name, and the form to copy (empty = fresh: name, phone, address). */
+  meta_new_form: z
+    .object({ name: z.string().trim().min(2, "Give the new form a name").max(80, "At most 80 characters"), copy_from: z.string().regex(/^\d{3,30}$/).nullable().optional() })
+    .nullable()
+    .optional(),
   /** One of the seller's portfolio ad accounts (Connections); empty = the default. */
   meta_ad_account_id: z.string().regex(/^\d{5,25}$/).nullable().optional(),
   /** Several at once: one launch per ad account (TikTok only with the first). */
@@ -534,10 +539,20 @@ export async function submitLaunch(input: z.input<typeof launchInput>): Promise<
     const ttForm = d.tiktok_form ? (a.tiktok_info.forms ?? []).find((f) => f.id === d.tiktok_form!.id) : null;
     if (d.tiktok_form && !ttForm) return { ok: false, message: "That TikTok Instant Form wasn't found. Press \"Check again\" in Connections.", fieldErrors: { tiktok_form: "Not found" } };
     const leadsMeta = t0.objective === "leads" && t0.platforms.includes("meta");
-    if (leadsMeta && t0.destination.lead_form.mode === "pick" && !metaForm) return { ok: false, message: "Pick the Instant Form for these ads.", fieldErrors: { meta_form: "Pick a form" } };
-    // The name everything is called: the picked Instant Form's name, else the chosen form name.
-    const formName = (metaForm?.name ?? d.form_name ?? "").trim() || product.name;
-    if (!metaForm && ![product.name, ...product.form_names].some((n) => nameKey(n) === nameKey(formName))) {
+    // A new form: its name must be new on the Page (else pick that form), the copied form must be one of the Page's.
+    const pageForms = (a.meta_info.forms ?? []).filter((f) => !f.status || f.status === "ACTIVE");
+    const newForm = leadsMeta && !metaForm && d.meta_new_form ? d.meta_new_form : null;
+    const copyFrom = newForm?.copy_from ? pageForms.find((f) => f.id === newForm.copy_from) ?? null : null;
+    if (newForm) {
+      const taken = pageForms.find((f) => nameKey(f.name) === nameKey(newForm.name));
+      if (taken) return { ok: false, message: `There's already a form named "${taken.name}" on your Page: pick it instead of making a new one.`, fieldErrors: { meta_new_form: "Already on your Page" } };
+      if (newForm.copy_from && !copyFrom) return { ok: false, message: "The form to copy wasn't found on your Page. Press \"Check again\" in Connections.", fieldErrors: { meta_new_form: "Not found" } };
+      if (!copyFrom && !a.privacy_policy_url) return { ok: false, message: "Add your privacy policy link in Connections so Retexia can make the form, or copy one of your forms.", fieldErrors: { meta_new_form: "Privacy policy link needed" } };
+    }
+    if (leadsMeta && t0.destination.lead_form.mode === "pick" && !metaForm && !newForm) return { ok: false, message: "Pick the Instant Form for these ads.", fieldErrors: { meta_form: "Pick a form" } };
+    // The name everything is called: the picked Instant Form's name, the new form's name, else the chosen form name.
+    const formName = (metaForm?.name ?? newForm?.name ?? d.form_name ?? "").trim() || product.name;
+    if (!metaForm && !newForm && ![product.name, ...product.form_names].some((n) => nameKey(n) === nameKey(formName))) {
       return { ok: false, message: "Pick one of this product's form names (or add it in My products).", fieldErrors: { form_name: "Not one of the product's form names" } };
     }
 
@@ -567,7 +582,7 @@ export async function submitLaunch(input: z.input<typeof launchInput>): Promise<
     if (template.objective === "messages" && template.destination.message_app === "whatsapp" && !a.meta_whatsapp) errors.push({ field: "account.meta_whatsapp", message: "Add the WhatsApp number linked to your Page in Connections." });
     if (template.objective === "sales" && !a.meta_pixel_id) errors.push({ field: "account.meta_pixel_id", message: "Website sales need your Meta Pixel ID (Connections)." });
     if (template.objective === "sales" && a.meta_info.problems?.some((p) => /Pixel/.test(p))) warnings.push({ field: "account.meta_pixel_id", message: "Retexia couldn't check your Pixel; make sure it's shared and firing." });
-    if (leadsMeta && !metaForm && !a.privacy_policy_url && !(a.meta_info.forms ?? []).some((f) => nameKey(f.name) === nameKey(formName) && (!f.status || f.status === "ACTIVE"))) {
+    if (leadsMeta && !metaForm && !newForm && !a.privacy_policy_url && !(a.meta_info.forms ?? []).some((f) => nameKey(f.name) === nameKey(formName) && (!f.status || f.status === "ACTIVE"))) {
       errors.push({ field: "account.privacy_policy_url", message: `There's no Instant Form named "${formName}" on your Page yet. Add your privacy policy link in Connections so Retexia can make it, or pick an existing form.` });
     }
     if (template.objective === "leads" && template.platforms.includes("tiktok") && !ttForm && !(a.tiktok_info.forms ?? []).some((f) => [formName, ...product.form_names].some((n) => nameKey(n) === nameKey(f.name)))) {
@@ -604,7 +619,11 @@ export async function submitLaunch(input: z.input<typeof launchInput>): Promise<
         currency: x.a.currency,
         timezone: x.a.timezone,
         ...times,
-        forms: { meta: metaForm ? { id: metaForm.id, name: metaForm.name } : null, tiktok: x.template.platforms.includes("tiktok") && ttForm ? { id: ttForm.id, name: ttForm.name } : null },
+        forms: {
+          meta: metaForm ? { id: metaForm.id, name: metaForm.name } : null,
+          tiktok: x.template.platforms.includes("tiktok") && ttForm ? { id: ttForm.id, name: ttForm.name } : null,
+          meta_new: newForm ? { name: formName, copy_from: copyFrom ? { id: copyFrom.id, name: copyFrom.name } : null } : null,
+        },
         date: x.today,
         meta_ad_account: x.picked,
       };

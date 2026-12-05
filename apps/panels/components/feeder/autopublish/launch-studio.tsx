@@ -64,6 +64,8 @@ type Item = {
 };
 
 const ACCEPT = "video/mp4,video/quicktime,image/jpeg,image/png";
+/** The "+ New form for this product" choice in the Facebook Instant Form list. */
+const NEW_FORM = "new";
 const KIND: Record<string, "video" | "image"> = { "video/mp4": "video", "video/quicktime": "video", "image/jpeg": "image", "image/png": "image" };
 const key = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -159,6 +161,8 @@ function Tree({ nodes, platform, currency }: { nodes: PlanNode[]; platform: Plat
  */
 export type StudioDraft = {
   templateId?: string; productId?: number | ""; formName?: string; o?: Overrides; metaForm?: string; ttForm?: string; adIds?: string[];
+  /** metaForm = NEW_FORM: the new form's name and the form it copies ("" = fresh). */
+  newFormName?: string; copyFrom?: string;
   creatives?: { path: string; name: string; kind: "video" | "image"; mime: string; size: number; width: number | null; height: number | null; duration: number | null; preview: string }[];
 };
 
@@ -180,6 +184,8 @@ export function LaunchStudio({
   const [o, setO] = useState<Overrides>(d0.o ?? {});
   const [metaForm, setMetaForm] = useState(d0.metaForm ?? "");
   const [ttForm, setTtForm] = useState(d0.ttForm ?? "");
+  const [newFormName, setNewFormName] = useState(d0.newFormName ?? "");
+  const [copyFrom, setCopyFrom] = useState(d0.copyFrom ?? "");
   const adAccounts = account.adAccounts ?? [];
   // Several ad accounts at once: one launch each (TikTok only with the first).
   const [adIds, setAdIds] = useState<string[]>(() => {
@@ -202,16 +208,16 @@ export function LaunchStudio({
       void saveDraft({
         tool: "autopublish",
         data: {
-          templateId, productId, formName, o, metaForm, ttForm, adIds,
+          templateId, productId, formName, o, metaForm, ttForm, adIds, newFormName, copyFrom,
           creatives: uploaded.map((c) => ({ path: c.path, name: c.name, kind: c.kind, mime: c.mime, size: c.size, width: c.width, height: c.height, duration: c.duration })),
         },
       }).then((r) => r.ok && setSavedAt(true));
     }, 1000);
     return () => clearTimeout(t);
-  }, [templateId, productId, formName, o, metaForm, ttForm, adIds, items]);
+  }, [templateId, productId, formName, o, metaForm, ttForm, adIds, newFormName, copyFrom, items]);
   const startOver = async () => {
     await clearDraft({ tool: "autopublish" });
-    setProductId(""); setFormName(""); setItems([]); setO({}); setMetaForm(""); setTtForm(""); setSavedAt(false);
+    setProductId(""); setFormName(""); setItems([]); setO({}); setMetaForm(""); setTtForm(""); setNewFormName(""); setCopyFrom(""); setSavedAt(false);
     skipFirst.current = true;
     toast.success("Started over.");
   };
@@ -235,6 +241,7 @@ export function LaunchStudio({
     const p = products.find((x) => x.product_id === Number(value));
     setProductId(p ? p.product_id : "");
     setFormName(p ? (p.form_names[0] ?? p.name) : "");
+    if (metaForm === NEW_FORM) setNewFormName(p ? p.name.slice(0, 80) : "");
     // The ad text from Lingo Feeder's product details (lingo_feeder.products), when the template lets it change.
     const tplNow = templates.find((t) => t.id === templateId)?.data;
     if (p && tplNow?.overridable.includes("copy") && (p.details || p.about)) {
@@ -250,9 +257,18 @@ export function LaunchStudio({
     }
   };
 
-  const pickedMeta = account.metaForms.find((f) => f.id === metaForm) ?? null;
+  const pageForms = useMemo(() => account.metaForms.filter((f) => !f.status || f.status === "ACTIVE"), [account.metaForms]);
+  const pickedMeta = pageForms.find((f) => f.id === metaForm) ?? null;
   const pickedTt = account.tiktokForms.find((f) => f.id === ttForm) ?? null;
-  const usedName = pickedMeta?.name ?? formName;
+  // A new Instant Form made with these ads (a copy of one of the Page's forms, or fresh).
+  const leadsOnMeta = tpl?.objective === "leads" && tpl.platforms.includes("meta");
+  const isNew = Boolean(leadsOnMeta) && metaForm === NEW_FORM;
+  const copySource = isNew && copyFrom ? (pageForms.find((f) => f.id === copyFrom) ?? null) : null;
+  const usedName = pickedMeta?.name ?? (isNew ? newFormName.trim() : formName);
+  const pickForm = (value: string) => {
+    setMetaForm(value);
+    if (value === NEW_FORM && !newFormName.trim() && product) setNewFormName(product.name.slice(0, 80));
+  };
 
   const preview = useMemo(() => {
     if (!tpl || !product) return null;
@@ -269,14 +285,20 @@ export function LaunchStudio({
       if (!(p === "meta" ? account.meta : account.tiktok)) extra.push({ field: "account", platform: p, message: `${PLATFORM_LONG[p]} isn't connected yet (Connections).` });
       if (p === "meta" && adAccounts.length > 1 && !adIds.length) extra.push({ field: "meta_ad_account_id", platform: p, message: "Tick at least one ad account." });
     }
-    if (template.objective === "leads" && template.platforms.includes("meta")) {
+    if (template.objective === "leads" && template.platforms.includes("meta") && isNew) {
+      const name = newFormName.trim();
+      const taken = pageForms.find((f) => key(f.name) === key(name));
+      if (name.length < 2) extra.push({ field: "meta_new_form", message: "Give the new Instant Form a name." });
+      else if (taken) extra.push({ field: "meta_new_form", message: `"${taken.name}" is already on your Page: pick it in the list instead.` });
+      if (!copySource && !account.privacy) extra.push({ field: "meta_new_form", message: "A fresh form needs your privacy policy link (Connections). Or copy one of your forms." });
+    } else if (template.objective === "leads" && template.platforms.includes("meta")) {
       if (template.destination.lead_form.mode === "pick" && !pickedMeta) extra.push({ field: "meta_form", message: "Pick the Instant Form." });
       if (template.destination.lead_form.mode === "product" && !pickedMeta && !account.privacy && !account.metaForms.some((f) => key(f.name) === key(usedName))) {
         extra.push({ field: "account.privacy_policy_url", message: `No form named "${usedName}" on your Page yet: add your privacy policy link in Connections so Retexia can make it.` });
       }
     }
     return { template, ...r, errors: [...extra, ...r.errors], warnings: [...warnings, ...r.warnings] };
-  }, [tpl, product, o, items, usedName, account, pickedMeta, adAccounts.length, adIds.length]);
+  }, [tpl, product, o, items, usedName, account, pickedMeta, adAccounts.length, adIds.length, isNew, newFormName, copySource, pageForms]);
 
   const formOnPage = account.metaForms.find((f) => key(f.name) === key(usedName) && (!f.status || f.status === "ACTIVE"));
   const ttAuto = account.tiktokForms.find((f) => product && [usedName, ...product.form_names].some((n) => key(n) === key(f.name)));
@@ -366,6 +388,7 @@ export function LaunchStudio({
       creatives: items.map((c) => ({ path: c.path!, name: c.name.trim() || "Creative", kind: c.kind, mime: c.mime, size: c.size, width: c.width, height: c.height, duration: c.duration })),
       overrides: o,
       meta_form: pickedMeta ? { id: pickedMeta.id, name: pickedMeta.name } : null,
+      meta_new_form: isNew ? { name: newFormName.trim(), copy_from: copySource?.id ?? null } : null,
       tiktok_form: pickedTt ? { id: pickedTt.id, name: pickedTt.name } : null,
       meta_ad_account_ids: adAccounts.length ? adIds : undefined,
     });
@@ -428,15 +451,15 @@ export function LaunchStudio({
             <Field label="Product" error={fe("product_id") ?? fe("product")} required>
               <Select value={String(productId)} onChange={(e) => pickProduct(e.target.value)} placeholder="Choose a product" options={products.map((p) => ({ value: String(p.product_id), label: p.name }))} />
             </Field>
-            {pickedMeta ? null : (
+            {pickedMeta || isNew ? null : (
               <Field label="Form name" error={fe("form_name")} required>
                 <Select value={formName} onChange={(e) => setFormName(e.target.value)} disabled={!product} options={names.map((n) => ({ value: n, label: n }))} />
               </Field>
             )}
           </div>
           <p className="type-small text-ink-muted">
-            {pickedMeta
-              ? `Everything is named after the Instant Form "${pickedMeta.name}", so Bulk create puts every lead on this product.`
+            {pickedMeta || (isNew && usedName)
+              ? `Everything is named after the Instant Form "${usedName}", so Bulk create puts every lead on this product.`
               : "The lead form, campaign, ad sets and ads are named after the form name, so Bulk create puts every lead on this product."}
           </p>
           {adAccounts.length > 1 && tpl?.platforms.includes("meta") ? (
@@ -469,6 +492,8 @@ export function LaunchStudio({
                 hint={
                   pickedMeta
                     ? `Its name "${pickedMeta.name}" becomes one of this product's form names.`
+                    : isNew
+                      ? "Made on your Page with these ads. Its name becomes one of this product's form names."
                     : formOnPage
                       ? `"${formOnPage.name}" is on your Page: it will be used.`
                       : account.privacy
@@ -478,8 +503,30 @@ export function LaunchStudio({
                 error={fe("meta_form")}
                 required={tpl.destination.lead_form.mode === "pick"}
               >
-                <Select value={metaForm} onChange={(e) => setMetaForm(e.target.value)} placeholder={tpl.destination.lead_form.mode === "pick" ? "Choose a form" : "The one named after the product"} options={account.metaForms.filter((f) => !f.status || f.status === "ACTIVE").map((f) => ({ value: f.id, label: f.name }))} />
+                <Select
+                  value={metaForm}
+                  onChange={(e) => pickForm(e.target.value)}
+                  placeholder={tpl.destination.lead_form.mode === "pick" ? "Choose a form" : "The one named after the product"}
+                  options={[...pageForms.map((f) => ({ value: f.id, label: f.name })), { value: NEW_FORM, label: "+ New form for this product" }]}
+                />
               </Field>
+              {isNew ? (
+                <>
+                  <Field label="New form name" hint="For example Cholesterol. Leads come back under this name." error={fe("meta_new_form")} required>
+                    <Input value={newFormName} maxLength={80} onChange={(e) => setNewFormName(e.target.value)} placeholder="e.g. Cholesterol" />
+                  </Field>
+                  <Field
+                    label="Copy from"
+                    hint={copySource ? `Same questions, intro and thank-you screen as "${copySource.name}".` : "A fresh form: name, phone and address (and the template's extras)."}
+                  >
+                    <Select
+                      value={copyFrom || "fresh"}
+                      onChange={(e) => setCopyFrom(e.target.value === "fresh" ? "" : e.target.value)}
+                      options={[{ value: "fresh", label: "Start fresh" }, ...pageForms.map((f) => ({ value: f.id, label: f.name }))]}
+                    />
+                  </Field>
+                </>
+              ) : null}
               {tpl.platforms.includes("tiktok") ? (
                 <Field label="Instant Form (TikTok)" hint={pickedTt ? "Its name becomes one of this product's form names." : ttAuto ? `"${ttAuto.name}" will be used.` : `Make one named "${usedName}" in TikTok, or pick one.`} error={fe("tiktok_form")}>
                   <Select value={ttForm} onChange={(e) => setTtForm(e.target.value)} placeholder="The one named after the product" options={account.tiktokForms.map((f) => ({ value: f.id, label: f.name }))} />

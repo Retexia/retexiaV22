@@ -3,6 +3,7 @@
 //
 //   pnpm db:test   (or: node scripts/test-autopublish.mjs)
 import { applyOverrides, applyPreset, compile, defaultAudience, defaultTemplate, readTemplate, sampleSummaries, skippedKeys } from "../apps/panels/lib/feeder/autopublish/plan.ts";
+import { copyFormParams } from "../apps/panels/lib/feeder/autopublish/lead-forms.ts";
 
 let passed = 0;
 let failed = 0;
@@ -149,6 +150,34 @@ console.log("Autopublish: launch changes and approvals (2e, 2f, 13)");
   const kept = r.nodes.filter((n) => !skip.has(`${n.platform}:${n.key}`));
   ok(kept.filter((n) => n.level === "ad").length === 4 && kept.filter((n) => n.level === "adset").length === 4 && !kept.some((n) => n.key === "m2"), "approving #1 and #3 skips every node built only from #2, empty ad sets too");
   ok(!skip.has("meta:c1") && !skip.has("meta:f1"), "the campaign and form stay");
+}
+
+console.log("Autopublish: a new Instant Form copied from another (launch → New form)");
+{
+  const diabetic = {
+    id: "111", name: "Diabetic", status: "ACTIVE", locale: "en_US", privacy_policy_url: "https://shop.lk/privacy", follow_up_action_url: "https://shop.lk",
+    question_page_custom_headline: "Order now", is_optimized_for_quality: true,
+    questions: [
+      { id: "q1", key: "full_name", label: "Full name", type: "FULL_NAME" },
+      { id: "q2", key: "phone_number", label: "Phone number", type: "PHONE" },
+      { id: "q3", key: "street_address", label: "Street address", type: "STREET_ADDRESS" },
+      { id: "q4", key: "packs", label: "How many packs?", type: "CUSTOM", options: [{ key: "1", value: "1 pack" }, { key: "2", value: "2 packs" }], conditional_questions_group_id: "x" },
+    ],
+    context_card: { id: "c1", title: "Cash on delivery", style: "PARAGRAPH_STYLE", content: ["Fill in and we'll call you."] },
+    thank_you_page: { id: "t1", title: "Thank you!", body: "We'll call you soon.", button_type: "VIEW_WEBSITE" },
+  };
+  const p = copyFormParams(diabetic, "Cholesterol", null);
+  ok(p.name === "Cholesterol" && p.locale === "EN_US", "the copy has the new name (Bulk create matches leads by it) and the same language");
+  ok(p.questions.length === 4 && p.questions.every((q) => !("id" in q) && !("conditional_questions_group_id" in q)), "the same 4 questions, without the old form's ids");
+  ok(!("label" in p.questions[0]) && p.questions[3].label === "How many packs?" && p.questions[3].options[1].value === "2 packs", "standard questions keep only their type; custom ones keep their label and choices");
+  ok(p.privacy_policy.url === "https://shop.lk/privacy" && p.follow_up_action_url === "https://shop.lk", "the same privacy link and follow-up link");
+  ok(p.context_card.title === "Cash on delivery" && !("id" in p.context_card) && p.thank_you_page.title === "Thank you!" && !("button_type" in p.thank_you_page), "intro and thank-you screen copied (a website button without its link is dropped)");
+  ok(p.question_page_custom_headline === "Order now" && p.is_optimized_for_quality === true, "headline and Higher intent copied");
+  const basic = copyFormParams(diabetic, "Cholesterol", null, false);
+  ok(basic.questions.length === 4 && !basic.context_card && !basic.thank_you_page, "the fallback copy keeps only the questions and privacy link");
+  ok(copyFormParams({ ...diabetic, privacy_policy_url: null }, "X", "https://mine.lk/p").privacy_policy.url === "https://mine.lk/p", "no privacy link on the old form: the seller's own is used");
+  ok(copyFormParams({ ...diabetic, privacy_policy_url: null }, "X", null) === null, "no privacy link anywhere: nothing is made (Meta needs one)");
+  ok(copyFormParams({ ...diabetic, questions: [] }, "X", null) === null, "a form without questions isn't copied");
 }
 
 console.log("Autopublish: stored templates");

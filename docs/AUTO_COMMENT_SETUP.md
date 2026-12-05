@@ -26,6 +26,22 @@ With their own token, Autopublish is connected straight away (no confirmation in
 
 Sellers set up the older way (shared with Retexia's business) keep working as before.
 
+### TikTok: "Connect with TikTok" (Connections → TikTok)
+
+The seller presses **Connect with TikTok**, signs in to TikTok for Business, ticks their ad account and comes back connected (token in Vault, the advertiser filled in, and the TikTok account the ads show as picked when there is only one). Pasting an access token still works ("Paste an access token instead").
+
+Once, for Retexia (needs a TikTok for Business account; TikTok reviews the app, a registered business helps):
+1. business-api.tiktok.com/portal → **Become a developer** → **My apps → Create an app** (Marketing API).
+2. Permissions: Ad account management, Ads management, Creative management (videos and images), Reporting, and the Lead / Instant form (pages) read permission.
+3. **Advertiser redirect URL**: `https://feeder.retexia.com/api/feeder/tiktok/callback`.
+4. Submit and wait for approval. Then copy the **App ID** and **Secret** into Vercel (panels): `TIKTOK_APP_ID`, `TIKTOK_APP_SECRET`, and redeploy. Until both are set, Connections shows the paste-a-token steps.
+
+TikTok Instant Forms can't be made through TikTok's API: make them in TikTok Ads Manager (Tools → Instant forms), named like the product's form name, or pick one at launch.
+
+### Facebook Instant Forms at launch
+
+Launch → Instant Form (Facebook) → **+ New form for this product**: give it a name (for example *Cholesterol*) and **Copy from** one of the Page's forms (for example *Diabetic*), or **Start fresh** (name, phone, address; needs the privacy policy link). Retexia reads the old form (questions, intro, thank-you screen, language, privacy link) and makes the new one on the Page when the ads are built; the name becomes one of the product's form names, so Bulk create matches its leads. Questions that depend on other answers are copied as plain questions. If Meta refuses the intro or thank-you screen, the questions alone are copied.
+
 ## 2. n8n
 
 Meta and TikTok tokens depend on the customer, so the workflow doesn't keep them: feeder.retexia.com sends the right token with each call (the seller's own from Connections, or Retexia's own for sellers on the older partner way, set in admin → Settings → Integrations). Execution data isn't saved, so those tokens aren't kept. Everything else is an n8n credential as usual.

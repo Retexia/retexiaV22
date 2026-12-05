@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, Badge, Button, Card, Field, Input, Select, Switch } from "@retexia/ui";
+import { Alert, Badge, Button, buttonClasses, Card, Field, Input, Select, Switch } from "@retexia/ui";
 import { CheckCircle2, CircleAlert, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -14,6 +14,19 @@ type Props = {
   metaBusinessId: string | null;
   tiktokBusinessCenterId: string | null;
   ready: boolean;
+  /** Retexia's TikTok app is set up (TIKTOK_APP_ID / TIKTOK_APP_SECRET): one-click "Connect with TikTok". */
+  tiktokConnect?: boolean;
+  /** Back from TikTok's sign-in (?tiktok=…). */
+  tiktokResult?: string | null;
+};
+
+const TIKTOK_RESULT: Record<string, { tone: "success" | "warning" | "danger"; text: string }> = {
+  connected: { tone: "success", text: "TikTok connected. Check the advertiser and the account your ads show as below." },
+  attention: { tone: "warning", text: "TikTok is connected, but it needs attention: see the problems below." },
+  denied: { tone: "warning", text: "TikTok wasn't connected: the permission wasn't given. Press Connect with TikTok and allow it." },
+  expired: { tone: "warning", text: "That sign-in took too long or was started in another window. Press Connect with TikTok again." },
+  failed: { tone: "danger", text: "TikTok didn't accept the sign-in just now. Try again in a minute." },
+  not_ready: { tone: "warning", text: "Connect with TikTok isn't set up on Retexia yet. Paste an access token below for now." },
 };
 
 const TIMEZONES = ["Asia/Colombo", "Asia/Kolkata", "Asia/Dubai", "Asia/Qatar", "Asia/Riyadh", "Indian/Maldives", "Europe/London", "Australia/Sydney", "America/New_York", "UTC"];
@@ -72,7 +85,7 @@ function Found({ info, platform }: { info: Record<string, unknown>; platform: "m
  * Pixel and TikTok advertiser (shared with Retexia as a partner), the spend
  * limit, approvals and WhatsApp numbers. New or changed IDs wait for Retexia.
  */
-export function AccountsForm({ account: a, metaBusinessId, tiktokBusinessCenterId, ready }: Props) {
+export function AccountsForm({ account: a, metaBusinessId, tiktokBusinessCenterId, ready, tiktokConnect = false, tiktokResult = null }: Props) {
   const router = useRouter();
   const [v, setV] = useState({
     meta_ad_account_id: a?.meta_ad_account_id ?? "",
@@ -97,6 +110,8 @@ export function AccountsForm({ account: a, metaBusinessId, tiktokBusinessCenterI
   const ttOwn = a?.tiktok_via === "token";
   const ttPartner = !ttOwn && Boolean(a?.tiktok_advertiser_id);
   const [ttToken, setTtToken] = useState("");
+  const [showPaste, setShowPaste] = useState(!tiktokConnect || ttOwn);
+  const ttBack = tiktokResult ? TIKTOK_RESULT[tiktokResult] : null;
   // Own Business portfolio (Connections → Facebook): the ad account and Page come from there.
   const own = a?.meta_via === "token";
   // The older way (shared with Retexia's business) only for sellers already set up like that.
@@ -205,7 +220,7 @@ export function AccountsForm({ account: a, metaBusinessId, tiktokBusinessCenterI
         ) : null}
       </Card>
 
-      <Card className="flex flex-col gap-5">
+      <Card id="tiktok" className="flex scroll-mt-24 flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-1">
             <h2 className="type-h2 text-ink">TikTok</h2>
@@ -221,6 +236,24 @@ export function AccountsForm({ account: a, metaBusinessId, tiktokBusinessCenterI
             </li>
             <li>Enter the advertiser ID and press Save; after Retexia confirms, pick the TikTok account your ads show as.</li>
           </Steps>
+        ) : tiktokConnect ? (
+          <div className="flex flex-col gap-3">
+            {ttBack ? <Alert tone={ttBack.tone}>{ttBack.text}</Alert> : null}
+            <p className="type-small text-ink-muted">
+              Sign in to TikTok for Business and tick the ad account Retexia may use. Retexia keeps the access encrypted; you can take it back any time in TikTok (Business Center → Apps).
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              {/* A plain link: the route sends the browser on to TikTok (no client-side navigation or prefetch). */}
+              <a href="/api/feeder/tiktok/connect" className={buttonClasses({ size: "sm", variant: ttOwn ? "secondary" : "primary" })}>
+                {ttOwn ? "Connect again" : "Connect with TikTok"}
+              </a>
+              {!showPaste ? (
+                <Button size="sm" variant="ghost" onClick={() => setShowPaste(true)}>
+                  Paste an access token instead
+                </Button>
+              ) : null}
+            </div>
+          </div>
         ) : (
           <Steps>
             <li>
@@ -229,7 +262,7 @@ export function AccountsForm({ account: a, metaBusinessId, tiktokBusinessCenterI
             <li>Paste the <span className="text-ink">long-term access token</span> below, enter the advertiser ID and press Save. Retexia checks it straight away; then pick the TikTok account your ads show as.</li>
           </Steps>
         )}
-        {!ttPartner ? (
+        {!ttPartner && showPaste ? (
           <Field label="Your TikTok access token" hint={ttOwn ? `Saved (••••${a?.tiktok_token_last4 ?? ""}). Paste a new one to replace it.` : "Kept encrypted; never shown again."}>
             <div className="flex flex-wrap gap-2">
               <Input className="min-w-0 flex-1" type="password" autoComplete="off" value={ttToken} onChange={(e) => setTtToken(e.target.value)} placeholder={ttOwn ? "••••••••" : "Paste the access token"} />

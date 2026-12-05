@@ -8,6 +8,7 @@ import { feederDb } from "@/lib/feeder/db";
 import { missing, NEEDS } from "@/lib/feeder/meta-portfolio";
 import { getAccount } from "@/lib/feeder/autopublish/data";
 import { gatewayReady } from "@/lib/feeder/autopublish/gateway";
+import { tiktokAppReady } from "@/lib/feeder/autopublish/tiktok-connect";
 import { lingoFeederContext } from "@/lib/feeder/lingo-feeder/data";
 import { webhookUrl } from "@/lib/feeder/lingo-feeder/engine";
 import { USES, ownsAny, requireSharedPage, toolsUsing } from "@/lib/feeder/shared";
@@ -38,7 +39,8 @@ function Locked({ title, tools, fallback, buy }: { title: string; tools: { slug:
 }
 
 /** feeder.retexia.com/connections: every account Retexia uses for you, once (Facebook, Instagram, TikTok, WhatsApp). */
-export default async function ConnectionsPage() {
+export default async function ConnectionsPage({ searchParams }: { searchParams: Promise<{ tiktok?: string }> }) {
+  const { tiktok } = await searchParams;
   const feeder = await requireSharedPage("/connections");
   const { user, packages, buyUrl } = feeder;
   const ads = ownsAny(packages, USES.ads);
@@ -79,6 +81,8 @@ export default async function ConnectionsPage() {
                 ready={gatewayReady()}
                 metaBusinessId={process.env.RETEXIA_META_BUSINESS_ID?.trim() || null}
                 tiktokBusinessCenterId={process.env.RETEXIA_TIKTOK_BC_ID?.trim() || null}
+                tiktokConnect={tiktokAppReady()}
+                tiktokResult={typeof tiktok === "string" ? tiktok : null}
               />
             ) : null}
           </>

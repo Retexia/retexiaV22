@@ -86,7 +86,12 @@ export type Snapshot = {
   starts_at: string | null;
   ends_at: string | null;
   /** Forms picked at launch (Destination.lead_form.mode = "pick", or a TikTok form). */
-  forms: { meta: { id: string; name: string } | null; tiktok: { id: string; name: string } | null };
+  forms: {
+    meta: { id: string; name: string } | null;
+    tiktok: { id: string; name: string } | null;
+    /** A new Facebook Instant Form made at launch: its name, copied from one of the Page's forms (or fresh: name, phone, address). */
+    meta_new?: { name: string; copy_from: { id: string; name: string } | null } | null;
+  };
   /** The launch date in the customer's time zone (names). */
   date: string;
   /** The ad account this launch runs on, when the seller picked one of their portfolio's accounts (Connections). Missing = the default. */

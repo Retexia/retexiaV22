@@ -2,6 +2,7 @@ import "server-only";
 
 import { feederDb } from "../db";
 import { gateway, type GatewayReply } from "./gateway";
+import { FORM_FIELDS_BASIC, FORM_FIELDS_FULL, copyFormParams, type Src } from "./lead-forms";
 import { fillCopy, type Audience, type Objective } from "./plan";
 import { fix, nameKey, slotRow, storageHiccup, type StepCtx, type StepResult } from "./step";
 import type { NodeRow } from "./types";
@@ -111,6 +112,8 @@ async function form(n: NodeRow, ctx: StepCtx): Promise<StepResult> {
   const picked = ctx.snap.forms.meta;
   if (picked) return { kind: "done", platform_id: picked.id, extra: { form_name: picked.name, picked: true } };
   if (n.platform_id) return { kind: "done", platform_id: n.platform_id };
+  const fresh = ctx.snap.forms.meta_new;
+  if (fresh) return newForm(page, fresh, ctx);
   if (n.action === "reuse") return fix("Pick the Instant Form for this product, then press Retry.", "destination.meta_form");
   const want = nameKey(n.name);
 
@@ -131,6 +134,15 @@ async function form(n: NodeRow, ctx: StepCtx): Promise<StepResult> {
 
   const privacy = ctx.account.privacy_policy_url;
   if (!privacy) return fix(`There is no Instant Form named "${n.name}" on your Page yet. Add your privacy policy link (Connections) so Retexia can make it, then press Retry.`, "account.privacy_policy_url");
+  const r = await metaPage("POST", page, `${page}/leadgen_forms`, freshForm(n.name, privacy, ctx));
+  const id = r.ok ? idOf(r) : null;
+  if (!id) return { kind: "error", reply: r };
+  await remember(ctx, page, id, n.name, true);
+  return { kind: "done", platform_id: id, extra: { form_name: n.name, made: true }, note: `Made the Instant Form "${n.name}" on your Page.` };
+}
+
+/** A new form from the template's settings: name, phone, address (+ city, quantity, intro). */
+function freshForm(name: string, privacy: string, ctx: StepCtx): Record<string, unknown> {
   const lf = ctx.snap.template.destination.lead_form;
   const questions: Record<string, unknown>[] = [{ type: "FULL_NAME" }, { type: "PHONE" }, { type: "STREET_ADDRESS" }];
   if (lf.city) questions.push({ type: "CITY" });
@@ -143,18 +155,69 @@ async function form(n: NodeRow, ctx: StepCtx): Promise<StepResult> {
     });
   }
   const params: Record<string, unknown> = {
-    name: n.name,
+    name,
     locale: "EN_US",
     questions,
     privacy_policy: { url: privacy, link_text: "Privacy policy" },
     follow_up_action_url: privacy,
   };
   if (lf.intro.trim()) params.context_card = { title: ctx.snap.product.name.slice(0, 60), style: "PARAGRAPH_STYLE", content: [lf.intro.trim().slice(0, 300)] };
-  const r = await metaPage("POST", page, `${page}/leadgen_forms`, params);
+  return params;
+}
+
+/** A new form picked at launch: a copy of one of the Page's forms, or fresh. Never two forms with the same name. */
+async function newForm(page: string, fresh: { name: string; copy_from: { id: string; name: string } | null }, ctx: StepCtx): Promise<StepResult> {
+  const name = fresh.name;
+  const want = nameKey(name);
+  const list = await metaPage("GET", page, `${page}/leadgen_forms`, { fields: FORM_FIELDS_FULL, limit: 200 });
+  // Some Pages refuse the extra fields: read the basic ones.
+  const read = list.ok ? list : await metaPage("GET", page, `${page}/leadgen_forms`, { fields: FORM_FIELDS_BASIC, limit: 200 });
+  if (!read.ok) return { kind: "error", reply: read };
+  const forms = (Array.isArray(read.body?.data) ? read.body.data : []) as Src[];
+  // Made already (an earlier try of this launch, or by hand): use it.
+  const same = forms.find((f) => nameKey(String(f.name ?? "")) === want && (!f.status || f.status === "ACTIVE"));
+  if (same) {
+    await remember(ctx, page, String(same.id), String(same.name), false);
+    await addToAccount(ctx, String(same.id), String(same.name));
+    return { kind: "done", platform_id: String(same.id), extra: { form_name: same.name, found: true } };
+  }
+  const privacy = ctx.account.privacy_policy_url;
+  let params: Record<string, unknown> | null;
+  let copied = false;
+  if (fresh.copy_from) {
+    const src = forms.find((f) => String(f.id) === fresh.copy_from!.id);
+    if (!src) return fix(`The form "${fresh.copy_from.name}" isn't on your Page any more, so it can't be copied. Launch again and copy another form.`, "destination.meta_form");
+    params = copyFormParams(src, name, privacy, list.ok);
+    if (!params) return fix(`"${fresh.copy_from.name}" has no questions or privacy link to copy. Launch again and copy another form, or start fresh.`, "destination.meta_form");
+    copied = true;
+  } else {
+    if (!privacy) return fix(`Add your privacy policy link (Connections) so Retexia can make the form "${name}", then press Retry.`, "account.privacy_policy_url");
+    params = freshForm(name, privacy, ctx);
+  }
+  let r = await metaPage("POST", page, `${page}/leadgen_forms`, params);
+  // Meta refused the intro or thank-you screen of the copy: keep the questions and try once more.
+  if (!r.ok && copied && !r.network && (params.context_card || params.thank_you_page || params.question_page_custom_headline)) {
+    const src = forms.find((f) => String(f.id) === fresh.copy_from!.id)!;
+    const basic = copyFormParams(src, name, privacy, false);
+    if (basic) r = await metaPage("POST", page, `${page}/leadgen_forms`, basic);
+  }
   const id = r.ok ? idOf(r) : null;
   if (!id) return { kind: "error", reply: r };
-  await remember(ctx, page, id, n.name, true);
-  return { kind: "done", platform_id: id, extra: { form_name: n.name, made: true }, note: `Made the Instant Form "${n.name}" on your Page.` };
+  await remember(ctx, page, id, name, true);
+  await addToAccount(ctx, id, name);
+  const how = copied ? ` (a copy of "${fresh.copy_from!.name}")` : "";
+  return { kind: "done", platform_id: id, extra: { form_name: name, made: true, copied_from: fresh.copy_from?.id ?? null }, note: `Made the Instant Form "${name}"${how} on your Page.` };
+}
+
+/** The launch screen lists the forms Retexia knows: the new one shows there at once (no "Check again" needed). */
+async function addToAccount(ctx: StepCtx, id: string, name: string) {
+  const db = feederDb();
+  const { data } = await db.from("ad_accounts").select("meta_info").eq("user_id", ctx.launch.user_id).maybeSingle();
+  const info = ((data?.meta_info ?? {}) as { forms?: { id: string; name: string; status?: string }[] });
+  const forms = info.forms ?? [];
+  if (forms.some((f) => f.id === id)) return;
+  const { error } = await db.from("ad_accounts").update({ meta_info: { ...info, forms: [{ id, name, status: "ACTIVE" }, ...forms] } }).eq("user_id", ctx.launch.user_id);
+  if (error) console.error("[autopublish] add form to account:", error.message);
 }
 
 async function remember(ctx: StepCtx, page: string, formId: string, name: string, made: boolean) {
