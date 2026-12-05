@@ -4,133 +4,152 @@
 <meta charset="utf-8">
 <title>Lingo — WhatsApp අවදානම් දැනුම්දීම</title>
 <style>
-  @page { size: A4; margin: 16mm 16mm 16mm 16mm; }
+  @page { size: A4; margin: 15mm 16mm; }
   * { box-sizing: border-box; }
-  body { font-family: "Sinhala Sangam MN", "Sinhala MN", "Noto Sans Sinhala", sans-serif; font-size: 10.4pt; line-height: 1.62; color: #1d2433; margin: 0; }
-  .en, a, code { font-family: "Helvetica Neue", Arial, sans-serif; }
-  header { border-bottom: 2px solid #2f5bd3; padding-bottom: 8px; margin-bottom: 12px; }
-  .brand { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 9pt; color: #2f5bd3; letter-spacing: .04em; font-weight: 600; }
-  h1 { font-size: 17pt; margin: 2px 0 2px; line-height: 1.35; }
-  .sub { color: #5a6478; font-size: 9.6pt; }
-  h2 { font-size: 12.2pt; margin: 16px 0 6px; color: #1d2433; border-left: 4px solid #2f5bd3; padding-left: 8px; line-height: 1.4; page-break-after: avoid; }
-  p { margin: 4px 0 6px; }
-  ul { margin: 4px 0 6px; padding-left: 18px; }
-  li { margin: 2px 0; }
-  .box { border-radius: 8px; padding: 9px 12px; margin: 8px 0; page-break-inside: avoid; }
-  .summary { background: #eef3ff; border: 1px solid #c9d7fb; }
-  .warn { background: #fff5ec; border: 1px solid #f6d2ae; }
-  .ok { background: #effaf3; border: 1px solid #bfe6cc; }
-  .quote { font-family: "Helvetica Neue", Arial, sans-serif; font-style: italic; color: #3a4256; }
-  table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 9.8pt; page-break-inside: avoid; }
-  th, td { border: 1px solid #d9dee8; padding: 5px 7px; vertical-align: top; text-align: left; }
-  th { background: #f3f5f9; font-weight: 600; }
-  a { color: #2f5bd3; text-decoration: none; word-break: break-all; font-size: 9.2pt; }
-  .links li { margin: 5px 0; }
-  .sign { margin-top: 10px; page-break-inside: avoid; }
-  .sign table td { height: 30px; }
-  .sign td:first-child { width: 34%; background: #f8f9fb; }
-  footer { margin-top: 14px; font-size: 8.6pt; color: #7a8396; border-top: 1px solid #e3e7ee; padding-top: 6px; }
-  .keep { page-break-inside: avoid; }
+  body { font-family: "Sinhala Sangam MN", "Sinhala MN", "Noto Sans Sinhala", sans-serif; font-size: 11.6pt; line-height: 1.8; color: #1b2230; margin: 0; }
+  .en, a { font-family: "Helvetica Neue", Arial, sans-serif; }
+  .brand { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 9pt; color: #2f5bd3; letter-spacing: .08em; font-weight: 700; }
+  h1 { font-size: 19pt; line-height: 1.45; margin: 4px 0 4px; }
+  .sub { color: #5a6478; font-size: 10.5pt; margin-bottom: 14px; }
+  h2 { font-size: 14pt; margin: 22px 0 8px; line-height: 1.45; page-break-after: avoid; display: flex; align-items: center; gap: 10px; }
+  h2 .n { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #2f5bd3; color: #fff; font: 700 12pt "Helvetica Neue", Arial, sans-serif; display: inline-flex; align-items: center; justify-content: center; }
+  p { margin: 4px 0 8px; }
+  .box { border-radius: 10px; padding: 12px 16px; margin: 10px 0; page-break-inside: avoid; }
+  .summary { background: #eef3ff; border: 1.5px solid #c3d3fb; }
+  .links { background: #fffbea; border: 1.5px solid #f1dc8f; }
+  .ok { background: #effaf3; border: 1.5px solid #bfe6cc; }
+  .warn { background: #fff3f1; border: 1.5px solid #f4c7bf; }
+  .box-title { font-weight: 700; font-size: 12.5pt; margin-bottom: 4px; }
+  ul.clean { list-style: none; padding: 0; margin: 4px 0; }
+  ul.clean li { padding-left: 22px; position: relative; margin: 6px 0; }
+  ul.clean li::before { content: "•"; position: absolute; left: 6px; color: #2f5bd3; font-weight: 700; }
+  ul.check li::before { content: "✓"; color: #1f9d55; left: 2px; }
+  ul.cross li::before { content: "!"; color: #d0452f; left: 6px; }
+  .links ol { margin: 4px 0 0; padding-left: 22px; }
+  .links li { margin: 7px 0; line-height: 1.5; }
+  .links a { color: #2f5bd3; text-decoration: none; word-break: break-all; font-size: 9.6pt; display: block; }
+  .feat { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 6px 0; }
+  .feat div { background: #f6f8fb; border: 1px solid #e3e8f0; border-radius: 8px; padding: 8px 11px; line-height: 1.6; page-break-inside: avoid; }
+  .feat b { display: block; color: #1b2230; }
+  .feat span { color: #444d60; font-size: 10.8pt; }
+  .quote { font-family: "Helvetica Neue", Arial, sans-serif; font-style: italic; color: #3a4256; font-size: 10.5pt; }
+  table.steps { width: 100%; border-collapse: collapse; margin: 8px 0; }
+  table.steps tr { page-break-inside: avoid; }
+  table.steps td { border-bottom: 1px solid #e3e8f0; padding: 6px 8px; vertical-align: top; }
+  table.steps td:first-child { width: 36%; font-weight: 700; }
+  .sign { page-break-inside: avoid; }
+  table.form { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  table.form td { border: 1px solid #d5dbe6; padding: 8px 10px; height: 38px; }
+  table.form td:first-child { width: 32%; background: #f6f8fb; font-weight: 700; }
+  footer { margin-top: 16px; font-size: 9pt; color: #7a8396; border-top: 1px solid #e3e7ee; padding-top: 6px; }
 </style>
 </head>
 <body>
 
-<header>
-  <div class="brand">RETEXIA FEEDER · LINGO</div>
-  <h1>Lingo භාවිතා කිරීමට පෙර කියවන්න:<br>WhatsApp හරහා සෞඛ්‍ය නිෂ්පාදන විකිණීමේ අවදානම</h1>
-  <div class="sub">ඔබේ WhatsApp අංකය Lingo වලට සම්බන්ධ කිරීමට පෙර, ඇත්තටම සිදුවන දේ සහ ඇති විය හැකි අවදානම මෙහි පැහැදිලිව දක්වා ඇත. · 2026 දෙසැම්බර්</div>
-</header>
+<div class="brand">RETEXIA FEEDER · LINGO</div>
+<h1>Lingo සම්බන්ධ කිරීමට පෙර කියවන්න</h1>
+<div class="sub">WhatsApp හරහා සෞඛ්‍ය / herbal නිෂ්පාදන විකිණීමේදී ඇති විය හැකි අවදානම · 2026 දෙසැම්බර්</div>
 
 <div class="box summary">
-  <strong>කෙටියෙන්ම</strong>
-  <ul>
-    <li><strong>Lingo</strong> යනු ඔබේ WhatsApp අංකයට එන පාරිභෝගිකයන්ට ඔබ වෙනුවෙන් පිළිතුරු දී, ඇණවුම් ලබා ගන්නා AI සහායකයෙකි.</li>
-    <li>WhatsApp හි නීති අනුව <strong>ඖෂධ, සෞඛ්‍ය නිෂ්පාදන සහ ආහාර අතිරේක (supplements)</strong> WhatsApp හරහා විකිණීමට අවසර නැත. Herbal සහ ආයුර්වේද නිෂ්පාදනද මේ ගණයට වැටිය හැකිය.</li>
-    <li>ඒ නිසා ඔබේ WhatsApp අංකය <strong>සීමා කිරීමට හෝ ස්ථිරවම තහනම් (ban) කිරීමට</strong> ඉඩ තිබේ.</li>
-    <li>Lingo නිර්මාණය කර ඇත්තේ මේ අවදානම හැකි තරම් අඩු වන ලෙසටයි. බොහෝ අංක දිගු කාලයක් ගැටලුවක් නැතිව වැඩ කරයි. එහෙත් <strong>"ban වෙන්නේ නැහැ" යයි කිසිවෙකුට සහතික කළ නොහැක. අපටත් නොහැක.</strong></li>
-    <li>අංකය ඔබේය; තීරණයද ඔබේය. මෙය කියවා එකඟ නම් පමණක් අවසානයේ අත්සන් කරන්න.</li>
+  <div class="box-title">කෙටියෙන්ම</div>
+  <ul class="clean">
+    <li><b>Lingo</b> ඔබ වෙනුවෙන් WhatsApp පාරිභෝගිකයන්ට පිළිතුරු දී, ඇණවුම් ගන්නා AI සහායකයෙකි.</li>
+    <li>WhatsApp නීති අනුව <b>ඖෂධ, සෞඛ්‍ය නිෂ්පාදන සහ supplements</b> WhatsApp හරහා විකිණීමට අවසර නැත. Herbal / ආයුර්වේද නිෂ්පාදනද මෙයට අයත් විය හැක.</li>
+    <li>ඒ නිසා ඔබේ අංකය <b>සීමා කිරීමට හෝ ban කිරීමට ඉඩ ඇත.</b></li>
+    <li>Lingo හදලා තියෙන්නේ මේ අවදානම <b>හැකි තරම් අඩු වෙන විදිහට</b>. බොහෝ අංක දිගු කාලයක් ගැටලුවක් නැතිව වැඩ කරයි.</li>
+    <li>නමුත් <b>"ban වෙන්නේ නැහැ" කියා කිසිවෙකුට සහතික කළ නොහැක. අපටත් නොහැක.</b></li>
+    <li>අංකය ඔබේ, තීරණයත් ඔබේ. එකඟ නම් පමණක් අන්තිම පිටුවේ අත්සන් කරන්න.</li>
   </ul>
 </div>
 
-<h2>1. Lingo ඔබ වෙනුවෙන් කරන දේ</h2>
-<ul>
-  <li><strong>ක්ෂණික පිළිතුරු:</strong> ඔබේ Facebook / Instagram දැන්වීම click කර WhatsApp වෙත එන පාරිභෝගිකයාට, නම සහ වේලාව අනුව සුබපැතුමක් සමඟ තත්පර කිහිපයකින් නිෂ්පාදනයේ ඡායාරූපය, විස්තරය සහ මිල යවයි.</li>
-  <li><strong>භාෂා තුනම:</strong> සිංහල, Singlish සහ English. Voice notes සහ ඡායාරූපද තේරුම් ගනී.</li>
-  <li><strong>ප්‍රශ්නවලට පිළිතුරු:</strong> භාවිතා කරන ආකාරය, අමුද්‍රව්‍ය, ප්‍රමාණය, මිල, delivery කාලය. ඔබේ ව්‍යාපාරයේ නම, නගරය, ඇමතුම් වේලාවන් ඔබ Panel එකේ දාන විදිහටම භාවිතා කරයි.</li>
-  <li><strong>ඇණවුම සම්පූර්ණයෙන්ම:</strong> ප්‍රමාණය → නම, ලිපිනය, දුරකථන අංකය → සාරාංශය → Confirm / Change / Cancel. ලිපිනය අසම්පූර්ණ නම් හෝ දුරකථන අංකය වැරදි නම් නැවත අසයි. පාරිභෝගිකයාගේ WhatsApp අංකය ඔහුගෙන් නොඅසා භාවිතා නොකරයි.</li>
-  <li><strong>ඔබට දැනුම් දීම:</strong> පාරිභෝගිකයා "Call me" එබුවොත්, හෝ Lingo ට පිළිතුරක් විශ්වාසයෙන් දිය නොහැකි නම්, chat එක <strong>"Call them"</strong> ලෙස ඔබට පෙන්වයි. ඔබ කතා කරන්න.</li>
-  <li><strong>ඔබ කතා කරන විට නිහඬයි:</strong> ඔබ chat එකකට පිළිතුරු දුන් පසු, එම chat එකේ Lingo පැය 12ක් කිසිවක් නොයවයි.</li>
-  <li><strong>එක් මතක් කිරීමක් පමණයි:</strong> පාරිභෝගිකයා පැය 3ක් පිළිතුරු නොදුන්නොත් එක් මතක් කිරීමක් පමණක් යවයි. එයද උදේ 8 සිට රාත්‍රී 9 දක්වා, පැය 24 ඇතුළත පමණි.</li>
-  <li><strong>Panel එක:</strong> chats, ඇණවුම්, තත්ත්වය (ඇණවුම් කළා, පිළිතුරු නැහැ, කැමති නැහැ, Call them…) බලන්න; ඔබ නොවිකුණන නිෂ්පාදන off කරන්න; ඔබේම මිල දාන්න; "Try Lingo" මගින් ඔබම පරීක්ෂා කරන්න.</li>
-  <li><strong>ඉගෙන ගනී:</strong> සෑම රාත්‍රියකම අවසන් වූ chats වලින් (ඇණවුම් වුණු සහ නොවුණු) පාඩම් සොයා ගනී. ඒවා live වන්නේ Retexia පරීක්ෂා කර අනුමත කළ පසු පමණි. ඒ සඳහා දුරකථන අංක, නම්, ලිපින සඟවයි.</li>
-  <li><strong>අවංකයි:</strong> පාරිභෝගිකයෙක් ඇත්තටම "ඔයා මනුස්සයෙක්ද?" කියා ඇසුවොත්, Lingo තමා මිනිසෙක් යයි බොරු නොකියයි.</li>
-</ul>
-
-<h2>2. WhatsApp පවසන දේ (ඇත්ත අවදානම)</h2>
-<p><strong>WhatsApp Business Messaging Policy</strong>, 4 වන කොටස (Regulated goods) පහත දේ මිලදී ගැනීම, විකිණීම, ප්‍රවර්ධනය කිරීම තහනම් කරයි. එයට අයත් වන්නේ:</p>
-<ul>
-  <li><span class="quote">"Drugs, whether prescription, recreational, or otherwise"</span>: ඕනෑම ආකාරයක ඖෂධ</li>
-  <li><span class="quote">"Medical and healthcare products"</span>: වෛද්‍ය සහ සෞඛ්‍ය නිෂ්පාදන</li>
-</ul>
-<p>WhatsApp උදව් පිටුවට අනුව, සෞඛ්‍ය ප්‍රතිලාභ දිය හැකි <strong>ගිලින නිෂ්පාදන (supplements)</strong> ද තහනම්ය: <span class="quote">"Supplements are prohibited by the Commerce Policy"</span>. ඔබට බලපත්‍ර (license) තිබුණත් මෙම නීතිය වෙනස් නොවේ. ඔබේ herbal / ආයුර්වේද නිෂ්පාදනය මේ කාණ්ඩවලට අයත්ද නැද්ද කියා තීරණය කරන්නේ WhatsApp ය.</p>
-<p>WhatsApp මෙය සොයා ගන්නේ ස්වයංක්‍රීය පද්ධති, මිනිස් පරීක්ෂකයින් සහ පාරිභෝගිකයන් කරන <strong>block / report</strong> හරහාය.</p>
-
-<div class="box warn">
-  <strong>මෙය ඇත්තටම සිදු වී තිබේ.</strong> 2026 නොවැම්බරයේ, Lingo සම්බන්ධ කර තිබූ, සෞඛ්‍ය නිෂ්පාදන විකුණන එක් WhatsApp Business ගිණුමක් Meta විසින් <strong>ස්ථිරවම අක්‍රිය කරන ලදී</strong>. Lingo යැවූ පණිවිඩ නීති ඇතුළත (පිළිතුරු පමණයි, පැය 24 ඇතුළත, bulk නැහැ, quality "High") තිබුණත් එය සිදු විය. හේතුව බොහෝ විට <strong>විකුණන ලද නිෂ්පාදන වර්ගයයි</strong>.
+<div class="box links">
+  <div class="box-title">WhatsApp හි නිල නීති: ඔබම කියවන්න</div>
+  <ol>
+    <li><b>WhatsApp Business Messaging Policy</b> (4 සහ 5 කොටස්)
+      <a href="https://whatsappbusiness.com/policy/">https://whatsappbusiness.com/policy/</a></li>
+    <li><b>Supplements ගැන WhatsApp උදව් පිටුව</b>
+      <a href="https://faq.whatsapp.com/general/whatsapp-business-api/how-to-comply-with-the-whatsapp-business-and-commerce-policies">https://faq.whatsapp.com/general/whatsapp-business-api/how-to-comply-with-the-whatsapp-business-and-commerce-policies</a></li>
+    <li><b>සීමා කිරීම්, ban සහ appeal</b>
+      <a href="https://developers.facebook.com/docs/whatsapp/overview/policy-enforcement">https://developers.facebook.com/docs/whatsapp/overview/policy-enforcement</a></li>
+    <li><b>Ban එකකට appeal කරන හැටි</b>
+      <a href="https://faq.whatsapp.com/1508178557633269">https://faq.whatsapp.com/1508178557633269</a></li>
+    <li><b>WhatsApp Business Terms of Service</b>
+      <a href="https://www.whatsapp.com/legal/business-terms">https://www.whatsapp.com/legal/business-terms</a></li>
+  </ol>
 </div>
 
-<div class="keep">
-<p><strong>WhatsApp ගත හැකි පියවර</strong> (සාමාන්‍යයෙන් මුලින් අනතුරු ඇඟවීමක්; බරපතල අවස්ථාවල කෙලින්ම අක්‍රිය කළ හැක):</p>
-<table>
-  <tr><th style="width:32%">පියවර</th><th>අර්ථය</th></tr>
-  <tr><td>අනතුරු ඇඟවීම (warning)</td><td>කුමන නීතිය කැඩුවාද යන්න සමඟ දැනුම්දීමක්.</td></tr>
-  <tr><td>දින 1 හෝ 3 සීමාව</td><td>Template පණිවිඩ (මතක් කිරීම් වැනි) යැවිය නොහැක.</td></tr>
-  <tr><td>දින 5, 7 හෝ 30 සීමාව</td><td>කිසිදු පණිවිඩයක් යැවිය නොහැක.</td></tr>
-  <tr><td>Account lock</td><td>නියමිත කාලයක් නැති සීමාවක්; ඉවත් කළ හැක්කේ appeal එකකින් පමණි.</td></tr>
-  <tr><td>ස්ථිරවම අක්‍රිය කිරීම (ban)</td><td>එම අංකයෙන් WhatsApp Business තවදුරටත් භාවිතා කළ නොහැක. සමහර විට ඔබේ ව්‍යාපාරයට අනාගතයේදීත් WhatsApp Business භාවිතය තහනම් විය හැක.</td></tr>
+<h2><span class="n">1</span>Lingo ඔබ වෙනුවෙන් කරන දේ</h2>
+<div class="feat">
+  <div><b>තත්පර කිහිපයකින් පිළිතුරු</b><span>දැන්වීම click කර එන අයට ඡායාරූපය, විස්තරය සහ මිල යවයි.</span></div>
+  <div><b>භාෂා තුනම</b><span>සිංහල, Singlish, English. Voice notes සහ photos ද තේරුම් ගනී.</span></div>
+  <div><b>ප්‍රශ්නවලට පිළිතුරු</b><span>භාවිතය, අමුද්‍රව්‍ය, ප්‍රමාණය, මිල, delivery.</span></div>
+  <div><b>සම්පූර්ණ ඇණවුම</b><span>ප්‍රමාණය → නම, ලිපිනය, දුරකථනය → සාරාංශය → Confirm.</span></div>
+  <div><b>වැරදි අල්ලයි</b><span>ලිපිනය අසම්පූර්ණ නම් හෝ අංකය වැරදි නම් නැවත අසයි.</span></div>
+  <div><b>ඔබට දැනුම් දෙයි</b><span>"Call me" එබුවොත් හෝ තේරුණේ නැත්නම් "Call them" ලෙස ඔබට පෙන්වයි.</span></div>
+  <div><b>ඔබ කතා කරනකොට නිහඬයි</b><span>ඔබ පිළිතුරු දුන් chat එකේ පැය 12ක් කිසිවක් නොයවයි.</span></div>
+  <div><b>එක් මතක් කිරීමක් පමණයි</b><span>පැය 3ක් පිළිතුරක් නැත්නම්, උදේ 8 – රෑ 9 අතර, එක් වරක් පමණි.</span></div>
+  <div><b>Panel එක</b><span>Chats, ඇණවුම් බලන්න; නිෂ්පාදන off කරන්න; ඔබේ මිල දාන්න; Try Lingo.</span></div>
+  <div><b>ඉගෙන ගනී</b><span>සෑම රාත්‍රියකම chats වලින් ඉගෙන ගනී. Live වෙන්නේ Retexia අනුමත කළාම පමණි.</span></div>
+</div>
+<p>පාරිභෝගිකයෙක් ඇත්තටම "ඔයා මනුස්සයෙක්ද?" කියා ඇසුවොත්, Lingo බොරු කියන්නේ නැත.</p>
+
+<h2><span class="n">2</span>WhatsApp නීතිය කියන්නේ මොකක්ද?</h2>
+<p>WhatsApp Business Messaging Policy හි <b>4 වන කොටස</b> මේවා විකිණීම සහ ප්‍රවර්ධනය තහනම් කරයි:</p>
+<ul class="clean">
+  <li><span class="quote">"Drugs, whether prescription, recreational, or otherwise"</span> (ඕනෑම ඖෂධයක්)</li>
+  <li><span class="quote">"Medical and healthcare products"</span> (වෛද්‍ය සහ සෞඛ්‍ය නිෂ්පාදන)</li>
+  <li><span class="quote">"Supplements are prohibited by the Commerce Policy"</span> (WhatsApp උදව් පිටුව)</li>
+</ul>
+<ul class="clean cross">
+  <li>බලපත්‍ර (license) තිබුණත් මෙය වෙනස් නොවේ.</li>
+  <li>ඔබේ නිෂ්පාදනය මේ ගණයට අයත්ද කියා තීරණය කරන්නේ <b>WhatsApp</b> ය.</li>
+  <li>WhatsApp මෙය සොයා ගන්නේ ස්වයංක්‍රීය පද්ධති, මිනිස් පරීක්ෂකයින් සහ පාරිභෝගිකයන්ගේ <b>block / report</b> හරහාය.</li>
+</ul>
+
+<h2><span class="n">3</span>WhatsApp ගත හැකි පියවර</h2>
+<p>සාමාන්‍යයෙන් මුලින් අනතුරු ඇඟවීමක් ලැබේ. බරපතල අවස්ථාවල කෙලින්ම අක්‍රිය කළ හැක.</p>
+<table class="steps">
+  <tr><td>අනතුරු ඇඟවීම</td><td>කැඩූ නීතිය සමඟ දැනුම්දීමක්.</td></tr>
+  <tr><td>දින 1 – 3 සීමාව</td><td>මතක් කිරීම් වැනි template පණිවිඩ යැවිය නොහැක.</td></tr>
+  <tr><td>දින 5, 7 හෝ 30 සීමාව</td><td>කිසිම පණිවිඩයක් යැවිය නොහැක.</td></tr>
+  <tr><td>Account lock</td><td>Appeal එකකින් පමණක් ඉවත් වේ.</td></tr>
+  <tr><td>ස්ථිර ban</td><td>එම අංකය තවදුරටත් භාවිතා කළ නොහැක. සමහර විට ඔබේ ව්‍යාපාරයටත් WhatsApp Business තහනම් විය හැක.</td></tr>
 </table>
-<p><strong>Appeal:</strong> Meta Business Suite → Business Support Home → අදාළ WhatsApp ගිණුම → violation එක තෝරා <span class="en">Request Review</span>. සාමාන්‍යයෙන් පැය 24–48ක් ගත වේ. ප්‍රතිඵලය "Reversed" (ඉවත් කළා) හෝ "Unchanged" (වෙනසක් නැහැ). සාර්ථක වන බවට සහතිකයක් නැත.</p>
-</div>
+<p><b>Appeal කරන හැටි:</b> Meta Business Suite → Business Support Home → ඔබේ WhatsApp ගිණුම → violation එක → <span class="en">Request Review</span>. සාමාන්‍යයෙන් පැය 24 – 48යි. සාර්ථක වන බවට සහතිකයක් නැත.</p>
 
-<h2>3. Lingo අවදානම අඩු කරන ආකාරය</h2>
+<h2><span class="n">4</span>Lingo අවදානම අඩු කරන හැටි</h2>
 <div class="box ok">
-<ul>
-  <li><strong>සෞඛ්‍ය ප්‍රකාශ (claims) නැත:</strong> Lingo යවන සෑම පිළිතුරක්ම සහ නිෂ්පාදන කාඩ්පතක්ම filter එකක් හරහා යයි. "සුව කරයි", "සීනි / කොලෙස්ටරෝල් / පීඩනය අඩු කරයි", "බර අඩු කරයි", "අතුරු ආබාධ නැත", "සහතිකයි", "ස්ථිර විසඳුම", "වෛද්‍ය අනුමත" වැනි වාක්‍ය ඉවත් කරයි (සිංහල, Singlish, English තුනෙන්ම). Report වීමට සහ "බොරු ප්‍රකාශ" නිසා ක්‍රියාමාර්ග ගැනීමට ඇති ඉඩ මෙයින් අඩු වේ.</li>
-  <li><strong>ආරක්ෂිත පිළිතුරු:</strong> "සීනි අඩු වෙනවද?" වැනි ප්‍රශ්නවලට "සෑම කෙනෙක්ටම එක වගේ නෑ, දොස්තර දුන්න බෙහෙත් නවත්වන්න එපා, මෙහි අඩංගු දේ මේවා" ලෙස පිළිතුරු දෙයි.</li>
-  <li><strong>පාරිභෝගිකයා මුලින් message කළොත් පමණක්:</strong> Bulk / broadcast / ප්‍රචාරණ පණිවිඩ කිසිවක් නොයවයි. පිළිතුරු දෙන්නේ පැය 24 කවුළුව ඇතුළත පමණි.</li>
-  <li><strong>අධික ලෙස message නොකරයි:</strong> එක් මතක් කිරීමක් පමණයි, දිවා කාලයේ පමණයි. "කැමති නැහැ" කී අයට නැවත නොයවයි. Spam ලෙස පෙනෙන chats නවත්වයි.</li>
-  <li><strong>මිනිසෙක් වෙත යොමු කිරීම:</strong> WhatsApp නීතියෙන්ම ඉල්ලා සිටින පරිදි, "Call me" බොත්තම සහ "Call them" මගින් ඔබ වෙත පැහැදිලි මාර්ගයක් ඇත.</li>
-  <li><strong>අංකයේ සෞඛ්‍යය පැයෙන් පැයට පරීක්ෂා කරයි:</strong> "Limited" නම් මතක් කිරීම් නවත්වයි. Block / ban වුණොත් Lingo ක්ෂණිකව නවතී, Panel එකේ රතු පණිවිඩයක් සහ ඔබේ දුරකථනයට notification එකක් එයි, එවිට දැන්වීම් වහාම නවත්වන්න පුළුවන්.</li>
-  <li><strong>ආරක්ෂිත සම්බන්ධතාව:</strong> Retexia ගේම Meta app එකක් හරහා, අවශ්‍ය අවසර දෙක පමණක් (whatsapp_business_messaging, whatsapp_business_management) භාවිතා කර සම්බන්ධ කරයි. Token එක ආරක්ෂිත Vault එකක තබයි; කිසිවිටෙක WhatsApp / email හරහා නොයවයි.</li>
-</ul>
+  <ul class="clean check">
+    <li><b>සෞඛ්‍ය ප්‍රකාශ නැත.</b> "සුව කරයි", "සීනි / කොලෙස්ටරෝල් අඩු කරයි", "බර අඩු කරයි", "අතුරු ආබාධ නැත", "සහතිකයි" වැනි වාක්‍ය සෑම පිළිතුරකින්ම ඉවත් කරයි.</li>
+    <li><b>ආරක්ෂිත පිළිතුරු.</b> "සීනි අඩු වෙනවද?" ඇසුවොත්: "හැමෝටම එක වගේ නෑ, දොස්තර දුන්න බෙහෙත් නවත්වන්න එපා."</li>
+    <li><b>පාරිභෝගිකයා මුලින් message කළොත් පමණයි.</b> Bulk, broadcast, ප්‍රචාරණ පණිවිඩ නැත. පැය 24 ඇතුළත පමණයි.</li>
+    <li><b>Spam නොකරයි.</b> එක් මතක් කිරීමක් පමණයි. "කැමති නැහැ" කී අයට නැවත නොයවයි.</li>
+    <li><b>මිනිසෙක් වෙත යොමු කරයි.</b> "Call me" සහ "Call them" (WhatsApp නීතියෙන් ඉල්ලන දෙයක්).</li>
+    <li><b>අංකය පැයෙන් පැයට පරීක්ෂා කරයි.</b> ගැටලුවක් නම් Lingo ක්ෂණිකව නවතී, ඔබේ දුරකථනයට notification එකක් එයි.</li>
+    <li><b>ආරක්ෂිත සම්බන්ධතාව.</b> Retexia ගේම Meta app එකක්, අවශ්‍ය අවසර දෙක පමණයි. Token එක ආරක්ෂිත Vault එකක.</li>
+  </ul>
 </div>
-<p><strong>අවංකවම:</strong> මේ කිසිවක් සෞඛ්‍ය නිෂ්පාදන WhatsApp හරහා විකිණීම WhatsApp නීතියට අනුකූල කරන්නේ නැත. ඒවා කරන්නේ reports, blocks සහ ගැටලු ඇතිවීමට ඇති ඉඩ අඩු කිරීම පමණි. අපට ප්‍රතිශතයක් දිය නොහැක: බොහෝ අංක දිගු කාලයක් ගැටලුවක් නැතිව වැඩ කරයි, සමහර අංක අනතුරු ඇඟවීමකින් තොරවම ban වේ.</p>
+<p><b>අවංකවම:</b> මේවායින් සෞඛ්‍ය නිෂ්පාදන විකිණීම WhatsApp නීතියට අනුකූල වෙන්නේ නැත. කරන්නේ report සහ ගැටලු ඇතිවීමේ ඉඩ අඩු කිරීම පමණි. අපට ප්‍රතිශතයක් දිය නොහැක.</p>
 
-<h2>4. ඔබ කළ යුතු දේ</h2>
-<ul>
-  <li><strong>වෙනම අංකයක්:</strong> ඔබේ පුද්ගලික හෝ ප්‍රධාන ව්‍යාපාරික අංකය නොව, මේ සඳහාම වෙනම අංකයක් භාවිතා කරන්න.</li>
-  <li><strong>උපස්ථ මාර්ගයක්:</strong> පාරිභෝගිකයන්ට ළඟා වීමට වෙනත් ක්‍රමයක් (දුරකථන ඇමතුම්, Lead forms) තබා ගන්න. එවිට අංකය නැති වුණත් ව්‍යාපාරය නොනවතී.</li>
-  <li><strong>ඔබත් claims නොකරන්න:</strong> ඔබ අතින් පිළිතුරු දෙන විටත් "සුව කරයි", "අඩු කරයි", "අතුරු ආබාධ නැහැ" වැනි දේ නොලියන්න. Bulk messages, broadcast සහ අකැමති අයට message කිරීම නොකරන්න.</li>
-  <li><strong>නීත්‍යනුකූල නිෂ්පාදන:</strong> ඔබේ නිෂ්පාදන ශ්‍රී ලංකාවේ නීතියට අනුව ලියාපදිංචි විය යුතුය (උදා: ආයුර්වේද දෙපාර්තමේන්තුව / NMRA). එය ඔබේ වගකීමයි.</li>
-  <li><strong>Ban වුණොත්:</strong> එදිනම එම අංකයට යොමු කරන සියලු දැන්වීම් pause කරන්න, ඉන්පසු appeal කරන්න.</li>
+<h2><span class="n">5</span>ඔබ කළ යුතු දේ</h2>
+<ul class="clean">
+  <li><b>වෙනම අංකයක්</b> භාවිතා කරන්න. ඔබේ පුද්ගලික හෝ ප්‍රධාන අංකය නොවේ.</li>
+  <li><b>උපස්ථ මාර්ගයක්</b> තබා ගන්න (ඇමතුම්, Lead forms). අංකය නැති වුණත් ව්‍යාපාරය නොනවතී.</li>
+  <li>ඔබ අතින් පිළිතුරු දෙනකොටත් <b>"සුව කරයි / අඩු කරයි / අතුරු ආබාධ නැහැ"</b> නොලියන්න.</li>
+  <li>Bulk messages, broadcast සහ අකැමති අයට message <b>නොකරන්න</b>.</li>
+  <li>ඔබේ නිෂ්පාදන ශ්‍රී ලංකාවේ <b>නීත්‍යනුකූලව ලියාපදිංචි</b> විය යුතුයි (ආයුර්වේද දෙපාර්තමේන්තුව / NMRA).</li>
+  <li><b>Ban වුණොත්</b> එදිනම ඒ අංකයට යන දැන්වීම් pause කර, appeal කරන්න.</li>
 </ul>
 
-<h2>5. වගකීම</h2>
-<p>WhatsApp / Meta ගන්නා තීරණ Retexia පාලනය නොකරයි. ඔබේ අංකය සීමා කිරීම හෝ ban කිරීම නිසා ඇතිවන අලාභ (නැති වූ ඇණවුම්, දැන්වීම් වියදම්, අංකය, chat ඉතිහාසය) සඳහා Retexia වගකියන්නේ නැත. ඔබ විකුණන නිෂ්පාදන, ඒවායේ ගුණාත්මකභාවය සහ ඔබ හෝ ඔබේ කාර්ය මණ්ඩලය කරන ප්‍රකාශ ඔබේ වගකීමයි.</p>
-
-<h2>6. නිල WhatsApp / Meta සබැඳි (links)</h2>
-<ul class="links">
-  <li><strong>WhatsApp Business Messaging Policy</strong> (4 සහ 5 කොටස්):<br><a href="https://whatsappbusiness.com/policy/">https://whatsappbusiness.com/policy/</a></li>
-  <li><strong>Messaging සහ Commerce නීතිවලට අනුකූල වන ආකාරය</strong> (supplements ගැන):<br><a href="https://faq.whatsapp.com/general/whatsapp-business-api/how-to-comply-with-the-whatsapp-business-and-commerce-policies">https://faq.whatsapp.com/general/whatsapp-business-api/how-to-comply-with-the-whatsapp-business-and-commerce-policies</a></li>
-  <li><strong>WhatsApp Business Platform: නීති ක්‍රියාත්මක කිරීම</strong> (සීමා, ban, appeal):<br><a href="https://developers.facebook.com/docs/whatsapp/overview/policy-enforcement">https://developers.facebook.com/docs/whatsapp/overview/policy-enforcement</a></li>
-  <li><strong>WhatsApp Business Platform ban appeal</strong>:<br><a href="https://faq.whatsapp.com/1508178557633269">https://faq.whatsapp.com/1508178557633269</a></li>
-  <li><strong>WhatsApp Business Terms of Service</strong>:<br><a href="https://www.whatsapp.com/legal/business-terms">https://www.whatsapp.com/legal/business-terms</a></li>
-</ul>
+<h2><span class="n">6</span>වගකීම</h2>
+<p>WhatsApp / Meta ගන්නා තීරණ Retexia පාලනය නොකරයි. අංකය සීමා කිරීම හෝ ban කිරීම නිසා ඇතිවන අලාභ (ඇණවුම්, දැන්වීම් වියදම්, අංකය, chat ඉතිහාසය) සඳහා Retexia වගකියන්නේ නැත. ඔබ විකුණන නිෂ්පාදන සහ ඔබ කරන ප්‍රකාශ ඔබේ වගකීමයි.</p>
 
 <div class="sign">
-  <h2>7. ඔබේ එකඟතාව</h2>
-  <p>මම ඉහත සියල්ල කියවා තේරුම් ගත්තෙමි. මගේ නිෂ්පාදන WhatsApp හරහා විකිණීමෙන් මගේ අංකය සීමා කිරීමට හෝ ban කිරීමට ඉඩ ඇති බවත්, Lingo මගින් එම අවදානම අඩු කළත් සම්පූර්ණයෙන් ඉවත් නොවන බවත් මම දනිමි. මගේ කැමැත්තෙන් Lingo සම්බන්ධ කරන අතර, එම අවදානම මම භාර ගනිමි.</p>
-  <table>
+  <h2><span class="n">7</span>ඔබේ එකඟතාව</h2>
+  <div class="box warn">
+    මම මෙය කියවා තේරුම් ගත්තෙමි. මගේ අංකය සීමා කිරීමට හෝ ban කිරීමට ඉඩ ඇති බවත්, Lingo එම අවදානම අඩු කළත් සම්පූර්ණයෙන් ඉවත් නොකරන බවත් මම දනිමි. මගේ කැමැත්තෙන් Lingo සම්බන්ධ කරන අතර, එම අවදානම මම භාර ගනිමි.
+  </div>
+  <table class="form">
     <tr><td>නම</td><td></td></tr>
     <tr><td>ව්‍යාපාරයේ නම</td><td></td></tr>
     <tr><td>WhatsApp අංකය</td><td></td></tr>
@@ -139,7 +158,7 @@
   </table>
 </div>
 
-<footer>Retexia · Lingo (Retexia Feeder). WhatsApp සබැඳි 2026 දෙසැම්බර් 5 දින පරීක්ෂා කරන ලදී. WhatsApp නීති වෙනස් විය හැක; නවතම තොරතුරු සඳහා ඉහත නිල සබැඳි බලන්න.</footer>
+<footer>Retexia · Lingo (Retexia Feeder). සබැඳි 2026 දෙසැම්බර් 5 දින පරීක්ෂා කරන ලදී. WhatsApp නීති වෙනස් විය හැක; නවතම තොරතුරු සඳහා ඉහත නිල සබැඳි බලන්න.</footer>
 
 </body>
 </html>
