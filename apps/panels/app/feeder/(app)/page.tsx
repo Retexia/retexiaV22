@@ -2,6 +2,8 @@ import { Badge, Button, Card } from "@retexia/ui";
 import { PageHeader } from "@retexia/ui/admin";
 import { Lock } from "lucide-react";
 import { redirect } from "next/navigation";
+import { ShopLink } from "@/components/feeder/shop-link";
+import { shopUrl } from "@/lib/env";
 import { requireFeederPage } from "@/lib/feeder/access";
 import { isSetUp } from "@/lib/feeder/data";
 
@@ -13,6 +15,7 @@ export default async function FeederHome() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={productName} description="Your packages are open. The others are locked until you add them to your account." />
+      <ShopLink url={shopUrl(user.id)} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {packages.map((p) => (
           <Card key={p.id} className={`flex flex-col gap-3 ${p.owned ? "" : "opacity-60 grayscale"}`}>

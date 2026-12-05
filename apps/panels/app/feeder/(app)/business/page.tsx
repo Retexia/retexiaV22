@@ -1,5 +1,7 @@
 import { PageHeader } from "@retexia/ui/admin";
 import { BusinessDetails } from "@/components/feeder/business-details";
+import { ShopLink } from "@/components/feeder/shop-link";
+import { shopUrl } from "@/lib/env";
 import { feederDb } from "@/lib/feeder/db";
 import { lfDb } from "@/lib/feeder/lingo-feeder/db";
 import { USES, ownsAny, requireSharedPage, toolsUsing } from "@/lib/feeder/shared";
@@ -21,6 +23,7 @@ export default async function BusinessPage() {
         title="Business details"
         description={`Your shop, once for every tool${users.length ? `: ${users.join(" and ")} ${users.length > 1 ? "use" : "uses"} these details when talking to your customers` : ""}.`}
       />
+      <ShopLink url={shopUrl(user.id)} />
       <BusinessDetails
         initial={{
           business_name: (c?.business_name as string | null) ?? "",
