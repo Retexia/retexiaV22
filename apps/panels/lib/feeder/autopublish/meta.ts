@@ -2,7 +2,7 @@ import "server-only";
 
 import { feederDb } from "../db";
 import { gateway, type GatewayReply } from "./gateway";
-import { FORM_FIELDS_BASIC, FORM_FIELDS_FULL, copyFormParams, type Src } from "./lead-forms";
+import { FORM_FIELDS_BASIC, FORM_FIELDS_FULL, FORM_FIELDS_ONE_BY_ONE, copyFormParams, formPrivacy, type Src } from "./lead-forms";
 import { fillCopy, type Audience, type Objective } from "./plan";
 import { fix, nameKey, slotRow, storageHiccup, type StepCtx, type StepResult } from "./step";
 import type { NodeRow } from "./types";
@@ -141,8 +141,8 @@ async function form(n: NodeRow, ctx: StepCtx): Promise<StepResult> {
   return { kind: "done", platform_id: id, extra: { form_name: n.name, made: true }, note: `Made the Instant Form "${n.name}" on your Page.` };
 }
 
-/** A new form from the template's settings: name, phone, address (+ city, quantity, intro). */
-function freshForm(name: string, privacy: string, ctx: StepCtx): Record<string, unknown> {
+/** The template's questions for a fresh form: name, phone, address (+ city, quantity). */
+function freshQuestions(ctx: StepCtx): Record<string, unknown>[] {
   const lf = ctx.snap.template.destination.lead_form;
   const questions: Record<string, unknown>[] = [{ type: "FULL_NAME" }, { type: "PHONE" }, { type: "STREET_ADDRESS" }];
   if (lf.city) questions.push({ type: "CITY" });
@@ -154,10 +154,16 @@ function freshForm(name: string, privacy: string, ctx: StepCtx): Record<string, 
       options: ["1", "2", "3", "4", "5"].map((v) => ({ key: v, value: v })),
     });
   }
+  return questions;
+}
+
+/** A new form from the template's settings: name, phone, address (+ city, quantity, intro). */
+function freshForm(name: string, privacy: string, ctx: StepCtx): Record<string, unknown> {
+  const lf = ctx.snap.template.destination.lead_form;
   const params: Record<string, unknown> = {
     name,
     locale: "EN_US",
-    questions,
+    questions: freshQuestions(ctx),
     privacy_policy: { url: privacy, link_text: "Privacy policy" },
     follow_up_action_url: privacy,
   };
@@ -169,9 +175,9 @@ function freshForm(name: string, privacy: string, ctx: StepCtx): Record<string, 
 async function newForm(page: string, fresh: { name: string; copy_from: { id: string; name: string } | null }, ctx: StepCtx): Promise<StepResult> {
   const name = fresh.name;
   const want = nameKey(name);
-  const list = await metaPage("GET", page, `${page}/leadgen_forms`, { fields: FORM_FIELDS_FULL, limit: 200 });
-  // Some Pages refuse the extra fields: read the basic ones.
-  const read = list.ok ? list : await metaPage("GET", page, `${page}/leadgen_forms`, { fields: FORM_FIELDS_BASIC, limit: 200 });
+  // The Page's forms (names, and the privacy link they use); the one to copy is read on its own below.
+  const list = await metaPage("GET", page, `${page}/leadgen_forms`, { fields: "id,name,status,privacy_policy_url", limit: 200 });
+  const read = list.ok ? list : await metaPage("GET", page, `${page}/leadgen_forms`, { fields: "id,name,status", limit: 200 });
   if (!read.ok) return { kind: "error", reply: read };
   const forms = (Array.isArray(read.body?.data) ? read.body.data : []) as Src[];
   // Made already (an earlier try of this launch, or by hand): use it.
@@ -181,14 +187,19 @@ async function newForm(page: string, fresh: { name: string; copy_from: { id: str
     await addToAccount(ctx, String(same.id), String(same.name));
     return { kind: "done", platform_id: String(same.id), extra: { form_name: same.name, found: true } };
   }
-  const privacy = ctx.account.privacy_policy_url;
+  // The privacy link: the seller's own, else the one their other forms on this Page use.
+  const pagePrivacy = forms.map(formPrivacy).find(Boolean) ?? "";
+  const privacy = ctx.account.privacy_policy_url || pagePrivacy || null;
   let params: Record<string, unknown> | null;
   let copied = false;
+  let src: Src | null = null;
   if (fresh.copy_from) {
-    const src = forms.find((f) => String(f.id) === fresh.copy_from!.id);
-    if (!src) return fix(`The form "${fresh.copy_from.name}" isn't on your Page any more, so it can't be copied. Launch again and copy another form.`, "destination.meta_form");
-    params = copyFormParams(src, name, privacy, list.ok);
-    if (!params) return fix(`"${fresh.copy_from.name}" has no questions or privacy link to copy. Launch again and copy another form, or start fresh.`, "destination.meta_form");
+    const listed = forms.find((f) => String(f.id) === fresh.copy_from!.id);
+    if (!listed) return fix(`The form "${fresh.copy_from.name}" isn't on your Page any more, so it can't be copied. Launch again and copy another form.`, "destination.meta_form");
+    // The form itself, read directly (the Page's list leaves some fields out).
+    src = await readForm(page, fresh.copy_from.id, listed);
+    params = copyFormParams(src, name, privacy, true, freshQuestions(ctx));
+    if (!params) return fix(`Meta didn't show the privacy policy link of "${fresh.copy_from.name}". Add your privacy policy link in Connections (Autopublish on Facebook & Instagram), then press Retry.`, "account.privacy_policy_url");
     copied = true;
   } else {
     if (!privacy) return fix(`Add your privacy policy link (Connections) so Retexia can make the form "${name}", then press Retry.`, "account.privacy_policy_url");
@@ -197,8 +208,7 @@ async function newForm(page: string, fresh: { name: string; copy_from: { id: str
   let r = await metaPage("POST", page, `${page}/leadgen_forms`, params);
   // Meta refused the intro or thank-you screen of the copy: keep the questions and try once more.
   if (!r.ok && copied && !r.network && (params.context_card || params.thank_you_page || params.question_page_custom_headline)) {
-    const src = forms.find((f) => String(f.id) === fresh.copy_from!.id)!;
-    const basic = copyFormParams(src, name, privacy, false);
+    const basic = copyFormParams(src!, name, privacy, false, freshQuestions(ctx));
     if (basic) r = await metaPage("POST", page, `${page}/leadgen_forms`, basic);
   }
   const id = r.ok ? idOf(r) : null;
@@ -207,6 +217,20 @@ async function newForm(page: string, fresh: { name: string; copy_from: { id: str
   await addToAccount(ctx, id, name);
   const how = copied ? ` (a copy of "${fresh.copy_from!.name}")` : "";
   return { kind: "done", platform_id: id, extra: { form_name: name, made: true, copied_from: fresh.copy_from?.id ?? null }, note: `Made the Instant Form "${name}"${how} on your Page.` };
+}
+
+/** One form with everything a copy needs: all at once, else the basic fields, else one field at a time (merged onto what the list showed). */
+async function readForm(page: string, id: string, listed: Src): Promise<Src> {
+  for (const fields of [FORM_FIELDS_FULL, FORM_FIELDS_BASIC]) {
+    const r = await metaPage("GET", page, id, { fields });
+    if (r.ok && r.body && typeof r.body === "object") return { ...listed, ...r.body };
+  }
+  const out: Src = { ...listed };
+  for (const fields of FORM_FIELDS_ONE_BY_ONE) {
+    const r = await metaPage("GET", page, id, { fields });
+    if (r.ok && r.body && typeof r.body === "object") Object.assign(out, r.body);
+  }
+  return out;
 }
 
 /** The launch screen lists the forms Retexia knows: the new one shows there at once (no "Check again" needed). */

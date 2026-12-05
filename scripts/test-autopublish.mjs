@@ -178,6 +178,12 @@ console.log("Autopublish: a new Instant Form copied from another (launch → New
   ok(copyFormParams({ ...diabetic, privacy_policy_url: null }, "X", "https://mine.lk/p").privacy_policy.url === "https://mine.lk/p", "no privacy link on the old form: the seller's own is used");
   ok(copyFormParams({ ...diabetic, privacy_policy_url: null }, "X", null) === null, "no privacy link anywhere: nothing is made (Meta needs one)");
   ok(copyFormParams({ ...diabetic, questions: [] }, "X", null) === null, "a form without questions isn't copied");
+  // Forms made in Ads Manager keep the privacy link in legal_content, not privacy_policy_url (AP-ADCUG6, 5 Dec).
+  const legal = copyFormParams({ ...diabetic, privacy_policy_url: undefined, legal_content: { id: "l1", privacy_policy: { url: "https://shop.lk/legal", link_text: "Privacy" } } }, "Joint Pain", null);
+  ok(legal && legal.privacy_policy.url === "https://shop.lk/legal", "the privacy link is found in legal_content too");
+  const std = [{ type: "FULL_NAME" }, { type: "PHONE" }, { type: "STREET_ADDRESS" }];
+  const noQ = copyFormParams({ ...diabetic, questions: undefined }, "Joint Pain", null, true, std);
+  ok(noQ && noQ.questions.length === 3 && noQ.context_card.title === "Cash on delivery", "Meta didn't show the questions: name, phone and address instead, the rest still copied");
 }
 
 console.log("Autopublish: stored templates");

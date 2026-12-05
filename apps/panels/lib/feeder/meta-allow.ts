@@ -32,6 +32,8 @@ export function metaAllowed(call: MetaCall): string | null {
     const ok =
       path === `${pid}/leadgen_forms` ||
       (call.method === "GET" && (path === `${pid}/posts` || path === `${pid}/ads_posts` || path === pid || /^\d+_\d+\/comments$/.test(path))) ||
+      // read one Instant Form (to copy it): only its fields
+      (call.method === "GET" && /^\d{5,25}$/.test(path) && Object.keys(p).join() === "fields" && /^(id,name|questions|privacy_policy_url|legal_content|locale|follow_up_action_url)/.test(String(p.fields))) ||
       (call.method === "POST" && /^\d+_\d+\/comments$/.test(path) && Object.keys(p).every((k) => k === "message")) ||
       (call.method === "POST" && /^\d+_\d+$/.test(path) && Object.keys(p).length === 1 && Object.hasOwn(p, "is_hidden")) ||
       (call.method === "POST" && path === `${pid}/messages` && Boolean(p.recipient) && typeof p.recipient === "object" &&

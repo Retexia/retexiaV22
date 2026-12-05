@@ -5,9 +5,18 @@
 
 /** What a form copy keeps, read from the Page's form list (Meta has no "duplicate" call). */
 export const FORM_FIELDS_FULL =
-  "id,name,status,locale,questions,privacy_policy_url,follow_up_action_url,question_page_custom_headline,is_optimized_for_quality," +
+  "id,name,status,locale,questions,privacy_policy_url,legal_content{privacy_policy{url,link_text}},follow_up_action_url,question_page_custom_headline,is_optimized_for_quality," +
   "context_card{title,style,content,button_text},thank_you_page{title,body,button_text,button_type,website_url}";
 export const FORM_FIELDS_BASIC = "id,name,status,locale,questions,privacy_policy_url,follow_up_action_url";
+/** Read one at a time when a bigger read is refused (a field this form or Page doesn't allow). */
+export const FORM_FIELDS_ONE_BY_ONE = ["questions", "privacy_policy_url", "legal_content{privacy_policy{url,link_text}}", "locale", "follow_up_action_url"];
+
+/** The form's privacy link: Meta keeps it in privacy_policy_url or, on newer forms, in legal_content. */
+export function formPrivacy(src: Src | null | undefined): string {
+  if (!src) return "";
+  const legal = src.legal_content && typeof src.legal_content === "object" ? src.legal_content.privacy_policy : null;
+  return String(src.privacy_policy_url || (legal && legal.url) || "").trim();
+}
 
 /** Standard questions Meta fills in itself: only the type (and key) is sent. */
 const PREFILL = /^(FULL_NAME|FIRST_NAME|LAST_NAME|EMAIL|PHONE|STREET_ADDRESS|CITY|STATE|PROVINCE|COUNTRY|POST_CODE|ZIP|DOB|GENDER|MARITIAL_STATUS|RELATIONSHIP_STATUS|MILITARY_STATUS|JOB_TITLE|WORK_PHONE_NUMBER|WORK_EMAIL|COMPANY_NAME)$/;
@@ -20,8 +29,8 @@ export type Src = Record<string, any>;
  * screen, language and privacy link. Questions that depend on other answers (conditional) become
  * plain questions. Pure (tested in scripts/test-autopublish.mjs).
  */
-export function copyFormParams(src: Src, name: string, fallbackPrivacy: string | null, full = true): Record<string, unknown> | null {
-  const privacy = String(src.privacy_policy_url || fallbackPrivacy || "").trim();
+export function copyFormParams(src: Src, name: string, fallbackPrivacy: string | null, full = true, fallbackQuestions: Src[] = []): Record<string, unknown> | null {
+  const privacy = formPrivacy(src) || String(fallbackPrivacy || "").trim();
   if (!privacy) return null;
   const questions = (Array.isArray(src.questions) ? src.questions : [])
     .filter((q: Src) => q && typeof q.type === "string")
@@ -33,6 +42,8 @@ export function copyFormParams(src: Src, name: string, fallbackPrivacy: string |
       if (q.inline_context) out.inline_context = String(q.inline_context);
       return out;
     });
+  // Meta didn't show the questions (permissions): the standard ones (name, phone, address…) instead.
+  if (!questions.length) questions.push(...fallbackQuestions);
   if (!questions.length) return null;
   const params: Src = {
     name,
