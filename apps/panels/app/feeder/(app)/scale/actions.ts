@@ -56,7 +56,7 @@ const settingsInput = z.object({
   min_budget: money(1_000_000),
   cooldown_h: z.coerce.number().int().min(24).max(168),
   learn_h: z.coerce.number().int().min(24).max(168),
-  rules: z.object({ budget_up: z.boolean(), budget_down: z.boolean(), pause_adset: z.boolean(), pause_ad: z.boolean(), duplicate: z.boolean(), fatigue: z.boolean() }),
+  rules: z.object({ budget_up: z.boolean(), budget_down: z.boolean(), pause_adset: z.boolean(), pause_ad: z.boolean(), duplicate: z.boolean(), fatigue: z.boolean(), learn: z.boolean() }),
   auto: z.object({ budget_up: z.boolean(), budget_down: z.boolean(), pause: z.boolean(), duplicate: z.boolean() }),
   stop_loss: z.boolean(),
   quiet: z.object({ on: z.boolean(), from: z.coerce.number().int().min(0).max(23), to: z.coerce.number().int().min(0).max(23) }),
@@ -94,13 +94,14 @@ export async function syncNow(): Promise<ActionResult> {
     try {
       r = await runSeller(u.id, { manual: true, deadline: Date.now() + 100_000 });
     } finally {
-      await db.rpc("scale_release", { p_user: u.id, p_problem: r?.problem ?? null });
+      await db.rpc("scale_release", { p_user: u.id, p_problem: r ? r.general : "Something went wrong. It tries again within the hour." });
     }
     revalidatePath("/scale", "layout");
     if (!r) return { ok: false, message: "Something went wrong. Try again in a minute." };
-    if (!r.synced && r.problem) return { ok: false, message: r.problem };
+    if (!r.synced && r.problem) return { ok: false, message: r.accounts > 1 ? "Scale couldn't read your ad accounts. The reason is at the top of the page." : r.problem };
     const parts = [r.suggestions ? `${r.suggestions} suggestion${r.suggestions > 1 ? "s" : ""}` : "nothing to change right now", r.applied ? `${r.applied} change${r.applied > 1 ? "s" : ""} made` : ""].filter(Boolean);
-    return { ok: true, message: `Your ads are read: ${parts.join(", ")}.${r.problem ? ` (${r.problem})` : ""}` };
+    const read = r.synced < r.accounts ? `Read ${r.synced} of your ${r.accounts} ad accounts (the others: see the top of the page)` : "Your ads are read";
+    return { ok: true, message: `${read}: ${parts.join(", ")}.` };
   });
 }
 

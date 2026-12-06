@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getFeeder, requireFeederPage } from "../access";
 import { feederDb } from "../db";
 import { lfDb } from "../lingo-feeder/db";
+import type { Product } from "./learn";
 import { addDays, localDay, readSettings, type Account, type Day, type HourRow, type Obj, type PastAction, type ScaleSettings, type SegmentRow } from "./rules";
 
 export const SCALE_SLUG = "scale";
@@ -139,6 +140,7 @@ const toObj = (r: Record<string, unknown>): Obj => ({
   daily_budget: r.daily_budget === null ? null : num(r.daily_budget), lifetime_budget: r.lifetime_budget === null ? null : num(r.lifetime_budget),
   frequency_7d: r.frequency_7d === null ? null : num(r.frequency_7d), created_time: (r.created_time as string | null) ?? null,
   thumbnail_url: (r.thumbnail_url as string | null) ?? null, body: (r.body as string | null) ?? null, title: (r.title as string | null) ?? null,
+  format: (r.format as string | null | undefined) ?? null,
 });
 const toDay = (r: Record<string, unknown>): Day => ({
   account_id: String(r.account_id), ad_id: String(r.ad_id), adset_id: (r.adset_id as string | null) ?? null, campaign_id: (r.campaign_id as string | null) ?? null, day: String(r.day),
@@ -172,6 +174,46 @@ export async function loadScaleData(userId: string, accountIds: string[], now = 
     all<ActionRow>((f, t) => db.from("scale_actions").select("*").eq("user_id", userId).gte("created_at", new Date(now.getTime() - 14 * 86_400_000).toISOString()).order("created_at", { ascending: false }).range(f, t), 5000),
   ]);
   return { accounts, objects: objects.map(toObj), days: days.map(toDay), actions };
+}
+
+/** For learning: the watched accounts' stored days, up to `days` back (HISTORY_DAYS + a few). */
+export async function loadHistory(userId: string, accountIds: string[], days = 95): Promise<Day[]> {
+  if (!accountIds.length) return [];
+  const db = feederDb();
+  const since = addDays(localDay(new Date(), "Asia/Colombo"), -days);
+  const rows = await all<Record<string, unknown>>(
+    (f, t) => db.from("scale_daily").select("account_id, ad_id, adset_id, campaign_id, day, spend, impressions, reach, clicks, link_clicks, leads, msgs").eq("user_id", userId).in("account_id", accountIds).gte("day", since).order("day").order("ad_id").range(f, t),
+    40_000,
+  );
+  return rows.map(toDay);
+}
+
+/**
+ * The seller's products (names and other names, to match ads by their names), and the ads
+ * Autopublish launched for each product (sure matches).
+ */
+export async function loadProducts(userId: string): Promise<{ products: Product[]; links: Map<string, number> }> {
+  const db = feederDb();
+  const [{ data: mine }, { data: launches }] = await Promise.all([
+    db.from("customer_products").select("product_id, form_names, products(product_name, aliases)").eq("user_id", userId),
+    db.from("ad_launches").select("ref, product_id").eq("user_id", userId).not("product_id", "is", null).limit(2000),
+  ]);
+  const products: Product[] = (mine ?? []).flatMap((r) => {
+    const p = (Array.isArray(r.products) ? r.products[0] : r.products) as { product_name?: string; aliases?: string[] } | null;
+    // Other names: Feeder's, plus the seller's own form names for it (what their campaigns are often called).
+    const aliases = [...(Array.isArray(p?.aliases) ? p.aliases : []), ...(Array.isArray(r.form_names) ? r.form_names : [])].map(String);
+    return p?.product_name ? [{ id: Number(r.product_id), name: String(p.product_name), aliases }] : [];
+  });
+  const links = new Map<string, number>();
+  const refs = new Map((launches ?? []).map((l) => [String(l.ref), Number(l.product_id)]));
+  if (refs.size) {
+    const { data: nodes } = await db.from("ad_nodes").select("launch_ref, platform_id").eq("user_id", userId).eq("platform", "meta").eq("level", "ad").not("platform_id", "is", null).in("launch_ref", [...refs.keys()].slice(0, 1000));
+    for (const n of nodes ?? []) {
+      const pid = refs.get(String(n.launch_ref));
+      if (pid) links.set(String(n.platform_id), pid);
+    }
+  }
+  return { products, links };
 }
 
 export async function loadHours(userId: string, accountIds: string[]): Promise<HourRow[]> {

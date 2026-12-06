@@ -9,10 +9,13 @@ import { useAct } from "@/components/feeder/auto-comment/shared";
 import { VERDICT, type CampaignNode, type Row } from "@/lib/feeder/scale/view";
 import { LEVEL, n, pct, rs } from "./labels";
 
+export type Outlook = Record<string, { label: "likely_winner" | "either" | "likely_costly"; p: number; because: string }>;
+const OUTLOOK = { likely_winner: "Likely winner", either: "Could go either way", likely_costly: "Likely costly" } as const;
+
 type Ask = { kind: "budget"; row: Row } | { kind: "pause" | "resume" | "duplicate"; row: Row } | null;
 
 /** Campaign → ad set → ad, last 7 days, with what Scale thinks of each and the buttons to act. */
-export function AdsTable({ tree, showOrders }: { tree: CampaignNode[]; showOrders: boolean }) {
+export function AdsTable({ tree, showOrders, outlook = {} }: { tree: CampaignNode[]; showOrders: boolean; outlook?: Outlook }) {
   const { pending, go } = useAct();
   const [closed, setClosed] = useState<Set<string>>(() => new Set(tree.filter((c) => !c.row.active).map((c) => c.row.id)));
   const [ask, setAsk] = useState<Ask>(null);
@@ -63,7 +66,14 @@ export function AdsTable({ tree, showOrders }: { tree: CampaignNode[]; showOrder
             </div>
           </div>
         </td>
-        <td className="px-3 py-2.5"><Badge tone={v.tone}>{v.label}</Badge></td>
+        <td className="px-3 py-2.5">
+          <Badge tone={v.tone}>{v.label}</Badge>
+          {r.level === "ad" && outlook[r.id] ? (
+            <span className={`mt-1 block whitespace-nowrap type-caption ${outlook[r.id]!.label === "likely_winner" ? "text-success" : outlook[r.id]!.label === "likely_costly" ? "text-danger" : "text-ink-muted"}`} title={outlook[r.id]!.because}>
+              {OUTLOOK[outlook[r.id]!.label]} · {outlook[r.id]!.p}%
+            </span>
+          ) : null}
+        </td>
         <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{r.budget !== null ? rs(r.budget) : r.lifetime ? "Lifetime" : ""}</td>
         <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{rs(r.d7.spend)}</td>
         <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{n(r.d7.results)}</td>

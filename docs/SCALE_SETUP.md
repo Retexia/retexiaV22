@@ -19,12 +19,22 @@ Budget decisions only count the ads and ad sets still running under that budget.
 
 Also on the page: today / yesterday / 7 / 30 days against the target, a 30-day chart, a morning brief (OpenAI through n8n; a plain brief without it), the best ads and where money leaks, a campaign → ad set → ad table with budget / pause / duplicate buttons, a weekday × hour heat map, the best and worst groups by age and gender, region and placement, and confirmed Lingo Feeder WhatsApp orders per ad (cost per order).
 
-## 1. Database: run migration 0057
+## Winners and learning (/scale/winners)
+
+- **Top 10 winners** of every watched ad account together (last 7 / 30 / 90 days), ranked by cost per result steadied by volume (3 results at the target are added, so 2 lucky results don't beat 40 good ones), with Duplicate on each.
+- **Your products**: each ad gets its product from Autopublish's launch (sure), else from its names: the ad's name first, then its ad set, then its campaign, matched against the seller's products, their other names and the seller's form names. Per product: results, cost, and the **chance a new ad for it wins** (its past ads, pulled toward the seller's average while it has few).
+- **What Scale learned**: an ad is judged once it had a fair chance (3× target spent, 5 results, or switched off after 1× target); a winner = 3+ results at or under the target. From the first 2 days of judged ads (share who clicked, cost of a click, first results, format, chats or leads, product) Scale predicts the new running ads (Likely winner / Could go either way / Likely costly, also on the Ads tab), and checks itself on each past ad. It also lists what the winners share (video or photo, Sinhala or English, short text, price, emoji, chats or leads) and a few next steps.
+- **Acting on it** (Settings → "Learn from your past ads", on by default): once the learning was right on 7 of 10 past ads (10+ checked), a new ad that starts like the losers (chance 15% or less, 1.5× target spent, no result or over 2× target) is suggested for a pause (Auto mode with pauses allowed: paused). Never the last ad of an ad set, never one the seller switched back on in the last 7 days.
+- Scale reads older days for this: 30 more days each run, back to 90 days (needs migration 0058).
+
+## 1. Database: run migrations 0057 and 0058
 
 Supabase → SQL editor → run `supabase/migrations/0057_feeder_scale.sql` (safe to run again). It adds:
 - the **Scale** package (LKR 3,900 a month / 39,000 a year; edit the price in admin → Products → Feeder) and puts Scale in **All tools**,
 - the tables `feeder.scale_*`, readable by the seller only (changes only through feeder.retexia.com),
 - the clock: pg_cron job `retexia-feeder-scale-tick` every 5 minutes → `https://feeder.retexia.com/api/feeder/scale/tick` with the same `post_cron_key` the other Feeder clocks use (Vault secret `feeder_scale_tick_url` holds the URL). Each seller with Scale on is checked once an hour.
+
+Then run `supabase/migrations/0058_feeder_scale_learning.sql` (safe to run again): each ad's format (video / photo / carousel) and how far back Scale has read (`history_from`). Scale works without it, but then it doesn't read older days or compare formats.
 
 ## 2. n8n: re-import the gateway
 
@@ -37,7 +47,9 @@ Only sellers on the older partner way go through n8n; sellers with their own tok
 
 ## 3. The seller's token
 
-Scale reads and changes ads, so the token in Connections needs **`ads_read` and `ads_management`** on the ad accounts (the Autopublish token already has both). On the partner way, Retexia's System User needs the same on the shared ad account.
+Scale reads and changes ads, so the token in Connections needs **`ads_read` and `ads_management`** on the ad accounts (the Autopublish token already has both). No other permission is needed for Winners and learning. On the partner way, Retexia's System User needs the same on the shared ad account.
+
+Graph v26 no longer takes `?ids=` (Facebook: "The ids query parameter is deprecated in v26.0+"). Scale and Autopublish's review check read objects by id through the ad account's own lists filtered by id, then one by one for the few those leave out (archived ads).
 
 ## 4. Deploy
 

@@ -12,7 +12,12 @@ export default async function ScaleLayout({ children }: { children: ReactNode })
     getScaleState(user.id),
     feederDb().from("scale_actions").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "suggested"),
   ]);
-  const problems = [state.problem, ...state.watched.map((a) => (a.sync_problem ? `${a.name ?? a.id}: ${a.sync_problem}` : null))].filter(Boolean);
+  // The same reason for several accounts reads once: "Lakshan01, Lakshan02: Facebook said …".
+  const byReason = new Map<string, string[]>();
+  for (const a of state.watched) if (a.sync_problem) byReason.set(a.sync_problem, [...(byReason.get(a.sync_problem) ?? []), a.name ?? `act_${a.id}`]);
+  const problems = [...byReason].map(([why, names]) => `${names.join(", ")}: ${why}`);
+  // The run's own note (older runs also listed the accounts in it): only when no account has one.
+  if (!problems.length && state.problem) problems.push(state.problem);
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -25,7 +30,7 @@ export default async function ScaleLayout({ children }: { children: ReactNode })
           mode: state.settings.mode,
           target: state.settings.target,
           last_run_at: state.last_run_at,
-          problem: [...new Set(problems)].join(" · ") || null,
+          problem: problems.join(" · ") || null,
           available: state.available.length,
           watched: state.watched.map((a) => ({ id: a.id, name: a.name, currency: a.currency, last_sync_at: a.last_sync_at, sync_problem: a.sync_problem })),
         }}

@@ -20,7 +20,7 @@
 
 export type Level = "campaign" | "adset" | "ad";
 export type Kind = "budget_up" | "budget_down" | "budget_set" | "pause" | "resume" | "duplicate" | "fatigue";
-export type Rule = "budget_up" | "budget_down" | "pause_adset" | "pause_ad" | "duplicate" | "fatigue" | "stop_loss" | "quiet" | "seller";
+export type Rule = "budget_up" | "budget_down" | "pause_adset" | "pause_ad" | "duplicate" | "fatigue" | "stop_loss" | "quiet" | "early_loser" | "seller";
 
 export type ScaleSettings = {
   /** Target cost per result, LKR. */
@@ -46,7 +46,8 @@ export type ScaleSettings = {
   cooldown_h: number;
   /** Hours a new ad set / ad is left to learn. */
   learn_h: number;
-  rules: Record<"budget_up" | "budget_down" | "pause_adset" | "pause_ad" | "duplicate" | "fatigue", boolean>;
+  /** learn = pause new ads that start like the seller's past losers (learn.ts), once Scale has learned enough. */
+  rules: Record<"budget_up" | "budget_down" | "pause_adset" | "pause_ad" | "duplicate" | "fatigue" | "learn", boolean>;
   /** What Auto mode may do without asking. */
   auto: Record<"budget_up" | "budget_down" | "pause" | "duplicate", boolean>;
   stop_loss: boolean;
@@ -72,7 +73,7 @@ export const DEFAULTS: ScaleSettings = {
   min_budget: 500,
   cooldown_h: 48,
   learn_h: 72,
-  rules: { budget_up: true, budget_down: true, pause_adset: true, pause_ad: true, duplicate: true, fatigue: true },
+  rules: { budget_up: true, budget_down: true, pause_adset: true, pause_ad: true, duplicate: true, fatigue: true, learn: true },
   auto: { budget_up: true, budget_down: true, pause: true, duplicate: false },
   stop_loss: false,
   quiet: { on: false, from: 0, to: 6 },
@@ -115,6 +116,7 @@ export function readSettings(raw: unknown): ScaleSettings {
       pause_ad: bool(rules.pause_ad, true),
       duplicate: bool(rules.duplicate, true),
       fatigue: bool(rules.fatigue, true),
+      learn: bool(rules.learn, true),
     },
     auto: { budget_up: bool(auto.budget_up, true), budget_down: bool(auto.budget_down, true), pause: bool(auto.pause, true), duplicate: bool(auto.duplicate, false) },
     stop_loss: bool(r.stop_loss, false),
@@ -151,6 +153,8 @@ export type Obj = {
   thumbnail_url?: string | null;
   body?: string | null;
   title?: string | null;
+  /** An ad's format (video / image / carousel / other), when known. */
+  format?: string | null;
 };
 export type Day = {
   account_id: string;

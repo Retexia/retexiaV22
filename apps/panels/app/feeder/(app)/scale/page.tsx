@@ -5,7 +5,8 @@ import { Section } from "@/components/feeder/auto-comment/shared";
 import { rs } from "@/components/feeder/scale/labels";
 import { SuggestionList } from "@/components/feeder/scale/suggestions";
 import { TrendChart } from "@/components/feeder/scale/trend-chart";
-import { getScaleState, latestBrief, lingoOrders, loadScaleData, requireScalePage } from "@/lib/feeder/scale/data";
+import { getScaleState, latestBrief, lingoOrders, loadProducts, loadScaleData, requireScalePage } from "@/lib/feeder/scale/data";
+import { lives, top } from "@/lib/feeder/scale/learn";
 import { toItem, totals, tree, trend, VERDICT, winnersAndLeaks, type Money } from "@/lib/feeder/scale/view";
 
 export const metadata = { title: "Scale" };
@@ -17,21 +18,24 @@ export default async function ScaleOverview() {
   const state = await getScaleState(user.id);
   const s = state.settings;
   const now = new Date();
-  const [data, brief, orders] = await Promise.all([
+  const [data, brief, orders, { products, links }] = await Promise.all([
     loadScaleData(user.id, state.watched.map((a) => a.id), now),
     latestBrief(user.id),
     lingoOrders(user.id, new Date(now.getTime() - 7 * 86_400_000).toISOString()),
+    loadProducts(user.id),
   ]);
   const t = totals(data, s, now);
   const nodes = tree(data, s, now, orders);
-  const { winners, leaks, waste } = winnersAndLeaks(nodes, s);
+  const { leaks, waste } = winnersAndLeaks(nodes, s);
+  // The overall winners of every ad account, last 30 days.
+  const winners = top(lives({ accounts: data.accounts, objects: data.objects, days: data.days, products, links }, s, now, 30), s, 5);
   const open = data.actions.filter((a) => a.status === "suggested").sort((a, b) => b.score - a.score);
   let orders7 = 0;
   for (const v of orders.values()) orders7 += v.orders;
 
   const tone = (m: Money) => (m.cost === null ? (m.spend >= s.target ? "danger" : "neutral") : m.cost <= s.target ? "success" : m.cost <= s.target * 1.3 ? "warning" : "danger");
   const hint = (m: Money, vs?: Money) => {
-    const base = m.spend ? `${m.results} result${m.results === 1 ? "" : "s"} for ${rs(m.spend)}` : "No spend";
+    const base = m.spend ? `${m.results.toLocaleString("en-US")} result${m.results === 1 ? "" : "s"} for ${rs(m.spend)}` : "No spend";
     if (!vs || m.cost === null || vs.cost === null) return base;
     const d = Math.round(((m.cost - vs.cost) / vs.cost) * 100);
     return `${base} · ${d === 0 ? "same as" : d < 0 ? `${-d}% cheaper than` : `${d}% dearer than`} the week before`;
@@ -77,27 +81,32 @@ export default async function ScaleOverview() {
       </Section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Section title="Your best ads" description="Last 7 days, under your target, cheapest first. Make more like these.">
+        <Section
+          title="Top winners"
+          description="All your ad accounts, last 30 days, cheapest result first (steadied by how many results). Make more like these."
+          aside={winners.length ? <Button size="sm" variant="secondary" href="/scale/winners">Top 10</Button> : null}
+        >
           {winners.length ? (
             <ul className="flex flex-col divide-y divide-line">
               {winners.map((a) => (
                 <li key={a.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                   <div className="flex min-w-0 items-center gap-3">
+                    <span className="w-4 shrink-0 type-caption tabular-nums text-ink-muted">{a.rank}</span>
                     {a.thumb ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={a.thumb} alt="" className="size-10 shrink-0 rounded-sm object-cover" loading="lazy" referrerPolicy="no-referrer" />
                     ) : null}
                     <div className="flex min-w-0 flex-col">
                       <span className="truncate type-small text-ink">{a.name}</span>
-                      <span className="type-caption text-ink-muted">{a.d7.results} results{a.orders7 ? ` · ${a.orders7} orders` : ""}</span>
+                      <span className="truncate type-caption text-ink-muted">{[`${a.win.results} results`, a.product, a.account].filter(Boolean).join(" · ")}</span>
                     </div>
                   </div>
-                  <span className="shrink-0 type-label tabular-nums text-ink">{rs(a.d7.cost)}</span>
+                  <span className="shrink-0 type-label tabular-nums text-ink">{rs(a.win.cost)}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="type-small text-ink-muted">No ad is under {rs(s.target)} a result with 3+ results this week yet.</p>
+            <p className="type-small text-ink-muted">No ad brought 2 or more results in the last 30 days yet.</p>
           )}
         </Section>
         <Section title="Where money leaks" description={waste ? `About ${rs(waste)} this week went on results above your target, or on none.` : "Last 7 days, over 1.5× your target."}>

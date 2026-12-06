@@ -527,29 +527,20 @@ function readAd(a: AdStatus): AdReview {
 }
 
 /**
- * Status of each ad: up to 50 in one call (Graph ?ids=). If that call is refused, each
- * ad is asked on its own, so one bad id can't hide the others; an ad Meta still won't
- * show comes back with `unreadable` (Meta's reason) instead of being skipped silently.
+ * Status of each ad, asked one by one (Graph v26 dropped ?ids=), a few at a time. An ad Meta
+ * won't show comes back with `unreadable` (Meta's reason) instead of being skipped silently.
  */
 export async function metaReview(adIds: string[]): Promise<{ ok: true; map: Map<string, AdReview> } | { ok: false; reply: GatewayReply }> {
   const map = new Map<string, AdReview>();
-  for (let i = 0; i < adIds.length; i += 50) {
-    const ids = adIds.slice(i, i + 50);
-    const r = await meta("GET", "", { ids: ids.join(","), fields: REVIEW_FIELDS });
-    if (r.network) return { ok: false, reply: r };
-    if (r.ok) {
-      for (const id of ids) {
-        const a = r.body?.[id] as AdStatus | undefined;
-        map.set(id, a ? readAd(a) : { state: null, status: "", reasons: [], issues: [], issue: null, unreadable: "Meta didn't return this ad" });
-      }
-      continue;
-    }
-    console.error(`[autopublish] review batch refused: ${errText(r)}`);
-    for (const id of ids) {
-      const one = await meta("GET", id, { fields: REVIEW_FIELDS });
-      if (one.network) return { ok: false, reply: one };
+  for (let i = 0; i < adIds.length; i += 5) {
+    const ids = adIds.slice(i, i + 5);
+    const replies = await Promise.all(ids.map((id) => meta("GET", id, { fields: REVIEW_FIELDS })));
+    const down = replies.find((r) => r.network);
+    if (down) return { ok: false, reply: down };
+    ids.forEach((id, k) => {
+      const one = replies[k]!;
       map.set(id, one.ok && one.body ? readAd(one.body as AdStatus) : { state: null, status: "", reasons: [], issues: [], issue: null, unreadable: errText(one) });
-    }
+    });
   }
   return { ok: true, map };
 }

@@ -127,6 +127,7 @@ export function ScaleSettingsForm({ settings, accounts, watched }: { settings: S
           <Toggle on={s.rules.pause_ad} set={(v) => set("rules", { ...s.rules, pause_ad: v })} label="Pause ads that only spend" description="Never the last ad of an ad set." />
           <Toggle on={s.rules.duplicate} set={(v) => set("rules", { ...s.rules, duplicate: v })} label="Duplicate winning ads" description="5+ results in 7 days at 70% of target or less." />
           <Toggle on={s.rules.fatigue} set={(v) => set("rules", { ...s.rules, fatigue: v })} label="Tired ads" description="Seen too often, fewer clicks, dearer results: time for a new version." />
+          <Toggle on={s.rules.learn} set={(v) => set("rules", { ...s.rules, learn: v })} label="Learn from your past ads" description="Pause new ads that start like your past losers, once Scale's learning was right on 7 of 10 of your past ads (Winners tab). Never the last ad of an ad set." />
         </div>
         <details className="group rounded-md border border-line px-4 py-3">
           <summary className="cursor-pointer type-label text-ink">Fine-tune the rules</summary>

@@ -4,7 +4,7 @@
 //   pnpm db:test   (or: node scripts/test-scale.mjs)
 import { createHarness, migration, seed } from "./lib/harness.mjs";
 import { addDays, bestTimes, DEFAULTS, dueResumes, evaluate, localDay, nextLocal, readSettings, segments, verdict, windows } from "../apps/panels/lib/feeder/scale/rules.ts";
-import { dayRow, fromMinor, hourRow, objectRow, resultsOf, segmentRow, toMinor } from "../apps/panels/lib/feeder/scale/parse.ts";
+import { dayRow, formatOf, fromMinor, hourRow, objectRow, resultsOf, segmentRow, toMinor } from "../apps/panels/lib/feeder/scale/parse.ts";
 import { metaAllowed } from "../apps/panels/lib/feeder/meta-allow.ts";
 import { registerHooks } from "node:module";
 // view.ts imports "./rules" the way the app does (no extension): resolve it to rules.ts here.
@@ -19,6 +19,7 @@ registerHooks({
   },
 });
 const { toItem, totals, tree, trend, winnersAndLeaks } = await import("../apps/panels/lib/feeder/scale/view.ts");
+const L = await import("../apps/panels/lib/feeder/scale/learn.ts");
 
 const { db, ok, expectError, as, summary } = await createHarness();
 
@@ -42,6 +43,8 @@ ok(segmentRow({ age: "35-44", gender: "female", spend: "10" }, "age_gender", "9"
 const ad = objectRow({ id: "1111111", name: "Diabetic – video", status: "ACTIVE", effective_status: "ACTIVE", adset_id: "2222222", campaign_id: "3333333", creative: { thumbnail_url: "https://x/y.jpg", object_story_spec: { video_data: { message: "Hello", title: "T" } } } }, "ad", "999999", "LKR");
 ok(ad.adset_id === "2222222" && ad.body === "Hello" && ad.title === "T" && ad.daily_budget === null, "an ad keeps its ad set, text and picture");
 ok(objectRow({ id: "2222222", daily_budget: "100000" }, "adset", "999999", "LKR").daily_budget === 1000, "an ad set's budget in rupees");
+ok(ad.format === "video" && formatOf({ object_type: "PHOTO" }) === "image" && formatOf({ object_story_spec: { link_data: { child_attachments: [{}, {}] } } }) === "carousel" && formatOf({}) === "other", "an ad's format: video, photo, carousel");
+ok(readSettings(null).rules.learn === true && readSettings({ rules: { learn: false } }).rules.learn === false, "learning from past ads is on unless switched off");
 
 // ---------------------------------------------------------------------------------------
 console.log("Scale: the rules");
@@ -185,6 +188,84 @@ console.log("Scale: what the pages show");
 }
 
 // ---------------------------------------------------------------------------------------
+console.log("Scale: learning from past ads");
+{
+  const P = [
+    { id: 1, name: "Ayora Arthritis Oil 30ml", aliases: [] },
+    { id: 2, name: "Ayora Gastric Care 30Tablets", aliases: ["බඩේ"] },
+    { id: 3, name: "Joint Pain Relief Plus + 30ml", aliases: [] },
+  ];
+  const match = L.productMatcher(P);
+  ok(match("Arthritis Oil – video 2")?.id === 1 && match("Joint Pain | Lead form")?.id === 3, "an ad's product from its names (rare words count most)");
+  ok(match("Ayora new ad") === null && match("Test campaign") === null && match("Care plus offer") === null, "a word every product shares (or says nothing) isn't enough");
+  ok(match("Gastric – WhatsApp · Broad")?.id === 2 && match("Gastric vs Arthritis test") === null, "a word only one product has is enough (two products named: neither)");
+  ok(match("බඩේ අමාරුවට")?.id === 2, "the product's other names (and the seller's form names) match too");
+  ok(L.outcomeOf({ spend: 600, results: 8, cost: 75 }, 100, true) === "winner" && L.outcomeOf({ spend: 400, results: 1, cost: 400 }, 100, true) === "loser" && L.outcomeOf({ spend: 150, results: 1, cost: 150 }, 100, true) === "open", "an ad is judged once it had a fair chance");
+  const tt = L.traitsOf("සන්ධි වේදනාවට 🌿 Rs 2,500 only");
+  ok(tt.sinhala && tt.price && tt.emoji && tt.short && L.traitsOf("") === null, "an ad's text: Sinhala, price, emoji, length");
+  ok(!L.traitsOf("කකුල් රුදාවට සුවයක්").price && L.traitsOf("රු. 2500 යි").price && L.traitsOf("2500/= only").price && !L.traitsOf("Order now, 24 hours").price, "a price is a price (not the syllable රු in a word)");
+
+  // 20 past ads, each 7 days: winners (Arthritis, video, Sinhala) get 2% clicks and Rs 60 results; losers (Gastric, photo, English) 0.4% and Rs 300.
+  const objs = [], rows = [];
+  for (let i = 0; i < 20; i++) {
+    const win = i % 2 === 0;
+    const start = addDays(TODAY, -(62 - i * 2));
+    const id = `90000${String(i).padStart(2, "0")}`;
+    const prod = (win && i !== 18) || (!win && i === 19) ? "Arthritis Oil" : "Gastric Care";
+    objs.push(o(id, "ad", { adset_id: `S${i}`, campaign_id: `C${i}`, name: `${prod} ad ${i}`, effective_status: "PAUSED", status: "PAUSED", created_time: `${start}T08:00:00+0530`, format: win ? "video" : "image", body: win ? "සන්ධි වේදනාවට සුවයක්" : "Relief for your stomach, order now" }));
+    for (let d = 0; d < 7; d++) rows.push({ account_id: "999999", ad_id: id, adset_id: `S${i}`, campaign_id: `C${i}`, day: addDays(start, d), spend: 300, impressions: 2000, reach: 1500, clicks: 60, link_clicks: win ? 40 : 8, leads: win ? 5 : 1, msgs: 0 });
+  }
+  // The first ad started 10 days before the stored days: its first days aren't known.
+  objs[0].created_time = `${addDays(TODAY, -72)}T08:00:00+0530`;
+  // Two new ads in one ad set, since yesterday: one starts like the winners, one like the losers.
+  const yday = addDays(TODAY, -1);
+  objs.push(o("9100001", "ad", { adset_id: "SY", campaign_id: "CY", name: "Arthritis Oil new", created_time: `${yday}T08:00:00+0530`, format: "video" }));
+  objs.push(o("9100002", "ad", { adset_id: "SY", campaign_id: "CY", name: "Gastric Care new", created_time: `${yday}T08:00:00+0530`, format: "image" }));
+  rows.push({ account_id: "999999", ad_id: "9100001", adset_id: "SY", campaign_id: "CY", day: yday, spend: 150, impressions: 2000, reach: 1500, clicks: 50, link_clicks: 40, leads: 2, msgs: 0 });
+  rows.push({ account_id: "999999", ad_id: "9100002", adset_id: "SY", campaign_id: "CY", day: yday, spend: 160, impressions: 2000, reach: 1500, clicks: 20, link_clicks: 8, leads: 0, msgs: 0 });
+  rows.push({ account_id: "999999", ad_id: "9100002", adset_id: "SY", campaign_id: "CY", day: TODAY, spend: 40, impressions: 500, reach: 400, clicks: 4, link_clicks: 2, leads: 0, msgs: 0 });
+
+  const all = L.lives({ accounts: ACC, objects: objs, days: rows, products: P, links: new Map([["9000018", 1]]) }, s, NOW, 90);
+  const byAd = new Map(all.map((a) => [a.id, a]));
+  ok(all.length === 22 && byAd.get("9000000").outcome === "winner" && byAd.get("9000001").outcome === "loser" && byAd.get("9100002").outcome === "open", "each ad's life: winners, losers, and new ones still open");
+  ok(byAd.get("9000018").product_id === 1 && byAd.get("9000002").product_id === 1 && byAd.get("9000003").product_id === 2, "Autopublish's launches name the product for sure; names match the rest");
+  ok(byAd.get("9000000").early === null && byAd.get("9000004").early?.spend === 600, "first days only when the ad started inside the stored days");
+
+  const best = L.top(all, s, 10);
+  ok(best.length === 10 && best.every((a) => a.outcome === "winner") && best[0].rank === 1 && best[0].under, "the top 10 are the winners, ranked");
+  const lucky = L.top([{ ...byAd.get("9000000"), id: "lucky", win: { spend: 80, results: 2, cost: 40, impressions: 1, link_clicks: 0, ctr: 0 } }, { ...byAd.get("9000002"), id: "steady", win: { spend: 2400, results: 40, cost: 60, impressions: 1, link_clicks: 0, ctr: 0 } }], s, 10);
+  ok(lucky[0].id === "steady", "40 results at Rs 60 rank above 2 lucky ones at Rs 40");
+
+  const prods = L.products(all, s);
+  const arth = prods.find((p) => p.id === 1), gas = prods.find((p) => p.id === 2);
+  ok(arth.chance > 0.7 && gas.chance < 0.3 && arth.winners === 10, "a product's chance that a new ad wins, from its past ads");
+
+  const m = L.learn(all, s);
+  ok(m.ready && m.judged === 19 && m.checked === 19, "Scale learns once it has 12+ judged ads with their first days");
+  ok(m.right / m.checked >= 0.9 && L.trusted(m), "checked on each past ad (learning from the others): right 9 times in 10 or more");
+  const pred = L.predict(all, m, s);
+  const good = pred.find((x) => x.ad.id === "9100001"), bad = pred.find((x) => x.ad.id === "9100002");
+  ok(good?.label === "likely_winner" && bad?.label === "likely_costly" && bad.p < 0.15, "new ads: one likely winner, one likely costly");
+  ok(typeof bad.because === "string" && bad.because.length > 10, `…with the reason in words ("${bad.because}")`);
+
+  const tr = L.traits(all, s);
+  ok(tr.some((t) => t.title === "Format" && t.better === "Video ads") && tr.some((t) => t.title === "Language" && t.better === "Sinhala text"), "what the winners share: video, Sinhala");
+  ok(L.advice(prods, tr, s).some((x) => /Arthritis/.test(x)) && L.advice(prods, tr, s).some((x) => /Gastric/.test(x)), "next steps: grow the product that wins, fix the one that doesn't");
+
+  const ctx = { objects: objs, actions: [], already: [], now: NOW };
+  const pauses = L.learnedPauses(all, m, s, ctx);
+  ok(pauses.length === 1 && pauses[0].object_id === "9100002" && pauses[0].rule === "early_loser" && !pauses[0].auto, "a new ad that starts like the losers: pause it (a suggestion)");
+  ok(/right on 19 of 19/.test(pauses[0].reason), "…saying how often the learning was right");
+  ok(!L.learnedPauses(all, m, readSettings({ rules: { learn: false } }), ctx).length, "not when learning is switched off");
+  ok(!L.learnedPauses(all, m, s, { ...ctx, objects: objs.filter((x) => x.id !== "9100001") }).length, "never the last ad of its ad set");
+  ok(!L.learnedPauses(all, m, s, { ...ctx, actions: [{ object_id: "9100002", kind: "resume", rule: "seller", status: "done", created_at: NOW.toISOString(), done_at: NOW.toISOString(), after: {} }] }).length, "not an ad the seller switched back on this week");
+  ok(!L.learnedPauses(all, { ...m, right: 10, checked: 19 }, s, ctx).length, "not while the learning is right less than 7 times in 10");
+  const few = L.learn(all.slice(0, 8), s);
+  ok(!few.ready && !L.predict(all, few, s).length, "with only a few ads it waits instead of guessing");
+  ok(L.learnedPauses(all, m, readSettings({ mode: "auto" }), ctx)[0]?.auto === true, "Auto mode applies it (with pauses allowed)");
+}
+
+// ---------------------------------------------------------------------------------------
 console.log("Scale: the allow-list");
 ok(metaAllowed({ action: "meta", method: "POST", path: "2222222", params: { daily_budget: "120000" } }) === null, "a daily budget change is allowed");
 ok(metaAllowed({ action: "meta", method: "POST", path: "2222222", params: { lifetime_budget: "1" } }) !== null, "a lifetime budget isn't");
@@ -200,6 +281,8 @@ await q(`insert into public.products (slug, code, name, short_name, status) valu
 const { readFileSync } = await import("node:fs");
 for (const f of ["0036_feeder_autopublish.sql", "0053_feeder_prices_all_tools.sql", "0057_feeder_scale.sql"]) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
 await db.exec(readFileSync(new URL("../supabase/migrations/0057_feeder_scale.sql", import.meta.url), "utf8"));
+for (let i = 0; i < 2; i++) await db.exec(readFileSync(new URL("../supabase/migrations/0058_feeder_scale_learning.sql", import.meta.url), "utf8"));
+ok((await q(`select count(*)::int n from information_schema.columns where table_schema = 'feeder' and ((table_name = 'scale_objects' and column_name = 'format') or (table_name = 'scale_accounts' and column_name = 'history_from'))`))[0].n === 2, "0058: ad formats and how far back Scale read (safe to run twice)");
 const pkg = (await q(`select k.name, k.price_monthly::int m from public.packages k join public.products p on p.id = k.product_id where p.slug = 'feeder' and k.slug = 'scale'`))[0];
 ok(pkg?.name === "Scale" && pkg.m === 3900, "the Scale package (LKR 3,900 a month); running the file twice is safe");
 ok((await q(`select includes from public.packages where slug = 'all-tools'`))[0]?.includes.filter((x) => x === "scale").length === 1, "All tools opens Scale (once)");

@@ -81,7 +81,19 @@ export function objectRow(o: Row, level: Level, accountId: string, currency: str
     thumbnail_url: level === "ad" ? cut(c.thumbnail_url, 2000) : null,
     body: level === "ad" ? cut(c.body ?? ld.message ?? vd.message, 2000) : null,
     title: level === "ad" ? cut(c.title ?? ld.name ?? vd.title, 400) : null,
+    format: level === "ad" ? formatOf(c) : null,
   };
+}
+
+/** An ad's format from its creative: video, carousel (2+ cards), image, or other. */
+export function formatOf(c: Row): "video" | "image" | "carousel" | "other" {
+  const spec = (c.object_story_spec ?? {}) as Row;
+  const ld = (spec.link_data ?? {}) as Row;
+  const type = String(c.object_type ?? "").toUpperCase();
+  if (c.video_id || spec.video_data || type === "VIDEO") return "video";
+  if (Array.isArray(ld.child_attachments) && ld.child_attachments.length > 1) return "carousel";
+  if (type === "PHOTO" || c.image_url || c.image_hash || ld.image_hash || ld.picture || spec.photo_data || type === "SHARE") return "image";
+  return "other";
 }
 
 /** Facebook's error as one short sentence (and its code). */
