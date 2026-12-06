@@ -38,7 +38,13 @@ const calls = [
   { action: "meta_page", method: "POST", page_id: P, path: `${P}/feed`, params: { message: "post" } },
   { action: "meta_page", method: "POST", page_id: P, path: `${P}/roles`, params: { user: "x" } },
   { action: "meta_image", account: "act_123456", image_url: "https://abc.supabase.co/storage/v1/object/sign/autopublish/u/x.jpg?token=1" },
-  { action: "meta_image", account: "act_123456", image_url: "https://evil.example/x.jpg" },
+  { action: "meta_image", account: "act_123456", image_url: "https://evil.example/x.jpg" },  // Scale (0057): daily budgets and copies only
+  { action: "meta", method: "POST", path: "123456", params: { daily_budget: "120000" } },
+  { action: "meta", method: "POST", path: "123456", params: { lifetime_budget: "120000" } },
+  { action: "meta", method: "POST", path: "123456/copies", params: { deep_copy: false, status_option: "PAUSED", rename_options: { rename_strategy: "ONLY_TOP_LEVEL_RENAME" } } },
+  { action: "meta", method: "POST", path: "123456/copies", params: { adset_id: "654321", status_option: "ACTIVE" } },
+  { action: "meta", method: "POST", path: "123456/copies", params: { targeting: { geo_locations: {} } } },
+  { action: "meta", method: "GET", path: "act_123456/insights", params: { level: "ad", fields: "spend" } },
 ];
 let agree = 0;
 for (const c of calls) if ((metaAllowed(c) === null) === (await n8nAllows(c))) agree++;

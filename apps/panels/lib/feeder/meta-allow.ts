@@ -13,7 +13,11 @@ export type MetaCall = {
 };
 
 const META_GET = [/^$/, /^search$/, /^act_\d+$/, /^act_\d+\/(campaigns|adsets|ads|adcreatives|advideos|adimages|insights)$/, /^\d+$/, /^\d+\/(thumbnails|ads|insights)$/];
-const META_POST = [/^act_\d+\/(campaigns|adsets|adcreatives|ads|advideos)$/, /^\d+$/];
+const META_POST = [/^act_\d+\/(campaigns|adsets|adcreatives|ads|advideos)$/, /^\d+$/, /^\d+\/copies$/];
+/** Changes on an existing object: on/off, its creative (Autopublish) and its daily budget (Scale). */
+const OBJECT_CHANGES = ["status", "creative", "daily_budget"];
+/** Copies (Scale: a winning ad into a fresh ad set). */
+const COPY_PARAMS = ["deep_copy", "status_option", "rename_options", "adset_id", "campaign_id"];
 const STORAGE_LINK = /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/sign\/autopublish\//;
 
 /** null = allowed, else why not. */
@@ -22,7 +26,8 @@ export function metaAllowed(call: MetaCall): string | null {
   if (call.action === "meta") {
     if (!(call.method === "GET" ? META_GET : META_POST).some((re) => re.test(path))) return `Meta ${call.method} ${path} is not allowed`;
     if (call.method === "GET" && path === "" && !call.params?.ids) return "Meta: ids needed";
-    if (call.method === "POST" && /^\d+$/.test(path) && !Object.keys(call.params ?? {}).every((k) => ["status", "creative"].includes(k))) return "Meta: only status / creative changes on an object";
+    if (call.method === "POST" && /^\d+$/.test(path) && !Object.keys(call.params ?? {}).every((k) => OBJECT_CHANGES.includes(k))) return "Meta: only status / creative / daily budget changes on an object";
+    if (call.method === "POST" && /^\d+\/copies$/.test(path) && !Object.keys(call.params ?? {}).every((k) => COPY_PARAMS.includes(k))) return "Meta: copies take only deep_copy, status_option, rename_options, adset_id, campaign_id";
     return null;
   }
   if (call.action === "meta_page") {

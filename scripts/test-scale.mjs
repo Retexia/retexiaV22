@@ -1,0 +1,233 @@
+// Retexia Feeder → Scale (0057): the rules (apps/panels/lib/feeder/scale/rules.ts), Facebook's answers
+// (parse.ts) and the database part (package, settings, fair claiming, one open suggestion, who reads what).
+//
+//   pnpm db:test   (or: node scripts/test-scale.mjs)
+import { createHarness, migration, seed } from "./lib/harness.mjs";
+import { addDays, bestTimes, DEFAULTS, dueResumes, evaluate, localDay, nextLocal, readSettings, segments, verdict, windows } from "../apps/panels/lib/feeder/scale/rules.ts";
+import { dayRow, fromMinor, hourRow, objectRow, resultsOf, segmentRow, toMinor } from "../apps/panels/lib/feeder/scale/parse.ts";
+import { metaAllowed } from "../apps/panels/lib/feeder/meta-allow.ts";
+import { registerHooks } from "node:module";
+// view.ts imports "./rules" the way the app does (no extension): resolve it to rules.ts here.
+registerHooks({
+  resolve(spec, ctx, next) {
+    try {
+      return next(spec, ctx);
+    } catch (e) {
+      if (/^\.\.?\//.test(spec) && !/\.\w+$/.test(spec)) return next(`${spec}.ts`, ctx);
+      throw e;
+    }
+  },
+});
+const { toItem, totals, tree, trend, winnersAndLeaks } = await import("../apps/panels/lib/feeder/scale/view.ts");
+
+const { db, ok, expectError, as, summary } = await createHarness();
+
+// ---------------------------------------------------------------------------------------
+console.log("Scale: settings");
+const s = readSettings(null);
+ok(s.target === 100 && s.mode === "suggest" && s.step === 20 && s.auto.duplicate === false && !s.quiet.on, "defaults: Rs 100 target, Suggest mode, 20% steps, duplicates never automatic");
+const odd = readSettings({ target: "abc", step: 90, winner: 150, loser: 120, kill: 100, quiet: { on: true, from: 3, to: 3 }, accounts: ["123456", "x", "123456"], max_budget: null });
+ok(odd.target === 100 && odd.step === 50 && odd.kill > odd.loser && odd.winner < odd.loser, "odd values are clamped and kept in order (winner < loser < pause)");
+ok(!odd.quiet.on && odd.accounts.join() === "123456" && odd.max_budget === null, "quiet hours need two different hours; account ids cleaned; no cap stays no cap");
+
+// ---------------------------------------------------------------------------------------
+console.log("Scale: Facebook's answers");
+ok(resultsOf([{ action_type: "lead", value: "7" }, { action_type: "onsite_conversion.lead_grouped", value: "7" }, { action_type: "link_click", value: "40" }]).leads === 7, "leads aren't counted twice (lead + lead_grouped)");
+ok(resultsOf([{ action_type: "onsite_conversion.messaging_conversation_started_7d", value: "5" }]).msgs === 5, "WhatsApp chats started count as results");
+ok(fromMinor("150000", "LKR") === 1500 && toMinor(1800, "LKR") === "180000" && fromMinor("5000", "JPY") === 5000, "budgets: cents ↔ rupees (and currencies without cents)");
+const dr = dayRow({ ad_id: "1111111", adset_id: "2222222", campaign_id: "3333333", spend: "512.40", impressions: "9000", reach: "6000", clicks: "200", inline_link_clicks: "120", actions: [{ action_type: "lead", value: "6" }], date_start: "2026-12-01" }, "999999");
+ok(dr.spend === 512.4 && dr.leads === 6 && dr.link_clicks === 120 && dr.day === "2026-12-01", "an insights row becomes a day row");
+ok(hourRow({ hourly_stats_aggregated_by_advertiser_time_zone: "13:00:00 - 13:59:59", spend: "40", actions: [{ action_type: "lead", value: "1" }], date_start: "2026-12-01" }, "9").hour === 13, "the hour comes from the breakdown");
+ok(segmentRow({ age: "35-44", gender: "female", spend: "10" }, "age_gender", "9").key === "35-44|female", "segments get a stable key");
+const ad = objectRow({ id: "1111111", name: "Diabetic – video", status: "ACTIVE", effective_status: "ACTIVE", adset_id: "2222222", campaign_id: "3333333", creative: { thumbnail_url: "https://x/y.jpg", object_story_spec: { video_data: { message: "Hello", title: "T" } } } }, "ad", "999999", "LKR");
+ok(ad.adset_id === "2222222" && ad.body === "Hello" && ad.title === "T" && ad.daily_budget === null, "an ad keeps its ad set, text and picture");
+ok(objectRow({ id: "2222222", daily_budget: "100000" }, "adset", "999999", "LKR").daily_budget === 1000, "an ad set's budget in rupees");
+
+// ---------------------------------------------------------------------------------------
+console.log("Scale: the rules");
+// "Now": 2026-12-06 10:00 in Colombo (04:30 UTC). Today = 2026-12-06.
+const NOW = new Date("2026-12-06T04:30:00Z");
+const TODAY = localDay(NOW, "Asia/Colombo");
+ok(TODAY === "2026-12-06" && addDays(TODAY, -1) === "2026-12-05", "days are the ad account's own days");
+ok(nextLocal(NOW, "Asia/Colombo", 0).toISOString() === "2026-12-06T18:30:00.000Z", "the next midnight in Colombo");
+const ACC = [{ account_id: "999999", name: "Test", currency: "LKR", timezone: "Asia/Colombo" }];
+const OLD = "2026-11-01T00:00:00+0530";
+const o = (id, level, extra = {}) => ({ id, account_id: "999999", level, campaign_id: "C1", adset_id: level === "ad" ? extra.adset_id ?? "S1" : level === "adset" ? id : null, name: id, status: "ACTIVE", effective_status: "ACTIVE", daily_budget: null, lifetime_budget: null, frequency_7d: 1.2, created_time: OLD, ...extra });
+/** n days back from yesterday: spend and leads per day for one ad. */
+const days = (adId, adsetId, perDay, back = 7, campaign = "C1") =>
+  Array.from({ length: back }, (_, i) => ({ account_id: "999999", ad_id: adId, adset_id: adsetId, campaign_id: campaign, day: addDays(TODAY, -(i + 1)), spend: perDay[0], impressions: 2000, reach: 1500, clicks: 50, link_clicks: 30, leads: perDay[1], msgs: 0 }));
+const run = (objects, dayRows, settings = {}, actions = [], now = NOW) => evaluate({ now, settings: readSettings(settings), accounts: ACC, objects, days: dayRows, actions });
+
+// A winner: Rs 1,000 a day, 16 leads a day = Rs 62.5 a lead.
+let objs = [o("C1", "campaign"), o("S1", "adset", { daily_budget: 1000 }), o("A1", "ad"), o("A2", "ad")];
+let rows = [...days("A1", "S1", [600, 10]), ...days("A2", "S1", [400, 6])];
+let out = run(objs, rows);
+let up = out.find((x) => x.kind === "budget_up");
+ok(up && up.object_id === "S1" && up.after.daily_budget === 1200 && !up.auto, "an ad set under target for 3 days gets +20% (Rs 1,000 → Rs 1,200), as a suggestion");
+ok(/Rs 63 a result/.test(up.reason) && /Rs 1,000 → Rs 1,200/.test(up.reason), "the reason says why, in rupees");
+ok(run(objs, rows, { mode: "auto" }).find((x) => x.kind === "budget_up").auto, "Auto mode applies it by itself");
+ok(!run(objs, rows, { max_budget: 1000 }).some((x) => x.kind === "budget_up"), "never above the highest budget");
+ok(run(objs, rows, { max_budget: 1100 }).find((x) => x.kind === "budget_up").after.daily_budget === 1100, "…and stops at it");
+ok(!run(objs, rows, {}, [{ object_id: "S1", kind: "budget_up", rule: "budget_up", status: "done", created_at: "2026-12-05T10:00:00Z", done_at: "2026-12-05T10:00:00Z", after: {} }]).some((x) => x.kind === "budget_up"), "not twice within 48 hours");
+ok(!run([o("C1", "campaign"), o("S1", "adset", { daily_budget: 1000, created_time: "2026-12-05T00:00:00+0530" }), o("A1", "ad"), o("A2", "ad")], rows).some((x) => x.kind === "budget_up"), "a new ad set is left to learn (72 hours)");
+ok(!run(objs.map((x) => (x.level === "ad" ? { ...x, frequency_7d: 4 } : x)), rows).some((x) => x.kind === "budget_up"), "not when people have seen the ads too often (frequency 3.5+)");
+ok(!run(objs, [...rows, { ...rows[0], day: TODAY, spend: 300, leads: 0 }]).some((x) => x.kind === "budget_up"), "not on a day that's going badly (Rs 300 spent today, nothing yet)");
+ok(!run(objs.map((x) => (x.id === "C1" ? { ...x, effective_status: "PAUSED" } : x)), rows).length, "nothing in a paused campaign");
+const numObjs = [o("3000001", "campaign", { campaign_id: "3000001" }), o("S1", "adset", { daily_budget: 1000, campaign_id: "3000001" }), o("A1", "ad", { campaign_id: "3000001" }), o("A2", "ad", { campaign_id: "3000001" })];
+const numRows = [...days("A1", "S1", [600, 10], 7, "3000001"), ...days("A2", "S1", [400, 6], 7, "3000001")];
+ok(run(numObjs, numRows).length && !run(numObjs, numRows, { skip: ["3000001"] }).length, "nothing in a campaign Scale must leave alone");
+ok(run(objs, rows, { daily_cap: 1100 }).find((x) => x.kind === "budget_up").after.daily_budget === 1100, "all budgets together stay under the daily cap");
+
+// Over target: Rs 1,000 a day, 7 leads = Rs 143 a lead → -20%.
+rows = [...days("A1", "S1", [500, 4]), ...days("A2", "S1", [500, 3])];
+out = run(objs, rows);
+const down = out.find((x) => x.kind === "budget_down");
+ok(down && down.after.daily_budget === 800 && !out.some((x) => x.kind === "pause" && x.level === "adset"), "Rs 143 a result for 3 days: -20% (Rs 1,000 → Rs 800), not a pause");
+ok(run(objs, rows, { min_budget: 900 }).find((x) => x.kind === "budget_down").after.daily_budget === 900, "never below the lowest budget");
+
+// Very bad: Rs 1,000 a day, 2 leads a day = Rs 500 a lead → pause the ad set.
+rows = [...days("A1", "S1", [500, 1]), ...days("A2", "S1", [500, 1])];
+out = run(objs, rows);
+ok(out.some((x) => x.kind === "pause" && x.object_id === "S1" && x.rule === "pause_adset") && !out.some((x) => x.kind === "budget_down"), "Rs 500 a result for a week: the ad set is paused");
+
+// An ad that only spends, next to a good one.
+rows = [...days("A1", "S1", [600, 10]), ...days("A2", "S1", [60, 0])];
+out = run(objs, rows);
+ok(out.some((x) => x.kind === "pause" && x.object_id === "A2" && x.rule === "pause_ad"), "an ad that spent Rs 420 with no result is paused");
+ok(!run([o("C1", "campaign"), o("S1", "adset", { daily_budget: 1000 }), o("A2", "ad")], days("A2", "S1", [60, 0])).some((x) => x.object_id === "A2" && x.kind === "pause"), "…but never the last ad of an ad set");
+ok(run(objs, rows, {}, [], NOW).some((x) => x.kind === "budget_up"), "and the good ad's ad set still grows");
+
+// A clear winner ad → duplicate suggestion (never automatic by default).
+rows = [...days("A1", "S1", [300, 6]), ...days("A2", "S1", [300, 3])];
+out = run(objs, rows, { mode: "auto" });
+const dup = out.find((x) => x.kind === "duplicate");
+ok(dup && dup.object_id === "A1" && dup.before.adset_id === "S1" && !dup.auto, "a winning ad (42 results at Rs 50) is suggested for a fresh ad set, not copied automatically");
+ok(!run(objs, rows, {}, [{ object_id: "A1", kind: "duplicate", rule: "duplicate", status: "done", created_at: "2026-12-03T00:00:00Z", done_at: "2026-12-03T00:00:00Z", after: {} }]).some((x) => x.kind === "duplicate"), "not again within 7 days");
+ok(!run([...objs.filter((x) => x.id !== "S1"), o("S1", "adset", { daily_budget: 1000, name: "Diabetic (Scale copy)" })], rows).some((x) => x.kind === "duplicate"), "a copy isn't copied again");
+
+// Campaign budget (CBO): the campaign's budget is the one that changes.
+objs = [o("C1", "campaign", { daily_budget: 2000 }), o("S1", "adset"), o("S2", "adset"), o("A1", "ad"), o("A2", "ad", { adset_id: "S2" })];
+rows = [...days("A1", "S1", [1000, 16]), ...days("A2", "S2", [1000, 16])];
+up = run(objs, rows).find((x) => x.kind === "budget_up");
+ok(up && up.object_id === "C1" && up.level === "campaign" && up.after.daily_budget === 2400, "with a campaign budget, the campaign gets +20%");
+rows = [...days("A1", "S1", [1000, 16]), ...days("A2", "S2", [1000, 1])];
+out = run([o("C1", "campaign", { daily_budget: 2000 }), o("S1", "adset"), o("S2", "adset"), o("A1", "ad"), o("A2", "ad", { adset_id: "S2" })], rows);
+ok(out.some((x) => x.kind === "pause" && x.object_id === "S2"), "and a losing ad set inside it is paused");
+ok(!out.some((x) => x.kind === "budget_down" && x.object_id === "C1"), "…without also cutting the campaign budget (that would starve the winner)");
+ok(run(objs, [...days("A1", "S1", [1000, 6]), ...days("A2", "S2", [1000, 6])]).some((x) => x.kind === "budget_down" && x.object_id === "C1"), "a campaign over target with no ad set to pause gets a lower budget");
+const afterPause = [o("C1", "campaign", { daily_budget: 2000 }), o("S1", "adset"), o("S2", "adset", { status: "PAUSED", effective_status: "PAUSED" }), o("A1", "ad"), o("A2", "ad", { adset_id: "S2" })];
+out = run(afterPause, rows);
+ok(!out.some((x) => x.kind === "budget_down") && out.find((x) => x.kind === "budget_up")?.object_id === "C1", "once the loser is paused, the campaign is judged on what still runs (and grows)");
+ok(run([o("C1", "campaign"), o("S1", "adset", { daily_budget: 1000 }), o("A1", "ad"), o("A2", "ad", { status: "PAUSED", effective_status: "PAUSED" })], [...days("A1", "S1", [600, 10]), ...days("A2", "S1", [600, 0])]).some((x) => x.kind === "budget_up" && x.object_id === "S1"), "an ad set whose money-losing ad is paused can grow again");
+
+// Tired ad: clicks fell, cost up, seen often.
+objs = [o("C1", "campaign"), o("S1", "adset", { daily_budget: 1000 }), o("A1", "ad", { frequency_7d: 3.2 }), o("A2", "ad")];
+rows = [
+  ...Array.from({ length: 3 }, (_, i) => ({ account_id: "999999", ad_id: "A1", adset_id: "S1", campaign_id: "C1", day: addDays(TODAY, -(i + 1)), spend: 500, impressions: 3000, reach: 900, clicks: 20, link_clicks: 12, leads: 3, msgs: 0 })),
+  ...Array.from({ length: 7 }, (_, i) => ({ account_id: "999999", ad_id: "A1", adset_id: "S1", campaign_id: "C1", day: addDays(TODAY, -(i + 8)), spend: 500, impressions: 3000, reach: 2500, clicks: 90, link_clicks: 60, leads: 8, msgs: 0 })),
+  ...days("A2", "S1", [300, 4], 14),
+];
+ok(run(objs, rows).some((x) => x.kind === "fatigue" && x.object_id === "A1"), "a tired ad (clicks 2% → 0.4%, cost Rs 63 → Rs 167) gets a new-version warning");
+ok(/2\.0% to 0\.4%/.test(run(objs, rows).find((x) => x.kind === "fatigue")?.reason ?? ""), "click rates with one decimal (2.0% to 0.4%)");
+
+// Stop-loss and quiet hours (opt-in), and their resumes.
+objs = [o("C1", "campaign"), o("S1", "adset", { daily_budget: 1000 }), o("A1", "ad"), o("A2", "ad")];
+rows = [...days("A1", "S1", [500, 4]), ...days("A2", "S1", [500, 3]), { account_id: "999999", ad_id: "A1", adset_id: "S1", campaign_id: "C1", day: TODAY, spend: 450, impressions: 2000, reach: 1500, clicks: 10, link_clicks: 5, leads: 0, msgs: 0 }];
+const noon = new Date("2026-12-06T07:30:00Z"); // 13:00 Colombo
+ok(!run(objs, rows, {}, [], noon).some((x) => x.rule === "stop_loss"), "stop-loss is off unless switched on");
+const sl = run(objs, rows, { stop_loss: true }, [], noon).find((x) => x.rule === "stop_loss");
+ok(sl && sl.auto && sl.after.resume_at === "2026-12-06T18:30:00.000Z", "stop-loss: Rs 450 today with nothing → paused until midnight");
+const night = new Date("2026-12-06T20:00:00Z"); // 01:30 Colombo
+const qh = run(objs, rows, { quiet: { on: true, from: 0, to: 6 } }, [], night).find((x) => x.rule === "quiet");
+ok(qh && qh.auto && qh.after.resume_at === "2026-12-07T00:30:00.000Z", "quiet hours 00:00–06:00: paused at 01:30, back at 06:00");
+const paused = [{ object_id: "S1", kind: "pause", rule: "quiet", status: "done", created_at: night.toISOString(), done_at: night.toISOString(), after: { resume_at: "2026-12-07T00:30:00.000Z" } }];
+const pausedObjs = objs.map((x) => (x.id === "S1" ? { ...x, status: "PAUSED", effective_status: "PAUSED" } : x));
+ok(!dueResumes(new Date("2026-12-07T00:00:00Z"), paused, pausedObjs).length, "not resumed before 06:00");
+ok(dueResumes(new Date("2026-12-07T00:32:00Z"), paused, pausedObjs)[0]?.kind === "resume", "resumed after 06:00");
+ok(!dueResumes(new Date("2026-12-07T00:32:00Z"), paused, objs).length, "…unless the seller already switched it on");
+
+// Verdicts.
+const w = windows(days("A1", "S1", [300, 6]), TODAY);
+ok(verdict(w, 100, s, { active: true, ageH: 500 }) === "winner" && verdict(w, 100, s, { active: false, ageH: 500 }) === "paused", "winner / paused labels");
+ok(verdict(windows(days("A1", "S1", [300, 1]), TODAY), 100, s, { active: true, ageH: 500 }) === "bad", "Rs 300 a result is bad");
+
+// Best times: nights cost Rs 300 a result, days Rs 50.
+const hours = [];
+for (let d = 1; d <= 14; d++) for (let h = 0; h < 24; h++) hours.push({ account_id: "999999", day: addDays(TODAY, -d), hour: h, spend: h < 5 ? 60 : 50, impressions: 100, link_clicks: 2, results: h < 5 ? (d % 5 === 0 ? 1 : 0) : 1 });
+const t = bestTimes(hours, s, () => "LKR");
+ok(t.quiet && t.quiet.from === 0 && t.quiet.to === 5, "the quiet stretch 00:00–05:00 is found");
+ok(t.best && t.best.cost === 50 && t.daysCovered === 14, "and the cheapest 6 hours");
+const seg = segments([
+  { account_id: "999999", kind: "age_gender", key: "45-54|female", spend: 2000, impressions: 0, link_clicks: 0, results: 40 },
+  { account_id: "999999", kind: "age_gender", key: "18-24|male", spend: 1500, impressions: 0, link_clicks: 0, results: 3 },
+], "age_gender", s, () => "LKR");
+ok((await import("../apps/panels/lib/feeder/scale/rules.ts")).segmentLabel("placement", "audience_network|an_classic") === "Audience Network", "placement names aren't doubled");
+ok(seg[0].label === "Women 45-54" && seg[0].verdict === "best" && seg[1].verdict === "waste", "audiences: Women 45-54 at Rs 50 is best, Men 18-24 at Rs 500 is waste");
+
+// ---------------------------------------------------------------------------------------
+console.log("Scale: what the pages show");
+{
+  const objs2 = [o("C1", "campaign"), o("S1", "adset", { daily_budget: 1000 }), o("A1", "ad"), o("A2", "ad"), o("A3", "ad", { effective_status: "PAUSED", status: "PAUSED" })];
+  const rows2 = [...days("A1", "S1", [600, 10]), ...days("A2", "S1", [400, 0]), { ...days("A1", "S1", [200, 3])[0], day: TODAY }];
+  const data = { accounts: ACC, objects: objs2, days: rows2 };
+  const t2 = totals(data, readSettings({}), NOW);
+  ok(t2.d7.spend === 7000 && t2.d7.results === 70 && t2.d7.cost === 100 && t2.today.results === 3, "totals: 7 days Rs 7,000 for 70 results = Rs 100 each; today apart");
+  const tr = trend(data, readSettings({}), NOW, 30);
+  ok(tr.length === 30 && tr.at(-1).day === TODAY && tr.at(-2).spend === 1000 && tr.at(-2).cost === 100, "the trend ends today, a point a day");
+  const tree2 = tree(data, readSettings({}), NOW, new Map([["A1", { orders: 4 }]]));
+  const set = tree2[0].adsets[0];
+  ok(tree2.length === 1 && set.row.budget === 1000 && set.ads.length === 2 && set.ads[0].id === "A1", "campaign → ad set → ads (busiest first); a paused ad with no spend is left out");
+  ok(set.ads[0].verdict === "winner" && set.ads[1].verdict === "bad" && set.row.orders7 === 4, "each with a verdict, and WhatsApp orders add up");
+  const wl = winnersAndLeaks(tree2, readSettings({}));
+  ok(wl.winners[0]?.id === "A1" && wl.leaks[0]?.id === "A2" && wl.waste === 2800, "best ads, money leaks, and Rs 2,800 spent with nothing");
+  const item = toItem({ id: "x", kind: "budget_up", rule: "budget_up", level: "adset", object_name: "S", reason: "", before: {}, after: {}, result: {}, status: "suggested", source: "rule", score: 1, error: null, undo_of: null, created_at: "", decided_at: null, done_at: null, account_id: "1", object_id: "2" }, readSettings({ mode: "auto" }), true);
+  ok(item.auto && !toItem({ ...item, status: "suggested", source: "rule", result: {}, before: {}, after: {} }, readSettings({}), true).auto, "\"applies by itself\" only in Auto mode with Scale on");
+}
+
+// ---------------------------------------------------------------------------------------
+console.log("Scale: the allow-list");
+ok(metaAllowed({ action: "meta", method: "POST", path: "2222222", params: { daily_budget: "120000" } }) === null, "a daily budget change is allowed");
+ok(metaAllowed({ action: "meta", method: "POST", path: "2222222", params: { lifetime_budget: "1" } }) !== null, "a lifetime budget isn't");
+ok(metaAllowed({ action: "meta", method: "POST", path: "2222222/copies", params: { deep_copy: false, status_option: "PAUSED", rename_options: {} } }) === null, "copying an ad set is allowed");
+ok(metaAllowed({ action: "meta", method: "POST", path: "2222222/copies", params: { targeting: {} } }) !== null, "…with copy options only");
+
+// ---------------------------------------------------------------------------------------
+console.log("Scale: the database (0057)");
+await db.exec(migration);
+await db.exec(seed);
+const q = async (sql, params) => (await db.query(sql, params)).rows;
+await q(`insert into public.products (slug, code, name, short_name, status) values ('feeder', 'FDR', 'Retexia Feeder', 'Feeder', 'live') on conflict (slug) do nothing`);
+const { readFileSync } = await import("node:fs");
+for (const f of ["0036_feeder_autopublish.sql", "0053_feeder_prices_all_tools.sql", "0057_feeder_scale.sql"]) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"));
+await db.exec(readFileSync(new URL("../supabase/migrations/0057_feeder_scale.sql", import.meta.url), "utf8"));
+const pkg = (await q(`select k.name, k.price_monthly::int m from public.packages k join public.products p on p.id = k.product_id where p.slug = 'feeder' and k.slug = 'scale'`))[0];
+ok(pkg?.name === "Scale" && pkg.m === 3900, "the Scale package (LKR 3,900 a month); running the file twice is safe");
+ok((await q(`select includes from public.packages where slug = 'all-tools'`))[0]?.includes.filter((x) => x === "scale").length === 1, "All tools opens Scale (once)");
+
+const user = async (email) => (await q(`insert into auth.users (email) values ($1) returning id`, [email]))[0].id;
+const A = await user("amaya@example.com");
+const B = await user("kasun@example.com");
+await q(`insert into feeder.scale_settings (user_id, enabled, next_run_at) values ($1, true, now() - interval '1 minute'), ($2, false, now() - interval '1 minute')`, [A, B]);
+const claimed = await as("service_role", null, `select user_id from feeder.scale_claim(5)`);
+ok(claimed.rows.length === 1 && claimed.rows[0].user_id === A, "the clock takes sellers with Scale on, when due");
+ok((await as("service_role", null, `select user_id from feeder.scale_claim(5)`)).rows.length === 0, "…never twice at once");
+ok((await as("service_role", null, `select user_id from feeder.scale_claim(1, $1)`, [B])).rows.length === 1, "Sync now works for one seller even when Scale is off");
+await as("service_role", null, `select feeder.scale_release($1, 'Facebook said no')`, [A]);
+const rel = (await q(`select problem, next_run_at > now() as later, locked_until from feeder.scale_settings where user_id = $1`, [A]))[0];
+ok(rel.problem === "Facebook said no" && rel.later && rel.locked_until === null, "released: the problem is kept, the next run is the next hour");
+await q(`update feeder.scale_settings set settings = '{"target": 90}' where user_id = $1`, [A]);
+ok((await q(`select next_run_at <= now() as now_ from feeder.scale_settings where user_id = $1`, [A]))[0].now_, "new settings run straight away");
+await expectError(() => as("authenticated", A, `select * from feeder.scale_claim(5)`), "sellers can't run the clock", /permission denied/);
+
+const act = (u, obj, kind, status = "suggested") => q(`insert into feeder.scale_actions (user_id, account_id, object_id, level, kind, rule, status) values ($1, '999999', $2, 'adset', $3, 'budget_up', $4) returning id`, [u, obj, kind, status]);
+await act(A, "2222222", "budget_up");
+await expectError(() => act(A, "2222222", "budget_up"), "one open suggestion per ad set and kind", /duplicate key|unique/);
+await act(A, "2222222", "budget_up", "done");
+ok(true, "…while finished ones stay as history");
+await act(B, "2222222", "budget_up");
+ok((await as("authenticated", A, `select count(*)::int n from feeder.scale_actions`)).rows[0].n === 2, "a seller sees only their own suggestions and changes");
+await expectError(() => as("authenticated", A, `update feeder.scale_settings set enabled = false`), "sellers change settings only through feeder.retexia.com", /permission denied/);
+await expectError(() => as("authenticated", A, `insert into feeder.scale_actions (user_id, account_id, object_id, level, kind, rule) values ($1, '1', '2', 'ad', 'pause', 'x')`, [A]), "…and can't write changes", /permission denied/);
+ok(DEFAULTS.target === 100, "done");
+
+summary();

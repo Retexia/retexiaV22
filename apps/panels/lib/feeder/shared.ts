@@ -9,7 +9,7 @@ import { getFeeder, requireFeederPage } from "./access";
  */
 export const USES = {
   /** Facebook / Instagram / TikTok ad accounts and the Page. */
-  ads: ["autopublish", "auto-comment"],
+  ads: ["autopublish", "auto-comment", "scale"],
   /** The WhatsApp Cloud API number. */
   whatsapp: ["lingo-feeder"],
 } as const;
