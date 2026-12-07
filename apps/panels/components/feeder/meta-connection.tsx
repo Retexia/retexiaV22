@@ -38,13 +38,14 @@ export type MetaAsset = {
 type Props = {
   conn: MetaConn | null;
   assets: MetaAsset[];
-  owns: { autopublish: boolean; comments: boolean };
+  owns: { autopublish: boolean; comments: boolean; bulk?: boolean };
   /** Permissions the token lacks per tool ([] = ready or unknown). */
-  lacks: { autopublish: string[]; comments: string[]; messages: string[] };
+  lacks: { autopublish: string[]; comments: string[]; messages: string[]; bulk?: string[] };
 };
 
 const PERMS_AUTOPUBLISH = "ads_management, ads_read, business_management, pages_show_list, pages_manage_ads, pages_read_engagement, leads_retrieval";
 const PERMS_COMMENTS = "pages_show_list, pages_read_engagement, pages_read_user_content, pages_manage_engagement, pages_messaging";
+const PERMS_BULK = "pages_show_list, pages_read_engagement, pages_manage_ads, leads_retrieval";
 
 function Ready({ label, lacks, extra }: { label: string; lacks: string[]; extra?: ReactNode }) {
   return (
@@ -130,6 +131,7 @@ export function MetaConnection({ conn, assets, owns, lacks }: Props) {
         {conn ? (
           <ul className="flex flex-col gap-1">
             {owns.autopublish ? <Ready label="Autopublish" lacks={lacks.autopublish} /> : null}
+            {owns.bulk ? <Ready label="Bulk create (Instant Form leads)" lacks={lacks.bulk ?? []} /> : null}
             {owns.comments ? (
               <Ready
                 label="Auto comment"
@@ -148,12 +150,13 @@ export function MetaConnection({ conn, assets, owns, lacks }: Props) {
               </li>
               <li>
                 <span className="text-ink">Users → System users → Add</span> (Admin). Then <span className="text-ink">Assign assets</span>:
-                {owns.autopublish ? " your ad accounts (Manage campaigns) and" : ""} your Pages ({owns.autopublish ? "Create ads, Leads, " : ""}Moderate{owns.comments ? ", Messages" : ""}). Ad accounts and Pages another portfolio shared with yours are listed there too: assign them the same way.
+                {owns.autopublish ? " your ad accounts (Manage campaigns) and" : ""} your Pages ({[owns.autopublish ? "Create ads" : null, owns.autopublish || owns.bulk ? "Leads" : null, owns.comments ? "Moderate, Messages" : null].filter(Boolean).join(", ")}).{owns.bulk ? " For Bulk create, also open Integrations → Leads access and give the System User each Page." : ""} Ad accounts and Pages another portfolio shared with yours are listed there too: assign them the same way.
               </li>
               <li>
                 <span className="text-ink">Generate new token</span> (your Meta app, expiry: Never) with these permissions:
                 {owns.autopublish ? <span className="block type-code text-ink">Autopublish: {PERMS_AUTOPUBLISH}</span> : null}
                 {owns.comments ? <span className="block type-code text-ink">Auto comment (Pages only is enough): {PERMS_COMMENTS}</span> : null}
+                {owns.bulk ? <span className="block type-code text-ink">Bulk create (Instant Form leads): {PERMS_BULK}</span> : null}
               </li>
               <li>Paste both below. The token is kept encrypted and is never shown again.</li>
             </ol>
@@ -230,7 +233,8 @@ export function MetaConnection({ conn, assets, owns, lacks }: Props) {
             <p className="type-small text-ink-muted">
               {owns.autopublish ? "The Page your ads run from" : ""}
               {owns.autopublish && owns.comments ? ", and " : ""}
-              {owns.comments ? "up to 2 Pages whose comments Auto comment answers" : ""}.
+              {owns.comments ? "up to 2 Pages whose comments Auto comment answers" : ""}
+              {owns.bulk ? `${owns.autopublish || owns.comments ? ". " : ""}Bulk create reads the Instant Form leads of every Page here` : ""}.
             </p>
             {pages.length ? (
               <ul className="flex flex-col divide-y divide-line rounded-md border border-line">

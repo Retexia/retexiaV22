@@ -18,6 +18,8 @@ const META_POST = [/^act_\d+\/(campaigns|adsets|adcreatives|ads|advideos)$/, /^\
 const OBJECT_CHANGES = ["status", "creative", "daily_budget"];
 /** Copies (Scale: a winning ad into a fresh ad set). */
 const COPY_PARAMS = ["deep_copy", "status_option", "rename_options", "adset_id", "campaign_id"];
+/** Reading an Instant Form's leads (Bulk create). */
+const LEAD_PARAMS = ["fields", "limit", "filtering", "after"];
 const STORAGE_LINK = /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/sign\/autopublish\//;
 
 /** null = allowed, else why not. */
@@ -39,6 +41,8 @@ export function metaAllowed(call: MetaCall): string | null {
       (call.method === "GET" && (path === `${pid}/posts` || path === `${pid}/ads_posts` || path === pid || /^\d+_\d+\/comments$/.test(path))) ||
       // read one Instant Form (to copy it): only its fields
       (call.method === "GET" && /^\d{5,25}$/.test(path) && Object.keys(p).join() === "fields" && /^(id,name|questions|privacy_policy_url|legal_content|locale|follow_up_action_url)/.test(String(p.fields))) ||
+      // read one Instant Form's leads (Bulk create): only these options
+      (call.method === "GET" && /^\d{5,25}\/leads$/.test(path) && Object.keys(p).every((k) => LEAD_PARAMS.includes(k))) ||
       (call.method === "POST" && /^\d+_\d+\/comments$/.test(path) && Object.keys(p).every((k) => k === "message")) ||
       (call.method === "POST" && /^\d+_\d+$/.test(path) && Object.keys(p).length === 1 && Object.hasOwn(p, "is_hidden")) ||
       (call.method === "POST" && path === `${pid}/messages` && Boolean(p.recipient) && typeof p.recipient === "object" &&

@@ -14,6 +14,8 @@ import { asSeller, forgetToken, graph, sellerToken } from "./meta-connection";
 export const NEEDS = {
   autopublish: ["ads_management", "pages_show_list", "pages_manage_ads", "pages_read_engagement", "leads_retrieval"],
   comments: ["pages_read_engagement", "pages_read_user_content", "pages_manage_engagement"],
+  /** Bulk create: reading the Pages' Instant Form leads. */
+  bulk: ["pages_show_list", "pages_read_engagement", "pages_manage_ads", "leads_retrieval"],
   /** Nice to have: private replies to commenters. */
   comments_optional: ["pages_messaging"],
 } as const;

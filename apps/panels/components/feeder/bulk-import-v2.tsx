@@ -5,6 +5,8 @@ import { FileSpreadsheet, Sheet, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { saveDraft } from "@/app/feeder/(app)/drafts/actions";
 import { FacebookIcon, TikTokIcon } from "@/components/post/brand-icons";
+import { isWindow, type LeadWindow } from "@/lib/feeder/bulk/leads-csv";
+import { FacebookForms, type FacebookChoice } from "./bulk-facebook";
 import { ProductsCard, downloadCsv } from "./bulk-import";
 import { CrmLinks } from "./crm-links";
 
@@ -45,7 +47,8 @@ const CRM_STEPS: ReactNode[] = [
   <>Press <strong>Add CRM link</strong> and paste it. Add one for each sheet or tab. Links are saved to your account; tick the ones to read each time.</>,
 ];
 
-type Result = { kind: "done"; fileName: string; orders: string | null; summary: string[] } | { kind: "problems"; problems: string[] } | null;
+type Pulled = { leads: number; forms: number; problems: string[] };
+type Result = { kind: "done"; fileName: string; orders: string | null; summary: string[]; facebook: Pulled | null } | { kind: "problems"; problems: string[] } | null;
 
 function Steps({ title, steps }: { title: string; steps: ReactNode[] }) {
   return (
@@ -119,14 +122,20 @@ function DropZone({ source, files, onAdd, onRemove, disabled }: { source: Source
 }
 
 /**
- * Bulk import v2: Facebook and TikTok lead files and CRM Google Sheets (view
- * links) → one courier CSV. Either method can be switched off; at least one
- * must be on and have something in it. Nothing is stored: files pass through
- * to the Feeder worker and the CSV downloads to this computer.
+ * Bulk import v2: Facebook Instant Forms (read by Retexia, only new leads), Facebook and
+ * TikTok lead files and CRM Google Sheets (view links) → one courier CSV. Any method can be
+ * switched off; at least one must be on and have something in it. Lead details aren't
+ * stored: they pass through to the Feeder worker and the CSV downloads to this computer
+ * (Retexia only remembers up to which lead each form was taken).
  */
-export type BulkDraft = { useImport?: boolean; useCrm?: boolean; chosen?: string[] };
+export type BulkDraft = { useImport?: boolean; useCrm?: boolean; chosen?: string[]; useFacebook?: boolean; fbWindow?: string; fbSkip?: string[] };
 
 export function BulkImportV2({ productCount, crmLinks, draft = null }: { productCount: number; crmLinks: string[]; draft?: BulkDraft | null }) {
+  const [useFacebook, setUseFacebook] = useState(draft?.useFacebook ?? true);
+  const [fbWindow, setFbWindow] = useState<LeadWindow>(isWindow(draft?.fbWindow) ? draft.fbWindow : "new");
+  const [fbSkip, setFbSkip] = useState<string[]>(Array.isArray(draft?.fbSkip) ? draft.fbSkip.slice(0, 500) : []);
+  const [fb, setFb] = useState<FacebookChoice>({ forms: [], leads: 0, checking: false });
+  const [refresh, setRefresh] = useState(0);
   const [useImport, setUseImport] = useState(draft?.useImport ?? true);
   const [useCrm, setUseCrm] = useState(draft?.useCrm ?? crmLinks.length > 0);
   const [files, setFiles] = useState<Record<Source, File[]>>({ facebook: [], tiktok: [] });
@@ -138,9 +147,9 @@ export function BulkImportV2({ productCount, crmLinks, draft = null }: { product
       first.current = false;
       return;
     }
-    const t = setTimeout(() => void saveDraft({ tool: "bulk_create", data: { useImport, useCrm, chosen } }), 800);
+    const t = setTimeout(() => void saveDraft({ tool: "bulk_create", data: { useImport, useCrm, chosen, useFacebook, fbWindow, fbSkip } }), 800);
     return () => clearTimeout(t);
-  }, [useImport, useCrm, chosen]);
+  }, [useImport, useCrm, chosen, useFacebook, fbWindow, fbSkip]);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result>(null);
   const [error, setError] = useState<string | null>(null);
@@ -150,19 +159,17 @@ export function BulkImportV2({ productCount, crmLinks, draft = null }: { product
   // Saved links ticked for this build (a removed link drops out).
   const filled = chosen.filter((l) => crmLinks.includes(l));
 
-  const problem = !useImport && !useCrm
-    ? "Turn on at least one method: Import lead files or CRM sheets."
-    : useImport && !useCrm && !fileCount
-      ? "Add at least one Facebook or TikTok lead file."
-      : useCrm && !useImport && !filled.length
-        ? "Tick or add at least one CRM sheet link."
-        : useImport && useCrm && !fileCount && !filled.length
-          ? "Add lead files, CRM sheet links, or both."
-          : useImport && useCrm && (!fileCount || !filled.length)
-            ? `Add ${!fileCount ? "at least one lead file" : "at least one CRM sheet link"}, or switch that method off.`
-            : useImport && total > MAX_TOTAL
-                ? "The lead files are over 4 MB together. Build in two goes (a few files each time)."
-              : null;
+  // Something to build from: the ticked forms' leads, the files, the ticked CRM sheets (only the methods switched on).
+  const has = { facebook: useFacebook && fb.forms.length > 0, files: useImport && fileCount > 0, crm: useCrm && filled.length > 0 };
+  const problem = !useFacebook && !useImport && !useCrm
+    ? "Turn on at least one: Instant Forms, lead files or CRM sheets."
+    : useFacebook && fb.checking && !has.files && !has.crm
+      ? "Checking your Instant Forms…"
+      : !has.facebook && !has.files && !has.crm
+        ? [useFacebook ? "no new Instant Form leads" : null, useImport ? "no lead files" : null, useCrm ? "no CRM sheet ticked" : null].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()) + ". Nothing to build yet."
+        : useImport && total > MAX_TOTAL
+          ? "The lead files are over 4 MB together. Build in two goes (a few files each time)."
+          : null;
 
   const add = (source: Source, picked: File[]) => {
     const s = SOURCES[source];
@@ -182,11 +189,24 @@ export function BulkImportV2({ productCount, crmLinks, draft = null }: { product
       for (const f of files.tiktok) fd.append("tiktok", f, f.name);
     }
     if (useCrm) for (const l of filled) fd.append("crm", l);
+    if (has.facebook) {
+      for (const id of fb.forms) fd.append("fb_form", id);
+      fd.append("fb_window", fbWindow);
+    }
     try {
       const res = await fetch("/api/feeder/bulk-import", { method: "POST", body: fd });
       if (res.ok && (res.headers.get("content-type") ?? "").includes("text/csv")) {
-        setResult({ kind: "done", ...(await downloadCsv(res)) });
+        let facebook: Pulled | null = null;
+        try {
+          const h = res.headers.get("x-feeder-facebook");
+          facebook = h ? (JSON.parse(decodeURIComponent(h)) as Pulled) : null;
+        } catch {
+          facebook = null;
+        }
+        setResult({ kind: "done", ...(await downloadCsv(res)), facebook });
         setFiles({ facebook: [], tiktok: [] });
+        // Those leads are taken: the forms show only newer ones now.
+        if (facebook?.forms) setRefresh((r) => r + 1);
       } else {
         const json = (await res.json().catch(() => null)) as { problems?: string[]; error?: string } | null;
         if (json?.problems?.length) setResult({ kind: "problems", problems: json.problems });
@@ -202,11 +222,23 @@ export function BulkImportV2({ productCount, crmLinks, draft = null }: { product
     <div className="flex flex-col gap-6">
       <ProductsCard count={productCount} />
 
+      <FacebookForms
+        on={useFacebook}
+        onOn={setUseFacebook}
+        period={fbWindow}
+        onPeriod={setFbWindow}
+        skip={fbSkip}
+        onSkip={setFbSkip}
+        onChoice={setFb}
+        refresh={refresh}
+        disabled={busy}
+      />
+
       <Card className="flex flex-col gap-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 className="type-h3 text-ink">1. Import lead files</h2>
-            <p className="type-body text-ink-muted">Facebook and TikTok lead files, as many as you like. Column names don&apos;t matter: Retexia finds the name, phone, address and product.</p>
+            <h2 className="type-h3 text-ink">2. Import lead files</h2>
+            <p className="type-body text-ink-muted">TikTok lead files, or Facebook ones from Pages Retexia can&apos;t read. As many as you like. Column names don&apos;t matter: Retexia finds the name, phone, address and product.</p>
           </div>
           <Switch checked={useImport} onCheckedChange={setUseImport} label={useImport ? "On" : "Off"} />
         </div>
@@ -233,7 +265,7 @@ export function BulkImportV2({ productCount, crmLinks, draft = null }: { product
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h2 className="flex items-center gap-2 type-h3 text-ink">
               <Sheet aria-hidden size={18} strokeWidth={1.5} />
-              2. CRM sheets
+              3. CRM sheets
             </h2>
             <p className="type-body text-ink-muted">Orders from your CRM or order Google Sheets, read straight from their view links every time you build. Your links are saved to your account; tick the ones to use. Any column names.</p>
           </div>
@@ -250,9 +282,9 @@ export function BulkImportV2({ productCount, crmLinks, draft = null }: { product
       </Card>
 
       <Card className="flex flex-col gap-3">
-        <h2 className="type-h3 text-ink">3. Build one courier file</h2>
+        <h2 className="type-h3 text-ink">4. Build one courier file</h2>
         <p className="type-body text-ink-muted">
-          Everything that&apos;s switched on goes into one CSV, with each order matched to your products (price, item code, delivery). The same Facebook or TikTok lead in two files is kept once. It downloads to this computer; nothing is kept on Retexia.
+          Everything that&apos;s switched on goes into one CSV, with each order matched to your products (price, item code, delivery). The same lead from a form and a file is kept once. It downloads to this computer; Retexia keeps no orders, only up to which lead each form was taken.
         </p>
         {problem ? <p className="type-small text-ink-muted">{problem}</p> : null}
         {error ? <Alert tone="danger">{error}</Alert> : null}
@@ -264,8 +296,12 @@ export function BulkImportV2({ productCount, crmLinks, draft = null }: { product
       {result?.kind === "done" ? (
         <Alert tone="success" title={`${result.fileName} downloaded`}>
           <ul className="flex flex-col gap-0.5">
+            {result.facebook ? <li>From Instant Forms: {result.facebook.leads.toLocaleString("en-US")} lead{result.facebook.leads === 1 ? "" : "s"} ({result.facebook.forms} form{result.facebook.forms === 1 ? "" : "s"}). The next build takes only newer ones.</li> : null}
             {result.summary.map((line) => (
               <li key={line}>{line}</li>
+            ))}
+            {result.facebook?.problems.map((p) => (
+              <li key={p} className="text-warning">{p}</li>
             ))}
           </ul>
         </Alert>

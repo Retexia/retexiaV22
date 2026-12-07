@@ -54,7 +54,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
   ]);
   const scopes = ((conn?.scopes as string[] | null) ?? []);
   const known = scopes.length > 0;
-  const owns = { autopublish: ownsAny(packages, ["autopublish"]), comments: ownsAny(packages, ["auto-comment"]) };
+  const owns = { autopublish: ownsAny(packages, ["autopublish"]), comments: ownsAny(packages, ["auto-comment"]), bulk: ownsAny(packages, ["bulk-import-v2", "bulk-import"]) };
   const adTools = toolsUsing(packages, USES.ads);
   const waTools = toolsUsing(packages, USES.whatsapp);
 
@@ -73,7 +73,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
               conn={(conn as MetaConn | null) ?? null}
               assets={assets as MetaAsset[]}
               owns={owns}
-              lacks={{ autopublish: missing(scopes, known, NEEDS.autopublish), comments: missing(scopes, known, NEEDS.comments), messages: missing(scopes, known, NEEDS.comments_optional) }}
+              lacks={{ autopublish: missing(scopes, known, NEEDS.autopublish), comments: missing(scopes, known, NEEDS.comments), messages: missing(scopes, known, NEEDS.comments_optional), bulk: missing(scopes, known, NEEDS.bulk) }}
             />
             {owns.autopublish ? (
               <AccountsForm

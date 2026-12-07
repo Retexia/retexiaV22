@@ -19,7 +19,7 @@ Retexia sells automation products to small Sri Lankan businesses. Everything is 
 |---|---|---|
 | Retexia Lingo | lingo.retexia.com | WhatsApp bot on the customer's own WhatsApp (Evolution API, QR connect). Answers customers, takes orders. |
 | Retexia Post | post.retexia.com | Daily social posts for Facebook/Instagram in the business's brand: approve or skip, published on time. |
-| Retexia Feeder | feeder.retexia.com | Tools for Feeder dropshipping resellers. Packages: **Bulk create v2** (lead files → courier CSV), **Autopublish** (free Meta/TikTok ad launcher), **Lingo Feeder** (WhatsApp sales assistant on the Cloud API). |
+| Retexia Feeder | feeder.retexia.com | Tools for Feeder dropshipping resellers. Packages: **Bulk create v2** (Instant Form leads read straight from Facebook, only new ones each time, plus lead files and CRM sheets → courier CSV), **Autopublish** (free Meta/TikTok ad launcher), **Lingo Feeder** (WhatsApp sales assistant on the Cloud API). |
 | Retexia Plan | plan.retexia.com | Free for every account: goals, charts, daily tasks, streaks, an AI coach. |
 
 Other parts:
@@ -175,6 +175,7 @@ Prices are DB values (seed and migrations) and editable in admin. The Feeder pro
 | 0036 | Feeder Autopublish |
 | 0037 | Feeder → Lingo test version (superseded) |
 | 0039, 0040, 0042, 0043 | Lingo Feeder (see §11) |
+| 0059 | Bulk create reads Facebook Instant Form leads itself: `feeder.lead_pulls` remembers up to which lead each form was put into a courier file (position only, no lead data) |
 
 **Scheduled jobs (pg_cron):**
 - `retexia-post-publish-tick` (every minute), `retexia-post-batch-tick` (5 min), `retexia-post-expire`, `retexia-post-meta-cleanup`

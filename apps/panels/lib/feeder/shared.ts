@@ -8,8 +8,8 @@ import { getFeeder, requireFeederPage } from "./access";
  * so it keeps working when a free tool becomes paid or a new tool is added).
  */
 export const USES = {
-  /** Facebook / Instagram / TikTok ad accounts and the Page. */
-  ads: ["autopublish", "auto-comment", "scale"],
+  /** Facebook / Instagram / TikTok ad accounts and the Page (Bulk create reads the Page's Instant Form leads). */
+  ads: ["autopublish", "auto-comment", "scale", "bulk-import-v2", "bulk-import"],
   /** The WhatsApp Cloud API number. */
   whatsapp: ["lingo-feeder"],
 } as const;
