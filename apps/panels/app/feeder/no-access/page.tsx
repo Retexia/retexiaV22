@@ -6,10 +6,10 @@ import { feederSlug } from "@/lib/feeder/access";
 
 export const metadata = { title: "Retexia Feeder" };
 
-/** No Feeder package open: a free trial that has ended (pay to continue), or none at all. */
+/** No Feeder package open: a free trial that has ended (pay to continue, or the team follows up), or none at all. */
 export default async function FeederNoAccess() {
   const { userId, sb: supabase } = await actingUser();
-  const { data: product } = await supabase.from("products").select("id").eq("slug", feederSlug()).maybeSingle();
+  const { data: product } = await supabase.from("products").select("id, pay_online").eq("slug", feederSlug()).maybeSingle();
   const { data: ended } = product && userId
     ? await supabase
         .from("orders")
@@ -27,9 +27,13 @@ export default async function FeederNoAccess() {
       <Centered product="feeder">
         <Card className="flex flex-col items-center gap-4 text-center">
           <h1 className="type-h1 text-ink">Your free trial has ended</h1>
-          <p className="type-body text-ink-muted">Thank you for trying Retexia Feeder. Pay from your Retexia account to keep using it; your products, form names and CRM links are kept.</p>
+          <p className="type-body text-ink-muted">
+            {product?.pay_online === false
+              ? "Thank you for trying Retexia Feeder. We'll message you about continuing; your products, form names and CRM links are kept."
+              : "Thank you for trying Retexia Feeder. Pay from your Retexia account to keep using it; your products, form names and CRM links are kept."}
+          </p>
           <div className="flex flex-wrap justify-center gap-2">
-            <Button href={`${webUrl()}/account/products/${encodeURIComponent(ended.ref)}`}>Pay to continue</Button>
+            <Button href={`${webUrl()}/account/products/${encodeURIComponent(ended.ref)}`}>{product?.pay_online === false ? "See my request" : "Pay to continue"}</Button>
             <Button href={`${webUrl()}/contact`} variant="secondary">
               Talk to us
             </Button>

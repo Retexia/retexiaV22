@@ -42,12 +42,15 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
     getVisibleServiceFields(supabase, order.id),
     getPaymentMethods(supabase),
   ]);
+  const product = products.find((p) => p.id === order.product_id);
+  // Products without online payment (products.pay_online off, e.g. Feeder for now): no payment step;
+  // the team gets in touch, and a request it approves for payment ("awaiting_payment") can still be paid here.
+  const payOnline = product?.pay_online !== false;
   // Pay now: a new request waiting for payment, or a free trial that has ended (never during a running trial).
-  const awaitingPayment = needsPayment(order);
+  const awaitingPayment = needsPayment(order) && (payOnline || order.status === "awaiting_payment");
   const trial = onTrial(order);
   const trialEnded = order.status === "trial_ended" || (order.status === "trial" && !trial);
-
-  const product = products.find((p) => p.id === order.product_id);
+  const teamFollowsUp = trialEnded && !awaitingPayment;
   // How this request is paid: the method the customer picked, else the default (bank transfer or card).
   const active = methods.filter((m) => m.status === "active");
   const method = active.find((m) => m.key === order.payment_method) ?? active.find((m) => m.is_default) ?? active[0] ?? null;
@@ -95,7 +98,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
           <span className="type-code text-ink-muted">{order.ref}</span>
         </div>
         <h1 className="type-h1 text-ink">{order.package_name}</h1>
-        {status?.description ? <p className="max-w-content type-body-lg text-ink-muted">{status.description}</p> : null}
+        {status?.description && !teamFollowsUp ? <p className="max-w-content type-body-lg text-ink-muted">{status.description}</p> : null}
         {order.status_note && ["paused", "rejected", "cancelled"].includes(order.status) ? (
           <Alert tone={order.status === "rejected" ? "danger" : "warning"} title={order.status === "paused" ? t("order.paused_note", "Why it is paused") : t("order.closed_note", "Message from the team")} className="max-w-content">
             <p className="whitespace-pre-line">{order.status_note}</p>
@@ -119,11 +122,31 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
                   price: fmt(order.price_amount),
                   cycle: order.billing_cycle === "yearly" ? t("order.pay.yearly", "a year") : t("order.pay.monthly", "a month"),
                 })
-              : t("order.trial.body", "Nothing to pay now. Use everything until {date}. After that it is {price} {cycle}, paid from this page; your setup is kept.", {
-                  date: formatDate(order.trial_ends_at, settings.currency_locale),
-                  price: fmt(order.price_amount),
-                  cycle: order.billing_cycle === "yearly" ? t("order.pay.yearly", "a year") : t("order.pay.monthly", "a month"),
-                })}
+              : payOnline
+                ? t("order.trial.body", "Nothing to pay now. Use everything until {date}. After that it is {price} {cycle}, paid from this page; your setup is kept.", {
+                    date: formatDate(order.trial_ends_at, settings.currency_locale),
+                    price: fmt(order.price_amount),
+                    cycle: order.billing_cycle === "yearly" ? t("order.pay.yearly", "a year") : t("order.pay.monthly", "a month"),
+                  })
+                : t("order.trial.body_team", "Nothing to pay now. Use everything until {date}. After that it is {price} {cycle}; we'll message you about continuing. Your setup is kept.", {
+                    date: formatDate(order.trial_ends_at, settings.currency_locale),
+                    price: fmt(order.price_amount),
+                    cycle: order.billing_cycle === "yearly" ? t("order.pay.yearly", "a year") : t("order.pay.monthly", "a month"),
+                  })}
+          </p>
+        </Card>
+      ) : null}
+
+      {teamFollowsUp ? (
+        <Card as="section" aria-labelledby="trial-ended-title" className="flex flex-col gap-3 border-warning/40!">
+          <h2 id="trial-ended-title" className="type-h2 text-ink">
+            {t("order.trial_ended_team.title", "Your free trial has ended")}
+          </h2>
+          <p className="type-body text-ink-muted">
+            {t("order.trial_ended_team.body", "Thank you for trying it. We'll message you about continuing ({price} {cycle}); nothing to pay on this page. Your setup is kept.", {
+              price: fmt(order.price_amount),
+              cycle: order.billing_cycle === "yearly" ? t("order.pay.yearly", "a year") : t("order.pay.monthly", "a month"),
+            })}
           </p>
         </Card>
       ) : null}
@@ -251,7 +274,9 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
             <div className="flex flex-col gap-1">
               <Button disabled>{t("order.open_panel", "Open {name} panel", { name: product.short_name })}</Button>
               <p className="type-small text-ink-muted">
-                {trialEnded
+                {teamFollowsUp
+                  ? t("order.panel_trial_ended_team", "Your panel opens again once you continue with us. Your setup is kept.")
+                  : trialEnded
                   ? t("order.panel_trial_ended", "Your panel opens again as soon as your payment is confirmed. Your setup is kept.")
                   : t("order.panel_pending", "Your panel opens when setup is finished.")}
               </p>

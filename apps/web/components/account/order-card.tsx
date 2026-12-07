@@ -77,7 +77,7 @@ export function OrderCard({
         <Button href={`/account/products/${encodeURIComponent(order.ref ?? "")}`} variant="secondary" size="sm">
           {t("order.view_details", "View details")}
         </Button>
-        {needsPayment(order) ? (
+        {needsPayment(order) && (product?.pay_online !== false || order.status === "awaiting_payment") ? (
           <Button href={`/account/products/${encodeURIComponent(order.ref ?? "")}?pay=1`} size="sm">
             {t("order.pay.pay", "Pay now")}
           </Button>

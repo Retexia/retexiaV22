@@ -213,4 +213,44 @@ console.log("Feeder prices, All tools and the paid trial (0053)");
   ok((await row(o1)).status === "active" && await plan(nimal) === "paid", "paying 8,000 makes All tools active");
 }
 
+console.log("Feeder for now: every package free for 14 days, no payment step (0060)");
+{
+  await db.exec(readFileSync(new URL("../supabase/migrations/0057_feeder_scale.sql", import.meta.url), "utf8")); // the Scale package
+  const f60 = readFileSync(new URL("../supabase/migrations/0060_feeder_free_trials.sql", import.meta.url), "utf8");
+  await db.exec(f60);
+  await db.exec(f60);
+  const pkgs = await q(`select k.id, k.slug, k.trial_days, k.trial_price::int tp, k.includes, k.badge, k.tagline from public.packages k join public.products p on p.id = k.product_id where p.slug = 'feeder' and k.is_active and k.is_visible`);
+  const by = Object.fromEntries(pkgs.map((k) => [k.slug, k]));
+  ok(pkgs.length >= 3 && pkgs.every((k) => k.trial_days === 14 && k.tp === 0 && k.badge === "14 days free"), "every Feeder package: 14 days free (no trial fee); safe to run twice");
+  ok(by["all-tools"].includes.includes("scale") && by["all-tools"].includes.length === 5 && /Scale/.test(by["all-tools"].tagline), "All tools opens Scale too, and says so");
+  const feats = (await q(`select label from public.package_features where package_id = $1 order by sort_order`, [by["all-tools"].id])).map((r) => r.label);
+  ok(feats.filter((l) => l.startsWith("Scale:")).length === 1 && feats.length === 7, "All tools lists Scale once among its features");
+  ok((await q(`select pay_online from public.products where slug = 'feeder'`))[0].pay_online === false, "no payment step for Feeder (products.pay_online off)");
+
+  const fid = (await q(`select id from public.products where slug = 'feeder'`))[0].id;
+  const ruwan = await user("ruwan@example.com");
+  const order = async (who, slug, phone) => (await as("authenticated", who, `insert into public.orders (product_id, package_id, billing_cycle, answers) values ($1, $2, 'monthly', $3::jsonb) returning id`, [fid, by[slug].id, JSON.stringify([{ key: "whatsapp", value: phone }])])).rows[0].id;
+  const row = async (id) => (await q(`select status, trial_fee::int fee, trial_ends_at, status_note from public.orders where id = $1`, [id]))[0];
+  const a = await row(await order(ruwan, "auto-comment", "0711112223"));
+  const days = (new Date(a.trial_ends_at) - Date.now()) / 864e5;
+  ok(a.status === "trial" && a.fee === 0 && days > 13.9 && days <= 14, "a request (Auto comment) starts a free 14-day trial at once (nothing to pay)");
+  const scaleId = await order(ruwan, "scale", "0711112223");
+  ok((await row(scaleId)).status === "trial", "one trial per package: the same seller can still try Scale");
+  ok(await (async () => (await q(`select feeder.tool_plan($1, 'scale') p`, [ruwan]))[0].p)() === "trial", "Scale opens on trial");
+  const again = await row(await order(ruwan, "auto-comment", "0711112223"));
+  ok(again.status === "submitted" && !again.trial_ends_at, "but not the same package twice (the team follows up, no payment step)");
+  const other = await user("ruwan2@example.com");
+  ok((await row(await order(other, "scale", "0711112223"))).status === "submitted", "…nor with the same phone number on another account");
+
+  await q(`update public.orders set trial_ends_at = now() + interval '3 days' where id = $1`, [scaleId]);
+  await q(`select public.run_trials()`);
+  const remind = (await q(`select body from public.notifications_outbox where order_id = $1 and event = 'order.trial_ending' and channel = 'email'`, [scaleId]))[0];
+  ok(remind && /we will message you/i.test(remind.body) && !/pay .* from your Retexia account/i.test(remind.body) && /3,900 a month/.test(remind.body), "the reminder: the price, and that the team gets in touch (no 'pay from your account')");
+  await q(`update public.orders set trial_ends_at = now() - interval '1 minute' where id = $1`, [scaleId]);
+  await q(`select public.run_trials()`);
+  const ended = await row(scaleId);
+  ok(ended.status === "trial_ended" && /We will message you/.test(ended.status_note) && !/Pay /.test(ended.status_note), "when it ends: the tool locks and the team gets in touch");
+  await q(`update public.products set pay_online = true where slug = 'feeder'`);
+}
+
 summary();

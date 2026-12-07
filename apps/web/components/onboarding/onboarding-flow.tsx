@@ -35,6 +35,8 @@ export type OnboardingPackage = {
 type Props = {
   userId: string;
   product: { slug: string; pageSlug: string; name: string; shortName: string };
+  /** Customers pay right after the form (products.pay_online). Off: no payment step for now. */
+  payOnline: boolean;
   packages: OnboardingPackage[];
   initialPackage: string;
   initialCycle: "monthly" | "yearly";
@@ -72,7 +74,7 @@ export function OnboardingFlow(props: Props) {
   return <OnboardingForm {...props} />;
 }
 
-function OnboardingForm({ userId, product, packages, initialPackage, initialCycle, form, initial }: Props) {
+function OnboardingForm({ userId, product, payOnline, packages, initialPackage, initialCycle, form, initial }: Props) {
   const t = useT();
   const router = useRouter();
   const messages = useMemo(() => validationMessages(t), [t]);
@@ -170,7 +172,7 @@ function OnboardingForm({ userId, product, packages, initialPackage, initialCycl
       } catch {
         // ignore
       }
-      router.push(`/account/products/${encodeURIComponent(result.ref)}?new=1&pay=1`);
+      router.push(`/account/products/${encodeURIComponent(result.ref)}?new=1${payOnline ? "&pay=1" : ""}`);
       return;
     }
     setPending(false);
@@ -218,7 +220,11 @@ function OnboardingForm({ userId, product, packages, initialPackage, initialCycl
             {t("onboarding.change_package", "Change package")}
           </Button>
           <p className="border-t border-line pt-4 type-small text-ink-muted">
-            {t("onboarding.pay_next_card", "Next: pay securely by card. We start as soon as the payment goes through.")}
+            {pkg?.trialDays && !pkg.trialPrice
+              ? t("onboarding.trial_next", "Nothing to pay now: your trial starts as soon as you send this.")
+              : payOnline
+                ? t("onboarding.pay_next_card", "Next: pay securely by card. We start as soon as the payment goes through.")
+                : t("onboarding.team_next", "Nothing to pay now: we check your request and message you.")}
           </p>
         </Card>
       </aside>
