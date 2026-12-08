@@ -58,11 +58,14 @@ export async function appProducts(user: AppUser): Promise<AppProduct[]> {
   return out.sort((a, b) => Number(b.open) - Number(a.open));
 }
 
-/** For Lingo Feeder routes: the person has Lingo Feeder → their seller id (made on first use), or 403. */
+/** For Lingo Feeder routes: the person has Lingo Feeder (Feeder, or Lingo in MetaFlow) → their seller id (made on first use), or 403. */
 export async function appLingoFeeder(user: AppUser): Promise<{ userId: string; name: string }> {
-  const feeder = await loadFeeder(user.sb, user.id, user.email);
-  if (!feeder.packages.some((p) => p.slug === LINGO_FEEDER_SLUG && p.owned)) {
-    throw new HttpError(403, "Lingo Feeder isn't on your account.");
+  let feeder = await loadFeeder(user.sb, user.id, user.email);
+  const has = (f: typeof feeder) => f.packages.some((p) => p.slug === LINGO_FEEDER_SLUG && p.owned);
+  if (!has(feeder)) {
+    const metaflow = await loadFeeder(user.sb, user.id, user.email, "metaflow");
+    if (!has(metaflow)) throw new HttpError(403, "Lingo Feeder isn't on your account.");
+    feeder = metaflow;
   }
   const { error } = await lfDb().rpc("ensure_seller", { p_user: user.id, p_name: feeder.user.name || null });
   if (error) throw new Error(`Lingo Feeder seller: ${error.message}`);

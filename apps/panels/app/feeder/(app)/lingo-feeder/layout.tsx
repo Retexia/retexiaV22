@@ -4,17 +4,22 @@ import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import { LfNav, LingoSwitch } from "@/components/feeder/lingo-feeder/common";
 import { home, lingoFeederContext } from "@/lib/feeder/lingo-feeder/data";
+import { currentBrand } from "@/lib/feeder/space";
 
-export const metadata = { title: "Lingo Feeder" };
+export async function generateMetadata() {
+  return { title: (await currentBrand()).lingo };
+}
 
 /** feeder.retexia.com/lingo-feeder: Lingo answers the seller's WhatsApp ad customers and takes their orders (paid package). */
 export default async function LingoFeederLayout({ children }: { children: ReactNode }) {
   const { feeder, pkg, ctx, error } = await lingoFeederContext("/lingo-feeder");
+  // "Lingo Feeder" on Feeder, "Lingo" on MetaFlow.
+  const name = feeder.brand.lingo;
   if (error) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Lingo Feeder" />
-        <Alert tone="danger" title="Lingo Feeder isn't ready yet">
+        <PageHeader title={name} />
+        <Alert tone="danger" title={`${name} isn't ready yet`}>
           The database said: {error}. Retexia needs to run migrations 0039 and 0040 and add &quot;lingo_feeder&quot; to Supabase → Settings → Data API → Exposed schemas.
         </Alert>
       </div>
@@ -23,14 +28,14 @@ export default async function LingoFeederLayout({ children }: { children: ReactN
   if (!pkg || !ctx) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Lingo Feeder" description={pkg?.tagline ?? "Lingo answers your WhatsApp ad customers and takes their orders, day and night."} />
+        <PageHeader title={name} description={pkg?.tagline ?? "Lingo answers your WhatsApp ad customers and takes their orders, day and night."} />
         <Card className="flex flex-col items-center gap-4 py-12 text-center">
           <span className="flex size-12 items-center justify-center rounded-full bg-surface-sunk text-ink-muted">
             <Lock aria-hidden size={22} strokeWidth={1.5} />
           </span>
-          <h2 className="type-h2 text-ink">Lingo Feeder is locked</h2>
+          <h2 className="type-h2 text-ink">{name} is locked</h2>
           <p className="max-w-md type-body text-ink-muted">
-            Customers who tap your Click-to-WhatsApp ads meet Lingo on your own number: the product photo and details, a warm greeting by name, answers in Sinhala, Singlish or English, and the order taken with simple buttons. LKR 5,900 a month, the first 7 days free.
+            Customers who tap your Click-to-WhatsApp ads meet Lingo on your own number: the product photo and details, a warm greeting by name, answers in Sinhala, Singlish or English, and the order taken with simple buttons. LKR 5,900 a month, the first 14 days free.
           </p>
           <Button href={feeder.buyUrl(pkg?.slug ?? "lingo-feeder")} target="_self">Start the free trial</Button>
         </Card>
@@ -44,7 +49,7 @@ export default async function LingoFeederLayout({ children }: { children: ReactN
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Lingo Feeder"
+        title={name}
         chips={
           <>
             <Badge tone={on ? "success" : "neutral"}>{on ? "Answering" : seller.status === "blocked" ? "On hold" : "Off"}</Badge>
@@ -79,7 +84,7 @@ export default async function LingoFeederLayout({ children }: { children: ReactN
       ) : !on && seller.status !== "blocked" ? (
         <Alert tone="warning" title="Lingo is off">New messages wait in Chats for you. Switch her on at the top when you&apos;re ready.</Alert>
       ) : null}
-      <LfNav call={h?.call ?? 0} toExport={h?.to_export ?? 0} />
+      <LfNav call={h?.call ?? 0} toExport={h?.to_export ?? 0} label={name} />
       {children}
     </div>
   );

@@ -132,7 +132,7 @@ export default async function ScaleOverview() {
       </div>
 
       {orders7 ? (
-        <Section title="WhatsApp orders from your ads" description="Confirmed Lingo Feeder orders in the last 7 days, matched to the ad the customer came from.">
+        <Section title="WhatsApp orders from your ads" description="Confirmed Lingo orders in the last 7 days, matched to the ad the customer came from.">
           <div className="grid gap-4 sm:grid-cols-3">
             <StatCard label="Orders" value={orders7.toLocaleString("en-US")} />
             <StatCard label="Ad spend per order" value={rs(t.d7.spend / orders7)} hint="All spend, last 7 days" />

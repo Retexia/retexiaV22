@@ -1,5 +1,9 @@
-/** Which product panel a host serves: post.retexia.com → "post", lingo.retexia.com → "lingo", feeder.retexia.com → "feeder". */
-export const PANELS = ["post", "lingo", "feeder", "plan"] as const;
+/**
+ * Which product panel a host serves: post.retexia.com → "post", lingo.retexia.com → "lingo",
+ * feeder.retexia.com → "feeder", metaflow.retexia.com → "metaflow" (Feeder's pages and tools under
+ * the MetaFlow brand, with the customer's own products: see lib/feeder/brand.ts).
+ */
+export const PANELS = ["post", "lingo", "feeder", "metaflow", "plan"] as const;
 export type Panel = (typeof PANELS)[number];
 
 export function panelForHost(host: string | null | undefined): Panel {
@@ -10,4 +14,7 @@ export function panelForHost(host: string | null | undefined): Panel {
   return fallback && (PANELS as readonly string[]).includes(fallback) ? (fallback as Panel) : "post";
 }
 
-export const PANEL_LABEL: Record<Panel, string> = { post: "Post", lingo: "Lingo", feeder: "Feeder", plan: "Plan" };
+export const PANEL_LABEL: Record<Panel, string> = { post: "Post", lingo: "Lingo", feeder: "Feeder", metaflow: "MetaFlow", plan: "Plan" };
+
+/** The app/ folder that serves a panel: MetaFlow is served from app/feeder. */
+export const panelRoute = (panel: Panel) => (panel === "metaflow" ? "feeder" : panel);

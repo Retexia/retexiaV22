@@ -1,12 +1,14 @@
 import "server-only";
 
 import { feederDb } from "../db";
+import { panelUrlFor } from "../space";
 import { gateway } from "./gateway";
 import type { AccountRow, LaunchRow } from "./types";
 
 /** feeder.retexia.com (links in WhatsApp messages). */
 export const feederUrl = () => (process.env.FEEDER_PANEL_URL || "https://feeder.retexia.com").replace(/\/+$/, "");
-export const launchLink = (ref: string) => `${feederUrl()}/autopublish/launches/${encodeURIComponent(ref)}`;
+/** The launch on the customer's own panel (metaflow.retexia.com for MetaFlow customers). */
+export const launchLink = async (ref: string, userId?: string) => `${userId ? await panelUrlFor(userId) : feederUrl()}/autopublish/launches/${encodeURIComponent(ref)}`;
 
 /** One line on the launch's timeline (and the audit trail). */
 export async function logEvent(e: { userId: string; ref: string | null; type: string; message: string; actor?: "system" | "customer" | "approver" | "admin" | "rule"; detail?: Record<string, unknown>; nodeId?: string | null }) {
@@ -39,11 +41,11 @@ export async function whatsapp(numbers: string[], text: string) {
  * SW-Notify: WhatsApp to the account's notify numbers (approvals go to the
  * approvers). At most one message per launch per 10 minutes, except approvals.
  */
-export async function notifyLaunch(launch: Pick<LaunchRow, "ref" | "last_notified_at" | "product_name">, account: Pick<AccountRow, "notify_whatsapp" | "approver_whatsapp">, kind: "approval" | "reminder" | "update", text: string) {
+export async function notifyLaunch(launch: Pick<LaunchRow, "ref" | "last_notified_at" | "product_name"> & { user_id?: string }, account: Pick<AccountRow, "notify_whatsapp" | "approver_whatsapp">, kind: "approval" | "reminder" | "update", text: string) {
   const to = kind === "update" ? account.notify_whatsapp : account.approver_whatsapp.length ? account.approver_whatsapp : account.notify_whatsapp;
   if (!to.length) return 0;
   if (kind === "update" && launch.last_notified_at && Date.now() - new Date(launch.last_notified_at).getTime() < 10 * 60_000) return 0;
-  const sent = await whatsapp(to, `${text}\n\n${launchLink(launch.ref)}`);
+  const sent = await whatsapp(to, `${text}\n\n${await launchLink(launch.ref, launch.user_id)}`);
   if (sent) await feederDb().from("ad_launches").update({ last_notified_at: new Date().toISOString() }).eq("ref", launch.ref);
   return sent;
 }

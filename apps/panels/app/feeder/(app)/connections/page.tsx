@@ -103,7 +103,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
             <p className="type-small text-ink-muted">WhatsApp settings can&apos;t load just now{lingo?.error ? ` (${lingo.error})` : ""}. Try again in a minute.</p>
           </Card>
         ) : (
-          <Locked title="WhatsApp Business number" tools={waTools} fallback="Lingo Feeder" buy={buyUrl} />
+          <Locked title="WhatsApp Business number" tools={waTools} fallback="Lingo" buy={buyUrl} />
         )}
       </section>
     </div>

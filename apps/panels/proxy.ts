@@ -1,7 +1,7 @@
 import { updateSession, withSessionCookies } from "@retexia/supabase/proxy";
 import { NextResponse, type NextRequest } from "next/server";
 import { webUrl } from "@/lib/env";
-import { panelForHost } from "@/lib/panel";
+import { panelForHost, panelRoute } from "@/lib/panel";
 
 const OWN_PATHS = /^\/(auth|api\/health|api\/post|api\/meta|api\/feeder|api\/plan|api\/push)(\/|$)/;
 const WEB_PATHS = /^\/(account|login|signup|forgot-password|reset-password|logout|pricing|contact)(\/|$)/;
@@ -9,7 +9,7 @@ const WEB_PATHS = /^\/(account|login|signup|forgot-password|reset-password|logou
 /**
  * One app, one subdomain per product: post.retexia.com is served from
  * app/post, lingo.retexia.com from app/lingo (internal rewrite, the URL stays
- * clean). Also refreshes the Retexia session; visitors without one here go
+ * clean); metaflow.retexia.com is served from app/feeder too. Also refreshes the Retexia session; visitors without one here go
  * through /auth/start (sign-in hand-off from retexia.com). Pages and actions
  * check the subscription again.
  */
@@ -63,7 +63,7 @@ export async function proxy(request: NextRequest) {
   if (/^\/support\/(start|end)\/?$/.test(pathname)) return response;
 
   const url = request.nextUrl.clone();
-  url.pathname = `/${panel}${pathname === "/" ? "" : pathname}`;
+  url.pathname = `/${panelRoute(panel)}${pathname === "/" ? "" : pathname}`;
   const rewritten = NextResponse.rewrite(url, { request: { headers: request.headers } });
   return withSessionCookies(response, rewritten);
 }

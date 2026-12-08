@@ -6,9 +6,11 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { ACCESS_STATUSES, actingUser, opensPanel } from "../customer";
 import { webUrl } from "../env";
+import { BRANDS, type Space } from "./brand";
+import { currentSpace, spaceSlug } from "./space";
 import { toolFor } from "./tools";
 
-export const feederSlug = () => process.env.FEEDER_PRODUCT_SLUG || "feeder";
+export const feederSlug = () => spaceSlug("feeder");
 
 export type FeederPackage = {
   id: string;
@@ -34,20 +36,22 @@ export type FeederBundle = { id: string; slug: string; name: string; tagline: st
  * Feeder is one panel with several packages: every package is listed, the ones
  * the customer bought are open, the rest are locked. Access is per package,
  * from the customer's own orders (RLS: their own only). Cached per request.
+ * On metaflow.retexia.com the same panel shows MetaFlow's packages (lib/feeder/brand.ts).
  */
 export const getFeeder = cache(async () => {
   // The customer's own session (RLS), or the customer a Retexia admin opened in support mode.
   const { userId, email, sb } = await actingUser();
   if (!userId) return null;
-  return loadFeeder(sb, userId, email);
+  return loadFeeder(sb, userId, email, await currentSpace());
 });
 
 /**
  * The same as getFeeder() for any Supabase client that acts as the person (their cookie session in
  * the panels, their access token in the app's /api/app routes). One rule for both.
  */
-export async function loadFeeder(supabase: SupabaseClient<Database>, userId: string, email: string | null) {
-  const { data: product } = await supabase.from("products").select("id, name, page_slug").eq("slug", feederSlug()).maybeSingle();
+export async function loadFeeder(supabase: SupabaseClient<Database>, userId: string, email: string | null, space: Space = "feeder") {
+  const brand = BRANDS[space];
+  const { data: product } = await supabase.from("products").select("id, name, page_slug").eq("slug", spaceSlug(space)).maybeSingle();
   const [{ data: profile }, { data: packages }, { data: orders }] = await Promise.all([
     supabase.from("profiles").select("full_name, email").eq("id", userId).maybeSingle(),
     product ? supabase.from("packages").select("id, slug, name, tagline, sort_order, is_active, is_visible, price_monthly, price_yearly, setup_fee, includes").eq("product_id", product.id).order("sort_order") : { data: [] },
@@ -87,16 +91,18 @@ export async function loadFeeder(supabase: SupabaseClient<Database>, userId: str
   const shown = hasBulk ? list.filter((p) => p.owned || !isBulk(p.slug)) : list;
   return {
     user: { id: userId, email: profile?.email ?? email ?? "", name: profile?.full_name ?? "" },
-    productName: product?.name ?? "Retexia Feeder",
+    productName: product?.name ?? brand.full,
+    /** Feeder or MetaFlow: names, and whether products are the customer's own. */
+    brand,
     /** Where a locked package is bought on retexia.com (web panel only: the app never links to it). */
-    buyUrl: (slug: string) => `${webUrl()}/${product?.page_slug || feederSlug()}/get-started?package=${encodeURIComponent(slug)}`,
+    buyUrl: (slug: string) => `${webUrl()}/${product?.page_slug || spaceSlug(space)}/get-started?package=${encodeURIComponent(slug)}`,
     packages: shown,
     bundles,
   };
 }
 export type Feeder = Awaited<ReturnType<typeof loadFeeder>>;
 
-/** For pages: signed in and owns at least one Feeder package, or redirect. */
+/** For pages: signed in and owns at least one Feeder (or MetaFlow) package, or redirect. */
 export async function requireFeederPage(path = "/") {
   const feeder = await getFeeder();
   if (!feeder) redirect(`/auth/start?next=${encodeURIComponent(path)}`);

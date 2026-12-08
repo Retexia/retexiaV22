@@ -1,8 +1,11 @@
 import { notFound } from "next/navigation";
 import { ChatView } from "@/components/feeder/lingo-feeder/chat-view";
 import { chat, lingoFeederContext, products } from "@/lib/feeder/lingo-feeder/data";
+import { currentBrand } from "@/lib/feeder/space";
 
-export const metadata = { title: "Chat · Lingo Feeder" };
+export async function generateMetadata() {
+  return { title: `Chat · ${(await currentBrand()).lingo}` };
+}
 
 export default async function ChatPage({ params }: { params: Promise<{ phone: string }> }) {
   const { phone } = await params;

@@ -1,8 +1,11 @@
 import { TryLingo } from "@/components/feeder/lingo-feeder/try-lingo";
 import { lingoFeederContext, products } from "@/lib/feeder/lingo-feeder/data";
 import { engineReady } from "@/lib/feeder/lingo-feeder/engine";
+import { currentBrand } from "@/lib/feeder/space";
 
-export const metadata = { title: "Try Lingo · Lingo Feeder" };
+export async function generateMetadata() {
+  return { title: `Try Lingo · ${(await currentBrand()).lingo}` };
+}
 
 export default async function TryPage() {
   const { ctx } = await lingoFeederContext("/lingo-feeder/try");

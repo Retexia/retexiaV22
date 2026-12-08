@@ -64,7 +64,7 @@ export function BusinessDetails({ initial, adsOnly }: { initial: Details; adsOnl
       </Card>
       {adsOnly !== null ? (
         <Card className="flex flex-col gap-3">
-          <h2 className="type-h3 text-ink">Lingo Feeder</h2>
+          <h2 className="type-h3 text-ink">Lingo</h2>
           <Switch checked={ads} onCheckedChange={setAds} label="Answer only customers from my ads" description="Off = Lingo also answers people who message you without an ad." />
         </Card>
       ) : null}

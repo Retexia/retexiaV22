@@ -13,7 +13,7 @@ export type MyItem = CatalogItem & { form_names: string[]; my_price: number | nu
 const money = (n: number) => `LKR ${n.toLocaleString("en-US")}`;
 
 /** Chips for form names: type a name and press Enter (or comma). */
-function FormNames({ value, onChange, error }: { value: string[]; onChange: (v: string[]) => void; error?: string }) {
+export function FormNames({ value, onChange, error, placeholder = "e.g. Diabetic Care 1340 - Copy" }: { value: string[]; onChange: (v: string[]) => void; error?: string; placeholder?: string }) {
   const [draft, setDraft] = useState("");
   const add = () => {
     const parts = draft.split(",").map((s) => s.trim()).filter(Boolean);
@@ -45,7 +45,7 @@ function FormNames({ value, onChange, error }: { value: string[]; onChange: (v: 
         <div className="flex gap-2">
           <Input
             value={draft}
-            placeholder="e.g. Diabetic Care 1340 - Copy"
+            placeholder={placeholder}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === ",") {

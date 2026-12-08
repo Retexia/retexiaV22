@@ -4,8 +4,11 @@ import Link from "next/link";
 import { StatusBadge } from "@/components/feeder/lingo-feeder/common";
 import { chats, home, lingoFeederContext } from "@/lib/feeder/lingo-feeder/data";
 import { STATUS, STATUS_ORDER, showPhone, statusOf, timeAgo } from "@/lib/feeder/lingo-feeder/labels";
+import { currentBrand } from "@/lib/feeder/space";
 
-export const metadata = { title: "Chats · Lingo Feeder" };
+export async function generateMetadata() {
+  return { title: `Chats · ${(await currentBrand()).lingo}` };
+}
 
 export default async function ChatsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   const { ctx } = await lingoFeederContext("/lingo-feeder/chats");

@@ -177,6 +177,7 @@ Prices are DB values (seed and migrations) and editable in admin. The Feeder pro
 | 0039, 0040, 0042, 0043 | Lingo Feeder (see §11) |
 | 0059 | Bulk create reads Facebook Instant Form leads itself: `feeder.lead_pulls` remembers up to which lead each form was put into a courier file (position only, no lead data) |
 | 0060 | Feeder for now: every package free for 14 days (one trial per customer per package), All tools lists Scale, and no payment step (`products.pay_online` off for Feeder; trial reminders/end say the team gets in touch). Admin → Products → "Customers pay right after the form" turns payment back on |
+| 0061 | MetaFlow (metaflow.retexia.com): the Feeder tools for any business, same engine on a second host (`proxy.ts` maps the host to the Feeder pages; `lib/feeder/brand.ts` names it). Product `metaflow` (hidden until set live) with the same 6 packages, 14 days free. `feeder.customers.spaces` says which brand(s) an account uses; `bulk_columns` is the seller's own courier file layout (MetaFlow only, Feeder keeps the standard file). Sellers add their own products: `owner_id` on `feeder.products` / `lingo_feeder.products`, ids from 1,000,000 (`feeder.own_product_id`), saved through `feeder.save_own_product`; own products never show in the shared catalogue |
 
 **Scheduled jobs (pg_cron):**
 - `retexia-post-publish-tick` (every minute), `retexia-post-batch-tick` (5 min), `retexia-post-expire`, `retexia-post-meta-cleanup`

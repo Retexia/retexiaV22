@@ -6,16 +6,20 @@ import { ShopLink } from "@/components/feeder/shop-link";
 import { shopUrl } from "@/lib/env";
 import { requireFeederPage } from "@/lib/feeder/access";
 import { isSetUp } from "@/lib/feeder/data";
+import { currentBrand } from "@/lib/feeder/space";
 
-export const metadata = { title: "Feeder" };
+export async function generateMetadata() {
+  return { title: (await currentBrand()).name };
+}
 
 export default async function FeederHome() {
-  const { productName, packages, buyUrl, user } = await requireFeederPage("/");
-  if (!(await isSetUp(user.id))) redirect("/setup");
+  const { productName, packages, buyUrl, user, brand } = await requireFeederPage("/");
+  if (!(await isSetUp(user.id, brand.space))) redirect("/setup");
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={productName} description="Your packages are open. The others are locked until you add them to your account." />
-      <ShopLink url={shopUrl(user.id)} />
+      {/* The shop page shows Feeder's products: Feeder only. */}
+      {brand.ownProducts ? null : <ShopLink url={shopUrl(user.id)} />}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {packages.map((p) => (
           <Card key={p.id} className={`flex flex-col gap-3 ${p.owned ? "" : "opacity-60 grayscale"}`}>

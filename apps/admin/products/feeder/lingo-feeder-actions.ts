@@ -126,7 +126,8 @@ export async function importLfCatalog(form: FormData): Promise<ActionResult> {
     const out = new Map<number, Record<string, unknown>>();
     for (const r of rows) {
       const id = Number(r.product_id_feeder ?? r.product_id);
-      if (!Number.isInteger(id) || id <= 0 || !clean(r.product_name)) continue;
+      // Feeder's catalogue only: IDs from 1,000,000 are MetaFlow customers' own products (0061).
+      if (!Number.isInteger(id) || id <= 0 || id >= 1_000_000 || !clean(r.product_name)) continue;
       const long = clean(r.long_description)
         .replace(/^(.*(?:💰|මිල|Price).*?)(?:Rs\.?|රු\.?)\s*[\d,]+(?:\.\d+)?/m, "$1Rs. {price}")
         .replace(/^(.*(?:🚚|Delivery).*?)(?:Rs\.?|රු\.?)\s*[\d,]+(?:\.\d+)?/m, "$1Rs. {delivery_fee}");
@@ -155,7 +156,7 @@ export async function checkLfPhotos(): Promise<ActionResult> {
   return run(async () => {
     const staff = await requireRole("manageCustomers");
     const db = lf();
-    const { data } = await db.from("products").select("product_id, name, picture_url").not("picture_url", "is", null);
+    const { data } = await db.from("products").select("product_id, name, picture_url").not("picture_url", "is", null).lt("product_id", 1_000_000);
     const broken: { product_id: number; name: string; picture_url: string }[] = [];
     await Promise.all((data ?? []).map(async (p) => {
       try {

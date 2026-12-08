@@ -10,15 +10,17 @@ import { toolFor } from "@/lib/feeder/tools";
 const icon = (C: typeof LayoutDashboard) => <C aria-hidden size={18} strokeWidth={1.5} />;
 const TOOL_ICON = { "bulk-import": FileSpreadsheet, "bulk-import-v2": FileStack, autopublish: Megaphone, "auto-comment": MessageCircleReply, "lingo-feeder": MessageCircle, scale: TrendingUp } as const;
 
-/** Every Feeder package in the menu; packages not bought are greyed out with a lock. */
+/** Every Feeder (or MetaFlow) package in the menu; packages not bought are greyed out with a lock. */
 export function FeederShell({
   children,
+  brand,
   packages,
   webUrl,
   email,
   trial,
 }: {
   children: ReactNode;
+  brand: { name: string; space: string };
   packages: { slug: string; name: string; owned: boolean }[];
   webUrl: string;
   email: string;
@@ -47,8 +49,8 @@ export function FeederShell({
       brand={
         <span className="flex items-center gap-2">
           <span className="font-display text-[20px] text-brand">Retexia</span>
-          <span className="rounded-sm px-1.5 py-0.5 type-caption" style={{ color: "var(--product-feeder, var(--rx-brand))", background: "var(--product-feeder-soft, var(--rx-brand-soft))" }}>
-            Feeder
+          <span className="rounded-sm px-1.5 py-0.5 type-caption" style={{ color: `var(--product-${brand.space}, var(--rx-brand))`, background: `var(--product-${brand.space}-soft, var(--rx-brand-soft))` }}>
+            {brand.name}
           </span>
         </span>
       }

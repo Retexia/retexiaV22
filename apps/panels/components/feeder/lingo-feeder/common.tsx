@@ -36,11 +36,11 @@ const TABS = [
 ];
 
 /** Lingo Feeder's own tabs. */
-export function LfNav({ call, toExport }: { call: number; toExport: number }) {
+export function LfNav({ call, toExport, label = "Lingo Feeder" }: { call: number; toExport: number; label?: string }) {
   const path = usePathname().replace(/^\/feeder/, "");
   return (
     <LinkTabs
-      label="Lingo Feeder"
+      label={label}
       items={TABS.map((t) => ({
         href: t.href,
         label: t.label,

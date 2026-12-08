@@ -58,7 +58,7 @@ export function TryLingo({ products, initial, ready }: { products: { id: number;
         <div className="flex max-h-[65vh] flex-1 flex-col gap-3 overflow-y-auto bg-surface-sunk p-4">
           {!items.length ? (
             <p className="m-auto max-w-sm text-center type-small text-ink-muted">
-              Chat as a customer who tapped your ad. Lingo answers exactly as on WhatsApp: tap her buttons, write in Sinhala, Singlish or English. No order goes to Feeder.
+              Chat as a customer who tapped your ad. Lingo answers exactly as on WhatsApp: tap her buttons, write in Sinhala, Singlish or English. No real order is made.
             </p>
           ) : null}
           {items.map((it, i) => {

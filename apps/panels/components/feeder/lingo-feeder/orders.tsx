@@ -49,7 +49,8 @@ function EditOrder({ o, onClose }: { o: Order; onClose: () => void }) {
   );
 }
 
-export function OrdersView({ view, orders, newCount }: { view: string; orders: Order[]; newCount: number }) {
+/** own: MetaFlow (the file comes out in the customer's own columns, for their courier). */
+export function OrdersView({ view, orders, newCount, own = false }: { view: string; orders: Order[]; newCount: number; own?: boolean }) {
   const router = useRouter();
   const { pending, go } = useAction();
   const [edit, setEdit] = useState<Order | null>(null);
@@ -69,7 +70,7 @@ export function OrdersView({ view, orders, newCount }: { view: string; orders: O
       const a = Object.assign(document.createElement("a"), { href: url, download: name });
       a.click();
       URL.revokeObjectURL(url);
-      toast.success(`${res.headers.get("x-lingo-orders") ?? ""} orders downloaded. Upload the file in Feeder → Bulk create.`);
+      toast.success(`${res.headers.get("x-lingo-orders") ?? ""} orders downloaded. ${own ? "Send the file to your courier." : "Upload the file in Feeder → Bulk create."}`);
       router.refresh();
     } finally {
       setBusy(false);
@@ -81,7 +82,11 @@ export function OrdersView({ view, orders, newCount }: { view: string; orders: O
       <Card className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <p className="type-label text-ink">{newCount} new order{newCount === 1 ? "" : "s"} for the courier</p>
-          <p className="type-small text-ink-muted">Download them as Feeder&apos;s courier file, then upload it in Feeder → Bulk create. Each order goes in one file only.</p>
+          <p className="type-small text-ink-muted">
+            {own
+              ? "Download them as your courier file, in the columns you chose in Bulk create. Each order goes in one file only."
+              : "Download them as Feeder's courier file, then upload it in Feeder → Bulk create. Each order goes in one file only."}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button onClick={download} disabled={busy || !newCount}>

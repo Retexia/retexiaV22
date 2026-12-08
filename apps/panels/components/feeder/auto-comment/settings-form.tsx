@@ -23,7 +23,7 @@ export function SettingsForm({ initial }: { initial: CommentSettings }) {
     <div className="flex flex-col gap-6">
       <Section
         title="What it does"
-        description="With AI on, it reads every comment with your products (price, what it's for, how to use, from Lingo Feeder's product details) and your business details, answers in the customer's language (Sinhala first), and sends them to Lingo on WhatsApp to order."
+        description="With AI on, it reads every comment with your products (price, what it's for, how to use, from your products' details) and your business details, answers in the customer's language (Sinhala first), and sends them to Lingo on WhatsApp to order."
         aside={<Switch checked={s.ai_on} onCheckedChange={(v) => set("ai_on", v)} label="Use AI" />}
       >
         <div className="grid gap-3 sm:grid-cols-3">

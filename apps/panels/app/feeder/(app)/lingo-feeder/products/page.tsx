@@ -1,11 +1,14 @@
 import { ProductsView } from "@/components/feeder/lingo-feeder/products";
 import { ads, lingoFeederContext, products } from "@/lib/feeder/lingo-feeder/data";
+import { currentBrand } from "@/lib/feeder/space";
 
-export const metadata = { title: "Products · Lingo Feeder" };
+export async function generateMetadata() {
+  return { title: `Products · ${(await currentBrand()).lingo}` };
+}
 
 export default async function ProductsPage() {
-  const { ctx } = await lingoFeederContext("/lingo-feeder/products");
+  const { ctx, feeder } = await lingoFeederContext("/lingo-feeder/products");
   if (!ctx) return null;
   const [list, adList] = await Promise.all([products(ctx.userId), ads(ctx.userId)]);
-  return <ProductsView products={list} ads={adList} />;
+  return <ProductsView products={list} ads={adList} own={feeder.brand.ownProducts} />;
 }

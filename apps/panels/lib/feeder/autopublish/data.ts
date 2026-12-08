@@ -91,16 +91,19 @@ const plain = (t: string | null) => t?.replace(/\*([^*\n]+)\*/g, "$1").replace(/
 /**
  * The customer's Feeder products with their form names and selling price (launch screen), and what
  * Lingo Feeder knows about each (lingo_feeder.products, same product IDs) for the ad text:
- * details = the full description, about = the short description.
+ * details = the product's own ad text (MetaFlow, 0061), else the full description; about = the
+ * short description.
  */
 export async function launchProducts(userId: string) {
   const { products } = await mySetup(userId);
   const facts = new Map<number, { details: string | null; about: string | null }>();
   if (products.length) {
     try {
-      const { data } = await lfDb().from("products").select("product_id, short_description, long_description").in("product_id", products.map((p) => p.product_id));
-      for (const r of (data ?? []) as { product_id: number; short_description: string | null; long_description: string | null }[]) {
-        facts.set(r.product_id, { details: plain(r.long_description), about: plain(r.short_description) });
+      const ids = products.map((p) => p.product_id);
+      const { data, error } = await lfDb().from("products").select("*").in("product_id", ids);
+      if (error) throw error;
+      for (const r of (data ?? []) as { product_id: number; short_description: string | null; long_description: string | null; ad_text?: string | null }[]) {
+        facts.set(r.product_id, { details: plain(r.ad_text ?? null) ?? plain(r.long_description), about: plain(r.short_description) });
       }
     } catch {
       // Lingo Feeder's schema isn't exposed: the template's text is used as it is.

@@ -546,6 +546,15 @@ async function auth(req, url, body, claims) {
       sendEmail("invite", email, u.id, url.searchParams.get("redirect_to"));
       return { status: 200, body: await userJson(u) };
     }
+    // Panel sign-in handoff: a one-time link made on the server (no email sent).
+    if (path === "/admin/generate_link" && method === "POST") {
+      const u = await getUserByEmail(String(body.email ?? ""));
+      if (!u) return authErr(404, "user_not_found", "User not found");
+      const type = String(body.type ?? "magiclink");
+      const tokenHash = randomBytes(12).toString("hex");
+      emailTokens.set(tokenHash, { userId: u.id, type });
+      return { status: 200, body: { ...(await userJson(u)), action_link: "", email_otp: "", hashed_token: tokenHash, redirect_to: "", verification_type: type } };
+    }
     const fa = path.match(/^\/admin\/users\/([0-9a-f-]{36})\/factors(?:\/([0-9a-f-]{36}))?$/);
     if (fa && method === "GET") return { status: 200, body: await factorsOf(fa[1]) };
     if (fa && method === "DELETE" && fa[2]) {

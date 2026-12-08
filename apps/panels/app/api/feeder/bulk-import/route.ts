@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getFeeder } from "@/lib/feeder/access";
-import { productsForWorker } from "@/lib/feeder/data";
+import { colomboDate, rewriteCsv } from "@/lib/feeder/courier";
+import { courierProducts, mySetup, productsForWorker } from "@/lib/feeder/data";
 import { pullLeads, savePulls, type Pulled } from "@/lib/feeder/bulk/facebook";
 import { isWindow } from "@/lib/feeder/bulk/leads-csv";
 import { toolFor } from "@/lib/feeder/tools";
@@ -19,6 +20,9 @@ import { toolFor } from "@/lib/feeder/tools";
  * ("new" | "1" | "3" | "7"): Retexia reads those forms' leads from Facebook itself and
  * sends them as Leads Center CSVs. Only after the courier file comes back does it remember
  * the newest lead of each form (feeder.lead_pulls), so the next build takes only new ones.
+ *
+ * MetaFlow (metaflow.retexia.com): the worker gets only the customer's own products (item_code =
+ * their SKU), and the file it sends back is rewritten into their own columns (bulk_columns).
  */
 export const maxDuration = 180;
 const MAX_FORMS = 200;
@@ -48,6 +52,9 @@ export async function POST(request: NextRequest) {
   const feeder = await getFeeder();
   if (!feeder) return fail(401, "Please sign in again.");
   if (!feeder.packages.some((p) => p.owned && toolFor(p.slug) === "bulk-import-v2")) return fail(403, "Bulk create isn't part of your packages.");
+  const { brand } = feeder;
+  // The worker's fixes say "feeder.retexia.com → My products": on MetaFlow it's here.
+  const here = (t: string) => (brand.ownProducts ? t.replace(/feeder\.retexia\.com/g, brand.host) : t);
 
   const url = process.env.FEEDER_N8N_URL?.trim();
   if (!url) return fail(503, "Bulk import is being set up. Please try again later.");
@@ -96,10 +103,12 @@ export async function POST(request: NextRequest) {
   if (links.length) out.append("crm_links", JSON.stringify(links));
   // The customer's products (Supabase "feeder"): every Feeder product with their form names and prices.
   // Without it (schema not exposed yet) the worker falls back to its Products Google Sheet.
-  const products = await productsForWorker(feeder.user.id).catch((e) => {
+  // MetaFlow: only their own products, never the sheet (it holds Feeder's).
+  const products = await productsForWorker(feeder.user.id, brand.space).catch((e) => {
     console.error("[feeder] products", e);
     return null;
   });
+  if (brand.ownProducts && !products?.length) return json({ ok: false, problems: ["Add your products first (My products), with the names of your lead forms for each."] }, 422);
   if (products?.length) out.append("products", JSON.stringify(products));
 
   let res: Response;
@@ -120,12 +129,18 @@ export async function POST(request: NextRequest) {
     // The courier file is made: these leads are done (the next "new" build starts after them).
     await savePulls(feeder.user.id, pulled.files).catch((e) => console.error("[feeder] lead pulls", e));
     const name = /filename="?([^";]+)"?/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "orders.csv";
-    return new NextResponse(res.body, {
+    // MetaFlow: the file in the customer's own columns (unchanged when they kept the standard ones).
+    let body: BodyInit | null = res.body;
+    if (brand.ownProducts) {
+      const [setup, list] = await Promise.all([mySetup(feeder.user.id), courierProducts(feeder.user.id)]);
+      body = rewriteCsv(await res.text(), setup.customer?.bulk_columns ?? null, list, colomboDate());
+    }
+    return new NextResponse(body, {
       headers: {
         "content-type": "text/csv; charset=utf-8",
         "content-disposition": `attachment; filename="${name.replace(/"/g, "")}"`,
         "x-feeder-orders": res.headers.get("x-feeder-orders") ?? "",
-        "x-feeder-summary": res.headers.get("x-feeder-summary") ?? "",
+        "x-feeder-summary": here(res.headers.get("x-feeder-summary") ?? ""),
         "x-feeder-facebook": formIds.length ? encodeURIComponent(JSON.stringify({ leads: pulled.leads, forms: pulled.files.length, problems: pulled.problems.slice(0, 10) })) : "",
         "cache-control": "no-store",
       },
@@ -133,7 +148,7 @@ export async function POST(request: NextRequest) {
   }
   const answer = (await res.json().catch(() => null)) as { ok?: boolean; problems?: unknown } | null;
   if (answer && Array.isArray(answer.problems) && answer.problems.length) {
-    return json({ ok: false, problems: [...answer.problems.map((p) => plain(String(p))).filter(Boolean), ...pulled.problems] }, 422);
+    return json({ ok: false, problems: [...answer.problems.map((p) => here(plain(String(p)))).filter(Boolean), ...pulled.problems] }, 422);
   }
   if (res.status === 404) return fail(502, "Bulk import is being set up (the worker isn't switched on). Please try again later.");
   return fail(502, `The Feeder worker couldn't build the file (${res.status}). Please try again.`);

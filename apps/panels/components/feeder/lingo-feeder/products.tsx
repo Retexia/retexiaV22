@@ -10,7 +10,7 @@ import { useAction } from "./common";
 
 const fill = (s: string, p: Product) => s.replace(/\{price\}/g, p.price.toLocaleString("en-US")).replace(/\{delivery_fee\}/g, p.delivery_fee.toLocaleString("en-US")).replace(/\{total\}/g, p.total.toLocaleString("en-US"));
 
-function ProductRow({ p }: { p: Product }) {
+function ProductRow({ p, own }: { p: Product; own: boolean }) {
   const [open, setOpen] = useState(false);
   const [price, setPrice] = useState(p.own_price ? String(p.own_price) : "");
   const { pending, go } = useAction();
@@ -39,7 +39,7 @@ function ProductRow({ p }: { p: Product }) {
             onSubmit={(e) => { e.preventDefault(); void go(() => setProduct({ product_id: p.id, enabled: p.enabled, price: price || null })); }}
           >
             <label className="flex flex-col gap-1 type-small text-ink">
-              Your selling price (empty = Feeder price)
+              {own ? "Lingo's price (empty = the price in My products)" : "Your selling price (empty = Feeder price)"}
               <Input value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" placeholder={String(p.price)} className="w-40" />
             </label>
             <Button type="submit" size="sm" variant="secondary" disabled={pending}>Save price</Button>
@@ -56,7 +56,8 @@ function ProductRow({ p }: { p: Product }) {
   );
 }
 
-export function ProductsView({ products, ads }: { products: Product[]; ads: Ad[] }) {
+/** own: MetaFlow, the customer's own products (edited in My products); otherwise Feeder's shared list. */
+export function ProductsView({ products, ads, own = false }: { products: Product[]; ads: Ad[]; own?: boolean }) {
   const [q, setQ] = useState("");
   const [only, setOnly] = useState<"all" | "on" | "off">("all");
   const { pending, go } = useAction();
@@ -73,7 +74,15 @@ export function ProductsView({ products, ads }: { products: Product[]; ads: Ad[]
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="type-h3 text-ink">Products Lingo sells</h2>
-            <p className="type-small text-ink-muted">Every Feeder product, with its photo, description, how to use and precautions. Switch off what you don&apos;t sell, or set your own price.</p>
+            <p className="type-small text-ink-muted">
+              {own ? (
+                <>
+                  Your products from <a href="/products" className="text-brand underline-offset-2 hover:underline">My products</a>, with their photos, descriptions and questions. Switch off what Lingo shouldn&apos;t offer; change a product in My products.
+                </>
+              ) : (
+                "Every Feeder product, with its photo, description, how to use and precautions. Switch off what you don't sell, or set your own price."
+              )}
+            </p>
           </div>
           <Badge tone="neutral">{products.filter((p) => p.enabled).length} on</Badge>
         </div>
@@ -85,7 +94,7 @@ export function ProductsView({ products, ads }: { products: Product[]; ads: Ad[]
           <Select value={only} onChange={(e) => setOnly(e.target.value as typeof only)} aria-label="Show" options={[{ value: "all", label: "All" }, { value: "on", label: "On" }, { value: "off", label: "Off" }]} className="w-28" />
         </div>
         {shown.length ? (
-          <ul className="flex flex-col divide-y divide-line">{shown.map((p) => <ProductRow key={p.id} p={p} />)}</ul>
+          <ul className="flex flex-col divide-y divide-line">{shown.map((p) => <ProductRow key={p.id} p={p} own={own} />)}</ul>
         ) : (
           <EmptyState title="No products match">Try another word.</EmptyState>
         )}

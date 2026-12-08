@@ -69,8 +69,8 @@ export async function FeederLingoFeederTab({ staff }: HubTabContext) {
     db.rpc("admin_profit", { p_month: null }),
     db.rpc("admin_profit", { p_month: prev.toISOString().slice(0, 10) }),
     db.from("model_prices").select("*").order("provider").order("model"),
-    db.from("products").select("product_id", { count: "exact", head: true }),
-    db.from("products").select("product_id", { count: "exact", head: true }).not("picture_url", "is", null),
+    db.from("products").select("product_id", { count: "exact", head: true }).lt("product_id", 1_000_000),
+    db.from("products").select("product_id", { count: "exact", head: true }).not("picture_url", "is", null).lt("product_id", 1_000_000),
   ]);
   if (error || !now) {
     return (
