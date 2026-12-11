@@ -4,6 +4,7 @@ import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import { LfNav, LingoSwitch } from "@/components/feeder/lingo-feeder/common";
 import { home, lingoFeederContext } from "@/lib/feeder/lingo-feeder/data";
+import { explainNumberProblem } from "@/lib/feeder/lingo-feeder/number-problem";
 import { currentBrand } from "@/lib/feeder/space";
 
 export async function generateMetadata() {
@@ -72,9 +73,7 @@ export default async function LingoFeederLayout({ children }: { children: ReactN
           {number.problem ?? "Lingo has stopped. Pause your click-to-WhatsApp ads to this number and request a review in Meta."}
         </Alert>
       ) : number.status === "problem" ? (
-        <Alert tone="danger" title="Your WhatsApp number has a problem" action={<Button href="/connections#whatsapp" size="sm" variant="secondary">Fix it</Button>}>
-          {number.problem ?? "WhatsApp didn't answer the last check."}
-        </Alert>
+        <NumberProblemAlert problem={number.problem} />
       ) : number.warning ? (
         <Alert tone="warning" title="WhatsApp has limited your number">{number.warning}</Alert>
       ) : number.status === "pending" ? (
@@ -87,5 +86,22 @@ export default async function LingoFeederLayout({ children }: { children: ReactN
       <LfNav call={h?.call ?? 0} toExport={h?.to_export ?? 0} label={name} />
       {children}
     </div>
+  );
+}
+
+function NumberProblemAlert({ problem }: { problem: string | null }) {
+  const p = explainNumberProblem(problem);
+  return (
+    <Alert
+      tone="danger"
+      title={p.title}
+      action={
+        <Button href={p.href} size="sm" variant="secondary">
+          {p.action}
+        </Button>
+      }
+    >
+      {p.text}
+    </Alert>
   );
 }

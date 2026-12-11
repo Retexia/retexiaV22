@@ -6,6 +6,7 @@ import { AccessError, dbMessage, run, type ActionResult } from "@/lib/action";
 import { lingoFeederActor } from "@/lib/feeder/lingo-feeder/data";
 import { lfDb } from "@/lib/feeder/lingo-feeder/db";
 import { engine } from "@/lib/feeder/lingo-feeder/engine";
+import { explainNumberProblem } from "@/lib/feeder/lingo-feeder/number-problem";
 import * as ops from "@/lib/feeder/lingo-feeder/ops";
 
 const done = <T,>(message: string, data?: T): ActionResult<T> => {
@@ -96,7 +97,10 @@ export async function checkNumber() {
     const state = (saved as { state?: string } | null)?.state;
     if (state === "blocked")
       return { ok: false, message: "WhatsApp has blocked this number or its business, so Lingo can't use it. Open Business Support Home in Meta to see why and request a review." };
-    if (!a.ok) return { ok: false, message: `WhatsApp said: ${a.error ?? "no answer"}. Check the token and the Phone number ID.` };
+    if (!a.ok) {
+      const p = explainNumberProblem(a.error);
+      return { ok: false, message: p.kind === "other" ? `WhatsApp said: ${a.error ?? "no answer"}. Check the token and the Phone number ID.` : `${p.title}. ${p.text}` };
+    }
     const apps = a.apps ?? [];
     const extra =
       a.subscribed === false
