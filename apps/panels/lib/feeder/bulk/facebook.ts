@@ -145,11 +145,14 @@ export async function checkLeads(userId: string, window: LeadWindow, now = new D
   };
 }
 
-export type PulledFile = { file: File; form: LeadForm; leads: GraphLead[]; before: Pull | undefined; more: boolean };
+export type PulledFile = { file: File; form: LeadForm; leads: GraphLead[]; before: Pull | undefined; more: boolean; item_code: string | null };
 export type Pulled = { files: PulledFile[]; problems: string[]; leads: number };
 
-/** The chosen forms' leads, one Leads Center CSV per form (forms not on the seller's Pages are ignored). */
-export async function pullLeads(userId: string, formIds: string[], window: LeadWindow, now = new Date()): Promise<Pulled> {
+/**
+ * The chosen forms' leads, one Leads Center CSV per form (forms not on the seller's Pages are ignored).
+ * `codeOf` = the item code of the product Retexia already knows a form is for (bulk/resolve.ts).
+ */
+export async function pullLeads(userId: string, formIds: string[], window: LeadWindow, now = new Date(), codeOf?: (form: LeadForm, leads: GraphLead[]) => string | null): Promise<Pulled> {
   const { pages, problem } = await leadPages(userId);
   if (!pages.length) return { files: [], problems: [problem ?? "No Facebook Page connected."], leads: 0 };
   const [lists, pulls] = await Promise.all([Promise.all(pages.map(formsOf)), pullsOf(userId)]);
@@ -168,8 +171,9 @@ export async function pullLeads(userId: string, formIds: string[], window: LeadW
     // Facebook gives the newest leads first: past the limit, the oldest of this period are left out.
     else if (r.more) problems.push(`${f.name}: over ${MAX_LEADS.toLocaleString()} leads in this period. The newest ${MAX_LEADS.toLocaleString()} are in this file; download the older ones from Leads Center.`);
     if (!leads.length) continue;
-    const csv = leadsCsv(f.name, f.id, leads);
-    files.push({ file: new File([csv], leadsFileName(f.name, now), { type: "text/csv" }), form: f, leads, before: pull, more: r.more });
+    const code = codeOf?.(f, leads) ?? null;
+    const csv = leadsCsv(f.name, f.id, leads, code);
+    files.push({ file: new File([csv], leadsFileName(f.name, now), { type: "text/csv" }), form: f, leads, before: pull, more: r.more, item_code: code });
   }
   return { files, problems, leads: files.reduce((s, x) => s + x.leads.length, 0) };
 }

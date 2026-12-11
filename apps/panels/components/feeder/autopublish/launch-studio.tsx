@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { cancelUpload, completeUpload, createUpload, diagnoseUpload, submitLaunch } from "@/app/feeder/(app)/autopublish/actions";
 import { clearDraft, saveDraft } from "@/app/feeder/(app)/drafts/actions";
+import { ProductPicker } from "@/components/feeder/product-picker";
 import {
   applyOverrides,
   compile,
@@ -30,7 +31,7 @@ import { r2Upload } from "@/lib/storage/r2-upload";
 import { resumableUpload, UploadError, uploadErrorMessage, type ResumableUpload } from "@/lib/storage/resumable-upload";
 
 export type StudioTemplate = { id: string; data: TemplateData };
-export type StudioProduct = { product_id: number; name: string; form_names: string[]; price: number; details?: string | null; about?: string | null };
+export type StudioProduct = { product_id: number; name: string; form_names: string[]; price: number; mine?: boolean; details?: string | null; about?: string | null };
 export type StudioAccount = {
   currency: string;
   meta: boolean;
@@ -449,7 +450,13 @@ export function LaunchStudio({
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Product" error={fe("product_id") ?? fe("product")} required>
-              <Select value={String(productId)} onChange={(e) => pickProduct(e.target.value)} placeholder="Choose a product" options={products.map((p) => ({ value: String(p.product_id), label: p.name }))} />
+              <ProductPicker
+                label="Product"
+                value={productId === "" ? null : productId}
+                onChange={(id) => pickProduct(String(id))}
+                invalid={Boolean(fe("product_id") ?? fe("product"))}
+                products={products.map((p) => ({ id: p.product_id, name: p.name, note: p.mine === false ? undefined : products.some((x) => x.mine === false) ? "My products" : undefined, code: String(p.product_id) }))}
+              />
             </Field>
             {pickedMeta || isNew ? null : (
               <Field label="Form name" error={fe("form_name")} required>
@@ -457,6 +464,9 @@ export function LaunchStudio({
               </Field>
             )}
           </div>
+          {product && product.mine === false ? (
+            <p className="type-small text-ink-muted">Not in My products yet: launching adds it there with this form name, so Bulk create and Lingo know it.</p>
+          ) : null}
           <p className="type-small text-ink-muted">
             {pickedMeta || (isNew && usedName)
               ? `Everything is named after the Instant Form "${usedName}", so Bulk create puts every lead on this product.`

@@ -6,6 +6,7 @@ import { AccessError, dbMessage, run, type ActionResult } from "@/lib/action";
 import { getFeeder } from "@/lib/feeder/access";
 import { MAX_COLUMNS, SOURCE_KEYS, type BulkColumn } from "@/lib/feeder/courier";
 import { feederDb } from "@/lib/feeder/db";
+import { linkFormNames } from "@/lib/feeder/form-names";
 import { lfDb } from "@/lib/feeder/lingo-feeder/db";
 import { joinSpace } from "@/lib/feeder/space";
 
@@ -62,6 +63,30 @@ export async function saveMyProduct(input: z.input<typeof productInput>): Promis
       .upsert({ user_id: user.id, product_id: d.product_id, form_names: names, price: d.price, updated_at: new Date().toISOString() }, { onConflict: "user_id,product_id" });
     if (error) return { ok: false, message: dbMessage(error) };
     return done(`${product.product_name} saved`);
+  });
+}
+
+const formLinks = z
+  .array(
+    z.object({
+      name: z.string().trim().min(1).max(300),
+      product_id: z.number().int().positive(),
+      form_id: z.string().regex(/^\d{5,25}$/).nullable().optional(),
+      page_id: z.string().regex(/^\d{5,25}$/).nullable().optional(),
+    }),
+  )
+  .min(1)
+  .max(200);
+
+/** Bulk create: "these forms are these products", picked once and kept (My products + the Instant Form). */
+export async function linkForms(input: z.input<typeof formLinks>): Promise<ActionResult> {
+  return run(async () => {
+    const { user, brand } = await feederAccess();
+    const items = formLinks.parse(input);
+    await ensureCustomer(user);
+    const r = await linkFormNames(user.id, brand.space, items);
+    if (!r.ok) return { ok: false, message: r.message };
+    return done(items.length === 1 ? "Saved to your products" : `${items.length} forms saved to your products`);
   });
 }
 

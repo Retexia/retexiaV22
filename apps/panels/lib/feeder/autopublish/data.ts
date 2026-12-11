@@ -2,7 +2,9 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 import { getFeeder, requireFeederPage } from "../access";
-import { mySetup } from "../data";
+import type { Space } from "../brand";
+import { catalog, mySetup } from "../data";
+import { currentSpace } from "../space";
 import { feederDb } from "../db";
 import { lfDb } from "../lingo-feeder/db";
 import { readTemplate, type TemplateData } from "./plan";
@@ -89,18 +91,25 @@ export async function getLaunch(userId: string, ref: string) {
 const plain = (t: string | null) => t?.replace(/\*([^*\n]+)\*/g, "$1").replace(/_([^_\n]+)_/g, "$1").replace(/~([^~\n]+)~/g, "$1").trim() || null;
 
 /**
- * The customer's Feeder products with their form names and selling price (launch screen), and what
- * Lingo Feeder knows about each (lingo_feeder.products, same product IDs) for the ad text:
- * details = the product's own ad text (MetaFlow, 0061), else the full description; about = the
- * short description.
+ * The products a launch can be for (launch screen), with what Lingo Feeder knows about each
+ * (lingo_feeder.products, same product IDs) for the ad text: details = the product's own ad text
+ * (MetaFlow, 0061), else the full description; about = the short description.
+ * Feeder: My products first (their form names and price), then every other Feeder product
+ * (mine: false), so a launch never needs My products first; launching one adds it there.
+ * MetaFlow: their own products.
  */
-export async function launchProducts(userId: string) {
-  const { products } = await mySetup(userId);
+export async function launchProducts(userId: string, space?: Space) {
+  const where = space ?? (await currentSpace());
+  const [{ products }, shared] = await Promise.all([mySetup(userId), where === "feeder" ? catalog().catch(() => []) : Promise.resolve([])]);
+  const have = new Set(products.map((p) => p.product_id));
+  const list = [
+    ...products.map((p) => ({ product_id: p.product_id, name: p.product_name, form_names: p.form_names, price: p.my_price ?? p.price, mine: true })),
+    ...shared.filter((p) => !have.has(p.product_id)).map((p) => ({ product_id: p.product_id, name: p.product_name, form_names: [] as string[], price: p.price, mine: false })),
+  ];
   const facts = new Map<number, { details: string | null; about: string | null }>();
-  if (products.length) {
+  if (list.length) {
     try {
-      const ids = products.map((p) => p.product_id);
-      const { data, error } = await lfDb().from("products").select("*").in("product_id", ids);
+      const { data, error } = await lfDb().from("products").select("*").in("product_id", list.map((p) => p.product_id));
       if (error) throw error;
       for (const r of (data ?? []) as { product_id: number; short_description: string | null; long_description: string | null; ad_text?: string | null }[]) {
         facts.set(r.product_id, { details: plain(r.ad_text ?? null) ?? plain(r.long_description), about: plain(r.short_description) });
@@ -109,5 +118,5 @@ export async function launchProducts(userId: string) {
       // Lingo Feeder's schema isn't exposed: the template's text is used as it is.
     }
   }
-  return products.map((p) => ({ product_id: p.product_id, name: p.product_name, form_names: p.form_names, price: p.my_price ?? p.price, details: facts.get(p.product_id)?.details ?? null, about: facts.get(p.product_id)?.about ?? null }));
+  return list.map((p) => ({ ...p, details: facts.get(p.product_id)?.details ?? null, about: facts.get(p.product_id)?.about ?? null }));
 }

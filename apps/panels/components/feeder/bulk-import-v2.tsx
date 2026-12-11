@@ -4,11 +4,13 @@ import { Alert, Button, Card, Switch } from "@retexia/ui";
 import { FileSpreadsheet, Sheet, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { saveDraft } from "@/app/feeder/(app)/drafts/actions";
+import { linkForms } from "@/app/feeder/actions";
 import { FacebookIcon, TikTokIcon } from "@/components/post/brand-icons";
 import { isWindow, type LeadWindow } from "@/lib/feeder/bulk/leads-csv";
 import { FacebookForms, type FacebookChoice } from "./bulk-facebook";
 import { ProductsCard, downloadCsv } from "./bulk-import";
 import { CrmLinks } from "./crm-links";
+import { ProductPicker, type PickerProduct } from "./product-picker";
 
 const MAX_TOTAL = 4 * 1024 * 1024; // what one upload can carry (hosting limit)
 
@@ -48,7 +50,76 @@ const CRM_STEPS: ReactNode[] = [
 ];
 
 type Pulled = { leads: number; forms: number; problems: string[] };
-type Result = { kind: "done"; fileName: string; orders: string | null; summary: string[]; facebook: Pulled | null } | { kind: "problems"; problems: string[] } | null;
+/** A lead form the worker couldn't put on a product: the seller picks it once (pre-picked when Retexia has a good guess). */
+type Ask = { form: string; orders: number; file: string | null; form_id: string | null; page_id: string | null; suggestion: number | null; several: boolean };
+type Result =
+  | { kind: "done"; fileName: string; orders: string | null; summary: string[]; facebook: Pulled | null }
+  | { kind: "problems"; problems: string[]; asks: Ask[]; choices: PickerProduct[] }
+  | null;
+
+/** "Which product is each of these forms?": one press saves the answers to My products and builds the file. */
+function PickProducts({ asks, choices, problems, busy, onDone }: { asks: Ask[]; choices: PickerProduct[]; problems: string[]; busy: boolean; onDone: () => void }) {
+  const [picked, setPicked] = useState<Record<string, number | null>>(() => Object.fromEntries(asks.map((a) => [a.form, a.suggestion])));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const missing = asks.filter((a) => !picked[a.form]);
+  const orders = asks.reduce((s, a) => s + a.orders, 0);
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    const r = await linkForms(asks.map((a) => ({ name: a.form, product_id: picked[a.form]!, form_id: a.form_id, page_id: a.page_id })));
+    setSaving(false);
+    if (!r.ok) {
+      setError(r.message ?? "Couldn't save. Please try again.");
+      return;
+    }
+    onDone();
+  }
+
+  return (
+    <Card className="flex flex-col gap-4 border-warning/40">
+      <div className="flex flex-col gap-1">
+        <h2 className="type-h3 text-ink">Which product is each form?</h2>
+        <p className="type-body text-ink-muted">
+          {asks.length === 1 ? "This form is" : `These ${asks.length} forms are`} new to Retexia ({orders.toLocaleString("en-US")} order{orders === 1 ? "" : "s"}). Pick the product once: it&apos;s saved to My products, and the next copies of the same form (another date) are found by themselves.
+          {asks.some((a) => a.suggestion) ? " Retexia's best guess is already picked: check it." : null}
+        </p>
+      </div>
+      <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
+        {asks.map((a) => (
+          <li key={a.form} className="grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
+            <div className="min-w-0">
+              <p className="truncate type-label text-ink" title={a.form}>{a.form}</p>
+              <p className="truncate type-caption text-ink-muted">
+                {a.orders} order{a.orders === 1 ? "" : "s"}
+                {a.form_id ? " · Instant Form" : a.file ? ` · ${a.file}` : ""}
+                {a.several ? " · on more than one of your products" : ""}
+              </p>
+            </div>
+            <ProductPicker label={`Product for ${a.form}`} products={choices} value={picked[a.form] ?? null} onChange={(id) => setPicked((p) => ({ ...p, [a.form]: id }))} invalid={Boolean(error) && !picked[a.form]} disabled={saving || busy} />
+          </li>
+        ))}
+      </ul>
+      {problems.length ? (
+        <Alert tone="warning" title="Also fix these">
+          <ul className="flex list-disc flex-col gap-1.5 pl-5">
+            {problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </Alert>
+      ) : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button size="lg" loading={saving || busy} disabled={missing.length > 0} onClick={save}>
+          {busy ? "Building…" : "Save and build courier CSV"}
+        </Button>
+        {missing.length ? <span className="type-small text-ink-muted">Pick a product for {missing.length === 1 ? "1 more form" : `${missing.length} more forms`}.</span> : null}
+      </div>
+    </Card>
+  );
+}
 
 function Steps({ title, steps }: { title: string; steps: ReactNode[] }) {
   return (
@@ -208,8 +279,8 @@ export function BulkImportV2({ productCount, crmLinks, draft = null }: { product
         // Those leads are taken: the forms show only newer ones now.
         if (facebook?.forms) setRefresh((r) => r + 1);
       } else {
-        const json = (await res.json().catch(() => null)) as { problems?: string[]; error?: string } | null;
-        if (json?.problems?.length) setResult({ kind: "problems", problems: json.problems });
+        const json = (await res.json().catch(() => null)) as { problems?: string[]; error?: string; unknown?: Ask[]; choices?: PickerProduct[] } | null;
+        if (json?.problems?.length || json?.unknown?.length) setResult({ kind: "problems", problems: json.problems ?? [], asks: json.unknown ?? [], choices: json.choices ?? [] });
         else setError(json?.error ?? `Something went wrong (${res.status}). Please try again.`);
       }
     } catch {
@@ -306,7 +377,10 @@ export function BulkImportV2({ productCount, crmLinks, draft = null }: { product
           </ul>
         </Alert>
       ) : null}
-      {result?.kind === "problems" ? (
+      {result?.kind === "problems" && result.asks.length ? (
+        <PickProducts key={result.asks.map((a) => a.form).join("|")} asks={result.asks} choices={result.choices} problems={result.problems} busy={busy} onDone={build} />
+      ) : null}
+      {result?.kind === "problems" && !result.asks.length ? (
         <Alert
           tone="danger"
           title="The courier file was not created"

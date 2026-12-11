@@ -3,6 +3,8 @@ import { getFeeder } from "@/lib/feeder/access";
 import { colomboDate, rewriteCsv } from "@/lib/feeder/courier";
 import { courierProducts, mySetup, productsForWorker } from "@/lib/feeder/data";
 import { pullLeads, savePulls, type Pulled } from "@/lib/feeder/bulk/facebook";
+import { readUnknown, resolveName } from "@/lib/feeder/bulk/match";
+import { indexes, knownForms, productOfForm, withNames } from "@/lib/feeder/bulk/resolve";
 import { isWindow } from "@/lib/feeder/bulk/leads-csv";
 import { toolFor } from "@/lib/feeder/tools";
 
@@ -82,11 +84,30 @@ export async function POST(request: NextRequest) {
   const bad = links.map((l, i) => (sheetLink(l) ? null : `CRM sheet ${i + 1}: this isn't a Google Sheet link (docs.google.com/spreadsheets/…).`)).filter((p): p is string => Boolean(p));
   if (bad.length) return json({ ok: false, problems: bad }, 422);
 
-  // Instant Forms: their leads straight from Facebook, as the CSVs Leads Center would give.
+  // The customer's products (Supabase "feeder"): every Feeder product with their form names and prices.
+  // Without it (schema not exposed yet) the worker falls back to its Products Google Sheet.
+  // MetaFlow: only their own products, never the sheet (it holds Feeder's).
+  const products = await productsForWorker(feeder.user.id, brand.space).catch((e) => {
+    console.error("[feeder] products", e);
+    return null;
+  });
+  if (brand.ownProducts && !products?.length) return json({ ok: false, problems: ["Add your products first (My products), with the names of your lead forms for each."] }, 422);
+  const list = products ?? [];
+  const idxs = indexes(list);
+  const byId = new Map(list.map((p) => [Number(p.product_id), p]));
+  const byCode = new Map(list.map((p) => [p.product_ID_Feeder.toLowerCase(), p]));
+
+  // Instant Forms: their leads straight from Facebook, as the CSVs Leads Center would give. A form whose
+  // product Retexia knows (picked before, made by Autopublish, its ads, or its name) carries that product's item code.
   let pulled: Pulled = { files: [], problems: [], leads: 0 };
   if (formIds.length && isWindow(period)) {
+    const known = list.length ? await knownForms(feeder.user.id).catch((e) => (console.error("[feeder] known forms", e), null)) : null;
+    const codeOf = known ? (f: { id: string; name: string }, leads: { ad_id?: string }[]) => {
+      const id = productOfForm(f, leads.map((l) => l.ad_id), known, idxs);
+      return id ? byId.get(id)?.product_ID_Feeder ?? null : null;
+    } : undefined;
     try {
-      pulled = await pullLeads(feeder.user.id, formIds, period);
+      pulled = await pullLeads(feeder.user.id, formIds, period, undefined, codeOf);
     } catch (e) {
       return fail(502, e instanceof Error && /0059/.test(e.message) ? e.message : "Retexia couldn't read your Instant Forms just now. Please try again.");
     }
@@ -96,60 +117,90 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const out = new FormData();
-  for (const f of fb) out.append("facebook", f, f.name);
-  for (const p of pulled.files) out.append("facebook", p.file, p.file.name);
-  for (const f of tiktok) out.append("tiktok", f, f.name);
-  if (links.length) out.append("crm_links", JSON.stringify(links));
-  // The customer's products (Supabase "feeder"): every Feeder product with their form names and prices.
-  // Without it (schema not exposed yet) the worker falls back to its Products Google Sheet.
-  // MetaFlow: only their own products, never the sheet (it holds Feeder's).
-  const products = await productsForWorker(feeder.user.id, brand.space).catch((e) => {
-    console.error("[feeder] products", e);
-    return null;
-  });
-  if (brand.ownProducts && !products?.length) return json({ ok: false, problems: ["Add your products first (My products), with the names of your lead forms for each."] }, 422);
-  if (products?.length) out.append("products", JSON.stringify(products));
-
-  let res: Response;
-  try {
-    res = await fetch(url, {
+  const started = Date.now();
+  const send = (names: Map<string, number>, timeout: number) => {
+    const out = new FormData();
+    for (const f of fb) out.append("facebook", f, f.name);
+    for (const p of pulled.files) out.append("facebook", p.file, p.file.name);
+    for (const f of tiktok) out.append("tiktok", f, f.name);
+    if (links.length) out.append("crm_links", JSON.stringify(links));
+    if (list.length) out.append("products", JSON.stringify(withNames(list, names)));
+    return fetch(url, {
       method: "POST",
       headers: { "x-retexia-key": process.env.FEEDER_N8N_KEY?.trim() ?? "" },
       body: out,
-      signal: AbortSignal.timeout(110_000),
+      signal: AbortSignal.timeout(timeout),
       cache: "no-store",
     });
-  } catch (e) {
-    return fail(504, e instanceof Error && e.name === "TimeoutError" ? "Building the file took too long. Try fewer files or sheets at a time." : "The Feeder worker didn't answer. Please try again in a minute.");
-  }
+  };
 
-  const type = res.headers.get("content-type") ?? "";
-  if (res.ok && !type.includes("json")) {
-    // The courier file is made: these leads are done (the next "new" build starts after them).
-    await savePulls(feeder.user.id, pulled.files).catch((e) => console.error("[feeder] lead pulls", e));
-    const name = /filename="?([^";]+)"?/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "orders.csv";
-    // MetaFlow: the file in the customer's own columns (unchanged when they kept the standard ones).
-    let body: BodyInit | null = res.body;
-    if (brand.ownProducts) {
-      const [setup, list] = await Promise.all([mySetup(feeder.user.id), courierProducts(feeder.user.id)]);
-      body = rewriteCsv(await res.text(), setup.customer?.bulk_columns ?? null, list, colomboDate());
+  // Up to two goes: when every form name the worker didn't know is one Retexia can place (the same
+  // form with another date as one of theirs), it builds again with those names, without asking.
+  let names = new Map<string, number>();
+  for (let go = 0; go < 2; go++) {
+    let res: Response;
+    try {
+      res = await send(names, go === 0 ? 110_000 : Math.max(20_000, 170_000 - (Date.now() - started)));
+    } catch (e) {
+      return fail(504, e instanceof Error && e.name === "TimeoutError" ? "Building the file took too long. Try fewer files or sheets at a time." : "The Feeder worker didn't answer. Please try again in a minute.");
     }
-    return new NextResponse(body, {
-      headers: {
-        "content-type": "text/csv; charset=utf-8",
-        "content-disposition": `attachment; filename="${name.replace(/"/g, "")}"`,
-        "x-feeder-orders": res.headers.get("x-feeder-orders") ?? "",
-        "x-feeder-summary": here(res.headers.get("x-feeder-summary") ?? ""),
-        "x-feeder-facebook": formIds.length ? encodeURIComponent(JSON.stringify({ leads: pulled.leads, forms: pulled.files.length, problems: pulled.problems.slice(0, 10) })) : "",
-        "cache-control": "no-store",
-      },
-    });
+
+    const type = res.headers.get("content-type") ?? "";
+    if (res.ok && !type.includes("json")) {
+      // The courier file is made: these leads are done (the next "new" build starts after them).
+      await savePulls(feeder.user.id, pulled.files).catch((e) => console.error("[feeder] lead pulls", e));
+      const name = /filename="?([^";]+)"?/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "orders.csv";
+      // MetaFlow: the file in the customer's own columns (unchanged when they kept the standard ones).
+      let body: BodyInit | null = res.body;
+      if (brand.ownProducts) {
+        const [setup, own] = await Promise.all([mySetup(feeder.user.id), courierProducts(feeder.user.id)]);
+        body = rewriteCsv(await res.text(), setup.customer?.bulk_columns ?? null, own, colomboDate());
+      }
+      return new NextResponse(body, {
+        headers: {
+          "content-type": "text/csv; charset=utf-8",
+          "content-disposition": `attachment; filename="${name.replace(/"/g, "")}"`,
+          "x-feeder-orders": res.headers.get("x-feeder-orders") ?? "",
+          "x-feeder-summary": here(res.headers.get("x-feeder-summary") ?? ""),
+          "x-feeder-facebook": formIds.length ? encodeURIComponent(JSON.stringify({ leads: pulled.leads, forms: pulled.files.length, problems: pulled.problems.slice(0, 10) })) : "",
+          "cache-control": "no-store",
+        },
+      });
+    }
+    const answer = (await res.json().catch(() => null)) as { ok?: boolean; problems?: unknown } | null;
+    if (!answer || !Array.isArray(answer.problems) || !answer.problems.length) {
+      if (res.status === 404) return fail(502, "Bulk import is being set up (the worker isn't switched on). Please try again later.");
+      return fail(502, `The Feeder worker couldn't build the file (${res.status}). Please try again.`);
+    }
+
+    const { unknown, rest } = readUnknown(answer.problems.map(String));
+    const placed = new Map(unknown.map((u) => [u.form, list.length ? resolveName(u.form, idxs) : null]));
+    const sure = unknown.length > 0 && [...placed.values()].every((id) => id !== null);
+    if (go === 0 && sure && !rest.length) {
+      names = new Map([...placed].map(([n, id]) => [n, id!]));
+      continue;
+    }
+
+    // Ask once: which product is each of these forms? (Picked products are saved, then it builds again.)
+    const fromFile = new Map(pulled.files.map((p) => [p.file.name, p.form]));
+    // The ones Retexia could place come pre-picked: one press saves them all and builds the file.
+    const asks = unknown
+      .map((u) => {
+        const form = u.file ? fromFile.get(u.file) : undefined;
+        const code = (c: string | null) => (c ? byCode.get(c.toLowerCase()) : undefined);
+        const guess = placed.get(u.form) ?? code(u.suggestion)?.product_id ?? code(u.options[0] ?? null)?.product_id ?? null;
+        return {
+          form: u.form,
+          orders: u.orders,
+          file: u.file,
+          form_id: form?.id ?? null,
+          page_id: form?.page_id ?? null,
+          suggestion: guess === null ? null : Number(guess),
+          several: u.options.length > 1,
+        };
+      });
+    const choices = asks.length ? list.map((p) => ({ id: Number(p.product_id), code: p.product_ID_Feeder, name: p.product_name })).sort((a, b) => a.name.localeCompare(b.name)) : [];
+    return json({ ok: false, problems: [...rest.map((p) => here(plain(p))).filter(Boolean), ...pulled.problems], unknown: asks, choices }, 422);
   }
-  const answer = (await res.json().catch(() => null)) as { ok?: boolean; problems?: unknown } | null;
-  if (answer && Array.isArray(answer.problems) && answer.problems.length) {
-    return json({ ok: false, problems: [...answer.problems.map((p) => here(plain(String(p)))).filter(Boolean), ...pulled.problems] }, 422);
-  }
-  if (res.status === 404) return fail(502, "Bulk import is being set up (the worker isn't switched on). Please try again later.");
-  return fail(502, `The Feeder worker couldn't build the file (${res.status}). Please try again.`);
+  return fail(502, "The Feeder worker couldn't build the file. Please try again.");
 }

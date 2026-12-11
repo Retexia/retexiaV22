@@ -88,13 +88,19 @@ const cell = (v: string) => (/[",\r\n]/.test(v) || /^\s|\s$/.test(v) ? `"${v.rep
  * One form's leads as a Leads Center CSV (UTF-8 with BOM, comma separated): the fixed
  * columns, then each question in the order it first appears.
  */
-export function leadsCsv(formName: string, formId: string, leads: GraphLead[]): string {
+/**
+ * `itemCode`: the product Retexia already knows this form is for (the seller picked it, or Autopublish
+ * made the form or its ads). It goes in an item_code column, which the worker uses before any name.
+ */
+export function leadsCsv(formName: string, formId: string, leads: GraphLead[], itemCode?: string | null): string {
   const questions: string[] = [];
   for (const l of leads) for (const f of l.field_data ?? []) {
     const q = String(f?.name ?? "").trim();
     if (q && !questions.includes(q) && !(FIXED as readonly string[]).includes(q)) questions.push(q);
   }
-  const head = [...FIXED, ...questions];
+  const code = itemCode?.trim() || null;
+  if (code) for (let i = questions.length - 1; i >= 0; i--) if (/^(item_?code|item_id|sku|product_code|code)$/i.test(questions[i]!)) questions.splice(i, 1);
+  const head = [...FIXED, ...questions, ...(code ? ["item_code"] : [])];
   const rows = leads.map((l) => {
     const by = new Map((l.field_data ?? []).map((f) => [String(f?.name ?? "").trim(), answer(f?.values)]));
     const fixed: Record<(typeof FIXED)[number], string> = {
@@ -111,7 +117,7 @@ export function leadsCsv(formName: string, formId: string, leads: GraphLead[]): 
       is_organic: l.is_organic === undefined ? "" : String(l.is_organic),
       platform: l.platform ?? "",
     };
-    return [...FIXED.map((k) => fixed[k]), ...questions.map((q) => by.get(q) ?? "")];
+    return [...FIXED.map((k) => fixed[k]), ...questions.map((q) => by.get(q) ?? ""), ...(code ? [code] : [])];
   });
   return "﻿" + [head, ...rows].map((r) => r.map((v) => cell(String(v))).join(",")).join("\r\n") + "\r\n";
 }

@@ -471,10 +471,14 @@ async function addFormName(userId: string, productId: number, name: string): Pro
   const clash = list.find((r) => r.product_id !== productId && (r.form_names ?? []).some((f) => nameKey(f) === nameKey(name)));
   if (clash) return `"${name}" is already a form name of ${clash.products?.product_name ?? "another product"} in My products, so its leads would go there. Pick another form or change My products.`;
   const mine = list.find((r) => r.product_id === productId);
-  if (!mine) return "Add this product in My products first.";
+  // A Feeder product picked right here (not in My products yet) is added to My products with this form name, at Feeder's price.
+  if (!mine) {
+    const { error } = await db.from("customer_products").insert({ user_id: userId, product_id: productId, form_names: [name], price: null });
+    return error ? dbMessage(error) : null;
+  }
   if ((mine.form_names ?? []).some((f) => nameKey(f) === nameKey(name))) return null;
-  if ((mine.form_names ?? []).length >= 30) return "This product already has 30 form names. Remove an old one in My products.";
-  const { error } = await db.from("customer_products").update({ form_names: [...(mine.form_names ?? []), name], updated_at: new Date().toISOString() }).eq("user_id", userId).eq("product_id", productId);
+  // At most 30 names a product: the oldest makes room (Bulk create still finds the same form with another date).
+  const { error } = await db.from("customer_products").update({ form_names: [...(mine.form_names ?? []), name].slice(-30), updated_at: new Date().toISOString() }).eq("user_id", userId).eq("product_id", productId);
   return error ? dbMessage(error) : null;
 }
 
@@ -494,7 +498,7 @@ export async function submitLaunch(input: z.input<typeof launchInput>): Promise<
     const [account, tpl, products] = await Promise.all([getAccount(u.id), getTemplate(u.id, d.template_id), launchProducts(u.id)]);
     if (!tpl || !tpl.is_active) return { ok: false, message: "That template isn't available any more.", fieldErrors: { template_id: "Pick a template" } };
     const product = products.find((p) => p.product_id === d.product_id);
-    if (!product) return { ok: false, message: "Add this product in My products first.", fieldErrors: { product_id: "Not in My products" } };
+    if (!product) return { ok: false, message: "That product isn't available any more. Pick another one.", fieldErrors: { product_id: "Not available" } };
     const t0 = tpl.data;
     const errors: Issue[] = [];
     for (const p of t0.platforms) {
@@ -553,7 +557,7 @@ export async function submitLaunch(input: z.input<typeof launchInput>): Promise<
     // The name everything is called: the picked Instant Form's name, the new form's name, else the chosen form name.
     const formName = (metaForm?.name ?? newForm?.name ?? d.form_name ?? "").trim() || product.name;
     if (!metaForm && !newForm && ![product.name, ...product.form_names].some((n) => nameKey(n) === nameKey(formName))) {
-      return { ok: false, message: "Pick one of this product's form names (or add it in My products).", fieldErrors: { form_name: "Not one of the product's form names" } };
+      return { ok: false, message: "Pick one of this product's form names.", fieldErrors: { form_name: "Not one of the product's form names" } };
     }
 
     // Files: theirs, and really uploaded.
