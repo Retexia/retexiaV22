@@ -1,5 +1,5 @@
 export type { Database, Json, Tables, TablesInsert, TablesUpdate } from "./database.types";
-export { cookieOptions } from "./cookies";
+export { cookieOptions, hasAuthCookie } from "./cookies";
 export { supabaseEnv, requireSupabaseEnv } from "./env";
 export { safeNext } from "./redirect";
 export type {

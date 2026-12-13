@@ -9,10 +9,11 @@ import { getProducts, getSiteSettings, getStrings } from "@/lib/content";
 import { siteUrl } from "@/lib/site-url";
 
 // One Latin family for everything (its optical sizes suit both big headlines and
-// small text), with Noto for Sinhala and Tamil.
+// small text), with Noto for Sinhala and Tamil: one weight each, because it is
+// used for example messages and all weights together are a 127 KB file.
 const latin = Bricolage_Grotesque({ subsets: ["latin"], axes: ["opsz"], variable: "--font-latin", display: "swap" });
-const sinhala = Noto_Sans_Sinhala({ subsets: ["sinhala"], variable: "--font-sinhala", display: "swap", preload: false });
-const tamil = Noto_Sans_Tamil({ subsets: ["tamil"], variable: "--font-tamil", display: "swap", preload: false });
+const sinhala = Noto_Sans_Sinhala({ subsets: ["sinhala"], weight: ["400"], variable: "--font-sinhala", display: "swap", preload: false });
+const tamil = Noto_Sans_Tamil({ subsets: ["tamil"], weight: ["400"], variable: "--font-tamil", display: "swap", preload: false });
 // Only for the logo lettering, which stays as it is.
 const logo = Outfit({ subsets: ["latin"], weight: ["400"], variable: "--font-logo", display: "swap", preload: false });
 

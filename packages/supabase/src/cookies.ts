@@ -12,6 +12,17 @@ export function cookieDomainFor(host: string | null | undefined): string | undef
   return parts.length >= 2 ? `.${parts.slice(-2).join(".")}` : undefined;
 }
 
+/** The session cookie. Long sessions are split over several: name.0, name.1… */
+export const AUTH_COOKIE = "sb-retexia-auth";
+
+/** Whether a `document.cookie` string holds a session (the session itself may have expired). */
+export function hasAuthCookie(cookies: string) {
+  return cookies.split(";").some((c) => {
+    const name = c.trim().split("=")[0]!;
+    return name === AUTH_COOKIE || name.startsWith(`${AUTH_COOKIE}.`);
+  });
+}
+
 /**
  * Shared auth cookie settings for every Retexia app.
  *
@@ -22,7 +33,7 @@ export function cookieDomainFor(host: string | null | undefined): string | undef
 export function cookieOptions(host?: string | null): CookieOptionsWithName {
   const domain = process.env.NEXT_PUBLIC_COOKIE_DOMAIN?.trim() || cookieDomainFor(host);
   return {
-    name: "sb-retexia-auth",
+    name: AUTH_COOKIE,
     domain,
     path: "/",
     sameSite: "lax",

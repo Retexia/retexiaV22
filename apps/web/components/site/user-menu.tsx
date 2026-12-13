@@ -1,9 +1,8 @@
 "use client";
 
 import { Avatar, Button, DropdownMenu } from "@retexia/ui";
-import { createBrowserClient } from "@retexia/supabase/browser";
-import { supabaseEnv } from "@retexia/supabase";
-import type { User } from "@retexia/supabase";
+import { hasAuthCookie, supabaseEnv } from "@retexia/supabase";
+import type { Session, User } from "@retexia/supabase";
 import { LayoutGrid, LogOut, Package, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -12,22 +11,29 @@ import { useT } from "@/lib/strings-context";
 /** "anon" until the browser session says otherwise, so the page's HTML is the signed-out header. */
 export type AuthState = { status: "anon" } | { status: "user"; user: User };
 
+/** The sign-in library is large, so it is loaded only for visitors who have a session. */
+const browserClient = () => import("@retexia/supabase/browser").then((m) => m.createBrowserClient());
+
 /** Signed-in state from the browser session (the header is cached, so this runs client-side). */
 export function useAuthUser(): AuthState {
   const [state, setState] = useState<AuthState>({ status: "anon" });
   useEffect(() => {
-    if (!supabaseEnv().configured) return;
-    const supabase = createBrowserClient();
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (active) setState(data.session ? { status: "user", user: data.session.user } : { status: "anon" });
-    });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    let stop: (() => void) | undefined;
+    const show = (session: Session | null) => {
       if (active) setState(session ? { status: "user", user: session.user } : { status: "anon" });
-    });
+    };
+    void (async () => {
+      if (!supabaseEnv().configured || !hasAuthCookie(document.cookie)) return show(null);
+      const supabase = await browserClient();
+      if (!active) return;
+      const { data } = supabase.auth.onAuthStateChange((_event, session) => show(session));
+      stop = () => data.subscription.unsubscribe();
+      show((await supabase.auth.getSession()).data.session);
+    })();
     return () => {
       active = false;
-      data.subscription.unsubscribe();
+      stop?.();
     };
   }, []);
   return state;
@@ -39,7 +45,7 @@ function displayName(user: User) {
 }
 
 async function signOut(router: ReturnType<typeof useRouter>) {
-  await createBrowserClient().auth.signOut();
+  await (await browserClient()).auth.signOut();
   router.push("/");
   router.refresh();
 }

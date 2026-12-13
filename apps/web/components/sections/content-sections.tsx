@@ -131,6 +131,8 @@ export async function ProductsSection({ section, ctx, isFirst }: SectionProps<"p
   const list = products.filter((p) => p.status === "live");
   if (!list.length) return null;
   const { t, settings } = ctx;
+  // Without a section title (the products page) the names come right under the page title.
+  const Name = section.title ? "h3" : "h2";
   return (
     <Section id={section.anchor ?? undefined} background={section.background as "surface" | "sunk"} header={headerProps(section, isFirst)}>
       <ul className="border-b border-line">
@@ -141,7 +143,7 @@ export async function ProductsSection({ section, ctx, isFirst }: SectionProps<"p
               key={p.id}
               className="grid gap-x-8 gap-y-1 border-t border-line py-6 md:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_12rem] md:items-baseline lg:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_minmax(0,3fr)]"
             >
-              <h3 className="type-h2 text-ink">{p.name}</h3>
+              <Name className="type-h2 text-ink">{p.name}</Name>
               {p.tagline ? <p className="max-w-[48ch] type-body text-ink-muted">{p.tagline}</p> : <span />}
               <div className="flex flex-wrap items-center justify-between gap-x-6 md:flex-col md:items-end md:justify-start">
                 <p className="type-body whitespace-nowrap text-ink">

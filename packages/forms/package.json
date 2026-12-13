@@ -6,7 +6,9 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./react": "./src/react.ts"
+    "./react": "./src/react.ts",
+    "./translate": "./src/translate.ts",
+    "./inline-markdown": "./src/inline-markdown.tsx"
   },
   "scripts": {
     "lint": "eslint .",

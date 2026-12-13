@@ -1,36 +1,31 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, Button, Field, Input, Textarea } from "@retexia/ui";
 import { CircleCheck } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
 import { sendContactMessage } from "@/app/(site)/actions";
 import { useT } from "@/lib/strings-context";
 
+type Values = { name: string; email: string; phone: string; business_name: string; message: string; website: string };
+
+/** Catches typing mistakes. sendContactMessage does the full check. */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** The homepage has this form too, so its few rules are written here: zod would add 100 KB to the page. */
 export function ContactForm({ productId, sourcePath }: { productId: string | null; sourcePath: string }) {
   const t = useT();
   const [sent, setSent] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const schema = z.object({
-    name: z.string().trim().min(1, t("form.error.required", "Please fill this in")).max(200),
-    email: z.email(t("form.error.email", "Enter a valid email address")),
-    phone: z.string().max(40).optional(),
-    business_name: z.string().max(200).optional(),
-    message: z.string().trim().min(5, t("contact.error.message", "Tell us a little more (at least 5 characters)")).max(5000),
-    website: z.string().optional(),
-  });
-  type Values = z.infer<typeof schema>;
+  const required = t("form.error.required", "Please fill this in");
   const form = useForm<Values>({
-    resolver: zodResolver(schema),
     defaultValues: { name: "", email: "", phone: "", business_name: "", message: "", website: "" },
   });
   const { errors, isSubmitting } = form.formState;
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFailed(null);
-    const result = await sendContactMessage({ ...values, product_id: productId, source_path: sourcePath });
+    const result = await sendContactMessage({ ...values, email: values.email.trim(), product_id: productId, source_path: sourcePath });
     if (result.ok) {
       setSent(result.message);
       form.reset();
@@ -60,20 +55,31 @@ export function ContactForm({ productId, sourcePath }: { productId: string | nul
       {failed ? <Alert tone="danger">{failed}</Alert> : null}
       <div className="grid gap-6 sm:grid-cols-2">
         <Field label={t("contact.name", "Your name")} required error={errors.name?.message}>
-          <Input autoComplete="name" {...form.register("name")} />
+          <Input autoComplete="name" maxLength={200} {...form.register("name", { validate: (v) => v.trim().length > 0 || required })} />
         </Field>
         <Field label={t("contact.email", "Email")} required error={errors.email?.message}>
-          <Input type="email" autoComplete="email" inputMode="email" {...form.register("email")} />
+          <Input
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            {...form.register("email", { validate: (v) => EMAIL.test(v.trim()) || t("form.error.email", "Enter a valid email address") })}
+          />
         </Field>
         <Field label={t("contact.phone", "Phone")} optionalLabel={t("form.optional", "optional")} error={errors.phone?.message}>
-          <Input type="tel" autoComplete="tel" inputMode="tel" placeholder="+94 77 123 4567" {...form.register("phone")} />
+          <Input type="tel" autoComplete="tel" inputMode="tel" maxLength={40} placeholder="+94 77 123 4567" {...form.register("phone")} />
         </Field>
         <Field label={t("contact.business", "Business name")} optionalLabel={t("form.optional", "optional")} error={errors.business_name?.message}>
-          <Input autoComplete="organization" {...form.register("business_name")} />
+          <Input autoComplete="organization" maxLength={200} {...form.register("business_name")} />
         </Field>
       </div>
       <Field label={t("contact.message", "How can we help?")} required error={errors.message?.message}>
-        <Textarea rows={5} {...form.register("message")} />
+        <Textarea
+          rows={5}
+          maxLength={5000}
+          {...form.register("message", {
+            validate: (v) => v.trim().length >= 5 || t("contact.error.message", "Tell us a little more (at least 5 characters)"),
+          })}
+        />
       </Field>
       {/* Only automated senders fill this in; people never see it. */}
       <input type="text" tabIndex={-1} aria-hidden autoComplete="off" {...form.register("website")} className="absolute -left-[9999px] h-px w-px opacity-0" />

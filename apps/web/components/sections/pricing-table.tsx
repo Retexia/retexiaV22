@@ -1,6 +1,6 @@
 "use client";
 
-import { InlineMarkdown } from "@retexia/forms/react";
+import { InlineMarkdown } from "@retexia/forms/inline-markdown";
 import { PricingCard, cn, type PricingCardData, type PricingCardLabels } from "@retexia/ui";
 import { useId, useState } from "react";
 import { useT } from "@/lib/strings-context";
