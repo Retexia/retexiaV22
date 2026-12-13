@@ -47,9 +47,7 @@ export default async function EditPagePage({ params }: { params: Promise<{ id: s
           (s): SectionRow => ({
             id: s.id,
             type: s.type,
-            eyebrow: s.eyebrow ?? "",
             title: s.title ?? "",
-            highlight: s.highlight ?? "",
             subtitle: s.subtitle ?? "",
             anchor: s.anchor ?? "",
             background: s.background === "sunk" ? "sunk" : "surface",

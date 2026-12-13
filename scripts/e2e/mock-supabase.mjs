@@ -648,6 +648,15 @@ async function auth(req, url, body, claims) {
 /* -------------------------------------------------------------- Storage --- */
 const files = new Map(); // `${bucket}/${path}` → { bytes, type }
 
+/** The file and its type: sent as it is, or as a multipart form (what storage-js does with a File). */
+async function uploadedFile(req, raw) {
+  const header = String(req.headers["content-type"] ?? "application/octet-stream");
+  if (!header.startsWith("multipart/form-data")) return { bytes: raw, type: header.split(";")[0] };
+  const form = await new Response(raw, { headers: { "content-type": header } }).formData();
+  const file = [...form.values()].find((v) => typeof v !== "string");
+  return file ? { bytes: Buffer.from(await file.arrayBuffer()), type: file.type || "application/octet-stream" } : { bytes: Buffer.alloc(0), type: "application/octet-stream" };
+}
+
 async function storage(req, url, raw, claims) {
   const path = decodeURIComponent(url.pathname.replace(/^\/storage\/v1/, ""));
   const pub = path.match(/^\/object\/public\/([^/]+)\/(.+)$/);
@@ -668,10 +677,10 @@ async function storage(req, url, raw, claims) {
     const t = verify(url.searchParams.get("token"));
     const key = `${upSign[1]}/${upSign[2]}`;
     if (!t || t.upload !== key) return { status: 400, body: { message: "Invalid signature" } };
-    const type = String(req.headers["content-type"] ?? "application/octet-stream").split(";")[0];
+    const { bytes, type } = await uploadedFile(req, raw);
     // The signed token is the permission (like Supabase): written as the database owner.
     await serial(() => db.query(`insert into storage.objects (bucket_id, name) select $1, $2 where not exists (select 1 from storage.objects where bucket_id = $1 and name = $2)`, [upSign[1], upSign[2]]));
-    files.set(key, { bytes: raw, type });
+    files.set(key, { bytes, type });
     return { status: 200, body: { Key: key } };
   }
   // Many signed links at once (createSignedUrls).
@@ -713,15 +722,15 @@ async function storage(req, url, raw, claims) {
     const [bucketId, name] = [obj[1], obj[2]];
     const bucket = await q1(`select * from storage.buckets where id = $1`, [bucketId]);
     if (!bucket) return { status: 400, body: { statusCode: "404", error: "Bucket not found", message: "Bucket not found" } };
-    const type = String(req.headers["content-type"] ?? "application/octet-stream").split(";")[0];
-    if (bucket.file_size_limit && raw.length > Number(bucket.file_size_limit)) return { status: 413, body: { statusCode: "413", error: "Payload too large", message: "The object exceeded the maximum allowed size" } };
+    const { bytes, type } = await uploadedFile(req, raw);
+    if (bucket.file_size_limit && bytes.length > Number(bucket.file_size_limit)) return { status: 413, body: { statusCode: "413", error: "Payload too large", message: "The object exceeded the maximum allowed size" } };
     if (bucket.allowed_mime_types?.length && !bucket.allowed_mime_types.includes(type)) return { status: 415, body: { statusCode: "415", error: "invalid_mime_type", message: `mime type ${type} is not supported` } };
     try {
       await asRole(claims, req.headers, (tx) => tx.query(`insert into storage.objects (bucket_id, name) values ($1, $2)`, [bucketId, name]));
     } catch (e) {
       return { status: 400, body: { statusCode: "403", error: "Unauthorized", message: e.message.includes("row-level security") ? "new row violates row-level security policy" : e.message } };
     }
-    files.set(`${bucketId}/${name}`, { bytes: raw, type });
+    files.set(`${bucketId}/${name}`, { bytes, type });
     return { status: 200, body: { Key: `${bucketId}/${name}`, Id: randomUUID() } };
   }
   const del = path.match(/^\/object\/([^/]+)$/);

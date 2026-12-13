@@ -8,7 +8,8 @@ import { dbMessage, run, type ActionResult } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { revalidateWebsite } from "@/lib/revalidate";
 
-const uuid = z.uuid();
+// Any UUID-shaped id: the seeded content has ids that z.uuid() (RFC versions only) refuses.
+const uuid = z.guid();
 const optText = (max: number) => z.string().max(max).nullable().optional();
 
 const field = z.object({

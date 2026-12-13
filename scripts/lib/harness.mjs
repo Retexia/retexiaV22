@@ -86,6 +86,9 @@ export async function createHarness() {
       select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
     $$;
     alter table storage.objects enable row level security;
+    -- The grants every Supabase project has; row level security decides what each role may touch.
+    grant select, insert, update, delete on storage.objects to anon, authenticated, service_role;
+    grant select on storage.buckets to anon, authenticated, service_role;
   `);
 
   let failures = 0;

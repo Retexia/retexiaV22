@@ -51,8 +51,6 @@ const LABELS: Record<string, string> = {
   title: "Title",
   icon: "Icon",
   columns: "Columns",
-  include_coming_soon: "Include “coming soon” products",
-  show_status: "Show product status",
   layout: "Layout",
   body: "Text",
   stats: "Numbers",

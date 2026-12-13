@@ -14,7 +14,7 @@ export async function PayhereCard() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h2 className="type-h2 text-ink">Card payments: PayHere</h2>
-          <p className="type-body text-ink-muted">When Card is Active, customers pay in PayHere&apos;s secure window and plans renew automatically. Each checkout uses the request&apos;s own price and setup fee.</p>
+          <p className="type-body text-ink-muted">When Card is Active and the website has PAYHERE_ENABLED=true, customers pay in PayHere&apos;s secure window and plans renew automatically. Each checkout uses the request&apos;s own price and setup fee.</p>
         </div>
         <span className="flex flex-wrap gap-2">
           <Badge tone={sandbox ? "warning" : "success"}>{sandbox ? "Sandbox (test)" : "Live"}</Badge>

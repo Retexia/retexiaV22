@@ -70,7 +70,7 @@ export function PayhereSubscription({ orderId, subscriptionId, canAdmin, final }
         open={confirm}
         onOpenChange={setConfirm}
         title="Cancel this subscription?"
-        description="PayHere stops charging the customer and the request is cancelled. Refunds are separate (PayHere → Payments)."
+        description="PayHere stops charging the customer. The request stays open until the end of the period they paid for, then closes by itself. Refunds are separate (PayHere → Payments)."
         confirmLabel="Cancel subscription"
         danger
         onConfirm={async () => {

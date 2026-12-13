@@ -15,9 +15,7 @@ import { SchemaForm, type JsonSchema } from "./schema-form";
 export type SectionRow = {
   id: string;
   type: string;
-  eyebrow: string;
   title: string;
-  highlight: string;
   subtitle: string;
   anchor: string;
   background: "surface" | "sunk";
@@ -122,9 +120,7 @@ export function PageEditor({
     const row = {
       page_id: page.id,
       type,
-      eyebrow: info.defaults.eyebrow ?? "",
       title: info.defaults.title ?? "",
-      highlight: info.defaults.highlight ?? "",
       subtitle: info.defaults.subtitle ?? "",
       anchor: sections.some((s) => s.anchor === info.defaults.anchor) ? "" : (info.defaults.anchor ?? ""),
       background: info.defaults.background ?? "surface",
@@ -162,7 +158,6 @@ export function PageEditor({
   };
 
   const schema = draft ? schemas[draft.type] : undefined;
-  const highlightMissing = Boolean(draft?.highlight && draft.title && !draft.title.includes(draft.highlight));
   const anchors = useMemo(() => sections.filter((s) => s.anchor).map((s) => s.anchor), [sections]);
 
   return (
@@ -261,17 +256,11 @@ export function PageEditor({
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Small label above the title" optionalLabel="Optional">
-                <Input value={draft.eyebrow} onChange={(e) => setDraft({ ...draft, eyebrow: e.target.value })} />
-              </Field>
               <Field label="Link name (#anchor)" hint={draft.anchor ? `${path}#${draft.anchor}` : "Lets buttons jump to this section."} error={errors.anchor ?? (draft.anchor && anchors.filter((a) => a === draft.anchor).length > (original?.anchor === draft.anchor ? 1 : 0) ? "Another section uses this name." : null)} optionalLabel="Optional">
                 <Input value={draft.anchor} onChange={(e) => setDraft({ ...draft, anchor: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })} />
               </Field>
               <Field label="Title" optionalLabel="Optional" className="sm:col-span-2">
                 <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-              </Field>
-              <Field label="Highlighted words" hint="Part of the title shown in the accent colour." error={errors.highlight ?? (highlightMissing ? "Not found in the title." : null)} optionalLabel="Optional">
-                <Input value={draft.highlight} onChange={(e) => setDraft({ ...draft, highlight: e.target.value })} />
               </Field>
               <Field label="Background">
                 <Select value={draft.background} onChange={(e) => setDraft({ ...draft, background: e.target.value === "sunk" ? "sunk" : "surface" })} options={[{ value: "surface", label: "Plain" }, { value: "sunk", label: "Tinted" }]} />

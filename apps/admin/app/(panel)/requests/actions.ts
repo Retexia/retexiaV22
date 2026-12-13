@@ -13,6 +13,7 @@ import { requireRole } from "@/lib/auth";
 import { postSigned, type N8nReply } from "@/lib/n8n";
 import { dispatchOutbox } from "@/lib/outbox";
 import { dispatchPush } from "@/lib/push";
+import { TEST_PAYMENT_NOTE } from "@/lib/payhere-notify";
 
 const uuid = z.uuid();
 
@@ -239,6 +240,10 @@ export async function setPaymentStatus(input: { id: string; status: "confirmed" 
   return run(async () => {
     const staff = await requireRole(input.status === "refunded" ? "manageSettings" : "operate");
     const d = z.object({ id: uuid, status: z.enum(["confirmed", "refunded", "failed"]), reason: z.string().trim().max(500).optional() }).parse(input);
+    if (d.status === "confirmed") {
+      const { data: payment } = await staff.supabase.from("payments").select("note").eq("id", d.id).maybeSingle();
+      if (payment?.note === TEST_PAYMENT_NOTE) return { ok: false, message: "This is a PayHere test payment: no money was received, so it can't be confirmed." };
+    }
     const patch = d.status === "failed" ? { status: d.status, review_note: d.reason || null } : { status: d.status };
     const { data, error } = await staff.supabase.from("payments").update(patch).eq("id", d.id).select("order_id").maybeSingle();
     if (error) return { ok: false, message: dbMessage(error) };

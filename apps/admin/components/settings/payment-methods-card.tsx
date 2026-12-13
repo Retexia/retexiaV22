@@ -11,11 +11,11 @@ export type AdminPaymentMethod = { key: string; label: string; description: stri
 
 const STATUS_OPTIONS = [
   { value: "active", label: "Active: customers can pay this way" },
-  { value: "coming_soon", label: "Coming soon: shown, can't be picked" },
+  { value: "coming_soon", label: "Getting ready: hidden from customers" },
   { value: "off", label: "Off: hidden" },
 ];
 const TONE: Record<string, "success" | "warning" | "neutral"> = { active: "success", coming_soon: "warning", off: "neutral" };
-const STATUS_LABEL: Record<string, string> = { active: "Active", coming_soon: "Coming soon", off: "Off" };
+const STATUS_LABEL: Record<string, string> = { active: "Active", coming_soon: "Getting ready", off: "Off" };
 const ICON: Record<string, typeof CreditCard> = { bank_transfer: Building2, card: CreditCard };
 
 function MethodEditor({ method, canAdmin }: { method: AdminPaymentMethod; canAdmin: boolean }) {

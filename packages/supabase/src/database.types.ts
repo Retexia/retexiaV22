@@ -889,6 +889,7 @@ export type Database = {
           answers: Json
           assigned_to: string | null
           billing_cycle: string
+          cancel_at: string | null
           cancel_reason: string | null
           cancelled_at: string | null
           created_at: string
@@ -913,8 +914,8 @@ export type Database = {
           starts_at: string | null
           status: string
           status_note: string | null
-          trial_fee: number
           trial_ends_at: string | null
+          trial_fee: number
           trial_phone_keys: string[] | null
           trial_reminders: number
           updated_at: string
@@ -925,6 +926,7 @@ export type Database = {
           answers?: Json
           assigned_to?: string | null
           billing_cycle?: string
+          cancel_at?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
           created_at?: string
@@ -949,8 +951,8 @@ export type Database = {
           starts_at?: string | null
           status?: string
           status_note?: string | null
-          trial_fee?: number
           trial_ends_at?: string | null
+          trial_fee?: number
           trial_phone_keys?: string[] | null
           trial_reminders?: number
           updated_at?: string
@@ -961,6 +963,7 @@ export type Database = {
           answers?: Json
           assigned_to?: string | null
           billing_cycle?: string
+          cancel_at?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
           created_at?: string
@@ -985,8 +988,8 @@ export type Database = {
           starts_at?: string | null
           status?: string
           status_note?: string | null
-          trial_fee?: number
           trial_ends_at?: string | null
+          trial_fee?: number
           trial_phone_keys?: string[] | null
           trial_reminders?: number
           updated_at?: string
@@ -2224,7 +2227,6 @@ export type Database = {
       }
     }
     Functions: {
-      admin_gateway_keys: { Args: never; Returns: Json }
       admin_action_secret_status: { Args: { p_product_id: string }; Returns: Json }
       admin_anonymise_user: { Args: { p_user_id: string }; Returns: undefined }
       admin_assign_order: { Args: { p_order_id: string; p_user_id: string }; Returns: undefined }
@@ -2236,6 +2238,7 @@ export type Database = {
       admin_duplicate_product: { Args: { p_product_id: string; p_new_slug: string; p_new_name: string; p_new_code?: string }; Returns: string }
       admin_extend_trial: { Args: { p_order_id: string; p_days: number }; Returns: string }
       admin_form_locked_keys: { Args: { p_form_id: string }; Returns: string[] }
+      admin_gateway_keys: { Args: never; Returns: Json }
       admin_integration_status: { Args: never; Returns: Json }
       admin_order_secret_status: { Args: { p_order_id: string }; Returns: Json }
       admin_purge_user: { Args: { p_user_id: string }; Returns: Json }
@@ -2264,6 +2267,7 @@ export type Database = {
       register_push_token: { Args: { p_token: string; p_platform: string; p_device?: string; p_version?: string }; Returns: undefined }
       request_account_deletion: { Args: { p_reason?: string; p_source?: string }; Returns: Json }
       request_role: { Args: never; Returns: string }
+      run_cancellations: { Args: never; Returns: number }
       run_trials: { Args: never; Returns: Json }
       set_default_payment_method: { Args: { p_key: string }; Returns: undefined }
       staff_role: { Args: never; Returns: string }

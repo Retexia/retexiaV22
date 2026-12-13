@@ -6,7 +6,8 @@ import { z } from "zod";
 import { run, type ActionResult } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
-import { cancelPayhereSubscription, searchPayherePayments } from "@/lib/payhere";
+import { cancelPayhereSubscription, payhereSandbox, searchPayherePayments } from "@/lib/payhere";
+import { TEST_PAYMENT_NOTE } from "@/lib/payhere-notify";
 
 /** Looks the request's payment up in PayHere (by its reference) and records it if received (for a missed notification). */
 export async function checkPayherePayment(input: { orderId: string }): Promise<ActionResult> {
@@ -31,8 +32,9 @@ export async function checkPayherePayment(input: { orderId: string }): Promise<A
           amount: Number(p.amount).toFixed(2),
           currency: p.currency,
           kind: recorded === 0 && Number(order.setup_fee ?? 0) > 0 ? "setup_fee" : "subscription",
-          status: ok ? "confirmed" : "pending",
-          note: ok ? "PayHere (checked by the team)" : `PayHere: paid ${p.amount} ${p.currency}; check before confirming.`,
+          // Sandbox payments are tests: no money was received, so they never start a plan.
+          status: ok && !payhereSandbox() ? "confirmed" : "pending",
+          note: payhereSandbox() ? TEST_PAYMENT_NOTE : ok ? "PayHere (checked by the team)" : `PayHere: paid ${p.amount} ${p.currency}; check before confirming.`,
           origin: recorded === 0 ? "web" : "subscription_recurring",
           paid_at: p.date ? new Date(p.date).toISOString() : "",
         },
@@ -47,7 +49,7 @@ export async function checkPayherePayment(input: { orderId: string }): Promise<A
   });
 }
 
-/** Stops the request's PayHere subscription (no more renewals) and cancels the request. */
+/** Stops the request's PayHere subscription (no more renewals); the request closes at the end of the paid period. */
 export async function cancelPayhere(input: { orderId: string }): Promise<ActionResult> {
   return run(async () => {
     const staff = await requireRole("manageSettings");
@@ -60,6 +62,6 @@ export async function cancelPayhere(input: { orderId: string }): Promise<ActionR
     await db.rpc("svc_payhere_subscription", { p: { order_id: order.id, status: "canceled" } });
     await audit(staff, { action: "payhere.cancel", table: "orders", recordId: order.id, summary: `Cancelled the PayHere subscription of ${order.ref}` });
     revalidatePath(`/requests/${encodeURIComponent(order.ref ?? "")}`);
-    return { ok: true, message: "Subscription cancelled in PayHere and the request is cancelled." };
+    return { ok: true, message: "Subscription cancelled in PayHere. The request closes at the end of the paid period." };
   });
 }

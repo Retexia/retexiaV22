@@ -379,8 +379,39 @@ const ph = (await q(`select status, payhere_subscription_id from public.orders w
 ok(ph.status === "setting_up" && ph.payhere_subscription_id === "420075000001", "a PayHere payment moves the request on and keeps its subscription");
 await q(`select public.svc_payhere_payment($1::jsonb)`, [JSON.stringify({ subscription_id: "420075000001", transaction_id: "ph_1002", amount: "6900.00", currency: "LKR", kind: "subscription", origin: "subscription_recurring", period_end: "2026-12-09T00:00:00Z" })]);
 ok((await q(`select count(*)::int n from public.payments where order_id = $1 and status = 'confirmed'`, [phOrder.id]))[0].n === 2, "PayHere renewals are matched by subscription");
+
+console.log("Cancelling keeps the service until the paid period ends (0062)");
+const inDays = (n) => new Date(Date.now() + n * 86_400_000).toISOString();
+const orderRow = async (id) => (await q(`select status, cancel_at, renews_at, cancelled_at from public.orders where id = $1`, [id]))[0];
+await q(`update public.payments set period_end = $2 where order_id = $1 and reference = 'ph_1002'`, [phOrder.id, inDays(20)]);
+await q(`update public.orders set renews_at = $2 where id = $1`, [phOrder.id, inDays(20)]);
 await q(`select public.svc_payhere_subscription($1::jsonb)`, [JSON.stringify({ subscription_id: "420075000001", status: "canceled" })]);
-ok((await q(`select status from public.orders where id = $1`, [phOrder.id]))[0].status === "cancelled", "a stopped PayHere subscription cancels the request");
+let c = await orderRow(phOrder.id);
+ok(c.status === "setting_up" && c.cancel_at && +new Date(c.cancel_at) === +new Date(c.renews_at), "a subscription stopped at PayHere stays open until the paid period ends");
+await expectError(() => as("authenticated", amaya, `select public.customer_cancelled_subscription($1)`, [phOrder.id]), "nobody can cancel someone else's plan", /Request not found/);
+await as("authenticated", kasun, `select public.customer_cancelled_subscription($1)`, [phOrder.id]);
+ok((await q(`select count(*)::int n from public.notifications_outbox where order_id = $1 and event = 'order.cancel_scheduled' and user_id = $2`, [phOrder.id, kasun]))[0].n <= 1, "cancelling twice tells the customer once");
+ok((await as("authenticated", kasun, `select cancel_at from public.orders where id = $1`, [phOrder.id])).rows[0].cancel_at !== null, "the customer can see when it ends");
+ok((await q(`select public.run_cancellations() n`))[0].n === 0 && (await orderRow(phOrder.id)).status === "setting_up", "the hourly job leaves it alone until then");
+await q(`update public.orders set cancel_at = now() - interval '1 minute' where id = $1`, [phOrder.id]);
+ok((await q(`select public.run_cancellations() n`))[0].n === 1 && (await orderRow(phOrder.id)).status === "cancelled", "then closes it");
+await expectError(() => as("authenticated", kasun, `select public.run_cancellations()`), "customers can't run the hourly job", /permission denied/);
+
+// A bank transfer plan can be cancelled too; nothing paid ahead closes at once; others are never touched.
+const bankOrder = (await as("authenticated", kasun, `insert into public.orders (product_id, package_id, billing_cycle, answers) values ($1, $2, 'yearly', '[]') returning id, user_id`, [lingoP, corePk])).rows[0];
+await q(`insert into public.payments (order_id, user_id, kind, amount, currency, method, status, paid_at) values ($1, $2, 'setup_fee', 78900, 'LKR', 'bank_transfer', 'confirmed', now())`, [bankOrder.id, bankOrder.user_id]);
+await as("authenticated", kasun, `select public.customer_cancelled_subscription($1)`, [bankOrder.id]);
+c = await orderRow(bankOrder.id);
+ok(c.status !== "cancelled" && new Date(c.cancel_at) > new Date(inDays(363)), "a yearly plan paid by bank transfer keeps its year");
+const oldOrder = (await as("authenticated", kasun, `insert into public.orders (product_id, package_id, billing_cycle, answers) values ($1, $2, 'monthly', '[]') returning id, user_id`, [lingoP, corePk])).rows[0];
+await q(`insert into public.payments (order_id, user_id, kind, amount, currency, method, status, paid_at) values ($1, $2, 'setup_fee', 16800, 'LKR', 'bank_transfer', 'confirmed', $3)`, [oldOrder.id, oldOrder.user_id, inDays(-70)]);
+await q(`update public.orders set renews_at = $2 where id = $1`, [oldOrder.id, inDays(-40)]);
+await q(`select public.run_cancellations()`);
+ok((await orderRow(oldOrder.id)).status === "setting_up", "a plan whose renewal date has passed is not closed unless its owner cancelled");
+await as("authenticated", kasun, `select public.customer_cancelled_subscription($1)`, [oldOrder.id]);
+ok((await orderRow(oldOrder.id)).status === "cancelled", "with nothing paid ahead, cancelling closes it at once");
+await db.exec(readFileSync(new URL("../supabase/migrations/0062_cancel_at_period_end.sql", import.meta.url), "utf8"));
+ok(true, "0062 can be run again");
 
 console.log("Feeder: products, customers, form names (0027)");
 ok((await as("authenticated", amaya, `select count(*)::int n from feeder.products`)).rows[0].n === 169, "customers can read the 169 Feeder products");

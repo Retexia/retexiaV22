@@ -8,7 +8,8 @@ import { dbMessage, run, type ActionResult } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { revalidateWebsite } from "@/lib/revalidate";
 
-const uuid = z.uuid();
+// Any UUID-shaped id: the seeded content has ids that z.uuid() (RFC versions only) refuses.
+const uuid = z.guid();
 const slug = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]*$/, "Lowercase letters, numbers and dashes");
 const opt = (max: number) => z.string().max(max).optional().transform((v) => (v?.trim() ? v.trim() : null));
 const href = z.string().trim().max(500).refine((v) => v === "" || /^(\/|#|https?:\/\/|mailto:|tel:)/.test(v), "Start with /, #, https://, mailto: or tel:");
@@ -206,9 +207,7 @@ const sectionInput = z.object({
   id: uuid.optional(),
   page_id: uuid,
   type: z.string().refine(isSectionType, "Unknown section type"),
-  eyebrow: opt(120),
   title: opt(240),
-  highlight: opt(120),
   subtitle: opt(800),
   anchor: z
     .string()
@@ -231,9 +230,6 @@ export async function saveSection(input: unknown): Promise<ActionResult<string>>
       const fieldErrors: Record<string, string> = {};
       for (const issue of parsed.error.issues) fieldErrors[`content.${issue.path.join(".")}`] ??= issue.message;
       return { ok: false, message: "Some section fields need attention.", fieldErrors };
-    }
-    if (d.highlight && d.title && !d.title.includes(d.highlight)) {
-      return { ok: false, message: "The highlight must be part of the title.", fieldErrors: { highlight: "Not found in the title" } };
     }
     const { id, ...rest } = d;
     const row = { ...rest, content: parsed.data as Json };

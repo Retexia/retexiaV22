@@ -1,13 +1,21 @@
 import "server-only";
 
 import { createAdminClient } from "@retexia/supabase/admin";
+import { payhereSandbox } from "./payhere";
+
+/** setPaymentStatus() refuses to confirm a payment with this note. */
+export const TEST_PAYMENT_NOTE = "PayHere test payment (sandbox): no money was received. Don't confirm it.";
 
 /**
  * Applies one verified PayHere notification (idempotent per payment + message).
  * status_code: 2 success, 0 pending, -1 cancelled, -2 failed, -3 chargeback.
+ *
+ * With sandbox keys no money moves: a successful payment is written down as a
+ * test that waits for review, so it never opens a panel or starts a plan.
  */
 export async function handlePayhereNotification(f: Record<string, string>) {
   const db = createAdminClient();
+  const test = payhereSandbox();
   const message = f.message_type || `STATUS_${f.status_code}`;
   const id = `${f.payment_id || f.order_id}:${message}:${f.item_rec_install_paid ?? ""}`;
   const { data: seen } = await db.from("payhere_events").select("processed_at").eq("id", id).maybeSingle();
@@ -40,9 +48,15 @@ export async function handlePayhereNotification(f: Record<string, string>) {
           note = `PayHere: paid ${f.payhere_amount} ${f.payhere_currency}, the request costs ${expected.toFixed(2)} ${order?.currency ?? ""}. Check it before confirming.`;
         }
       }
+      if (test) {
+        status = "pending";
+        note = TEST_PAYMENT_NOTE;
+      }
       const { data, error } = await db.rpc("svc_payhere_payment", {
         p: {
           ...base,
+          // A test subscription must not stay on the request: a real one may follow.
+          ...(test ? { subscription_id: "" } : {}),
           transaction_id: `payhere:${f.payment_id}`,
           amount: Number(f.payhere_amount).toFixed(2),
           currency: f.payhere_currency,
@@ -57,6 +71,8 @@ export async function handlePayhereNotification(f: Record<string, string>) {
       });
       if (error) throw new Error(error.message);
       orderId = (data as { order_id?: string } | null)?.order_id;
+    } else if (test) {
+      // Failures, stops and chargebacks of test payments change nothing; they stay in payhere_events.
     } else if (f.message_type === "RECURRING_STOPPED" || f.item_rec_status === "-1") {
       const { data, error } = await db.rpc("svc_payhere_subscription", { p: { ...base, status: "canceled" } });
       if (error) throw new Error(error.message);

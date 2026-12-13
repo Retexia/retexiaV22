@@ -13,7 +13,8 @@ import { requireRole } from "@/lib/auth";
 import { postSigned } from "@/lib/n8n";
 import { revalidateWebsite } from "@/lib/revalidate";
 
-const uuid = z.uuid();
+// Any UUID-shaped id: the seeded content has ids that z.uuid() (RFC versions only) refuses.
+const uuid = z.guid();
 const slug = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]*$/, "Use lowercase letters, numbers and dashes");
 const hex = z.string().regex(/^#[0-9a-f]{6}$/i, "Use a colour like #2a68d9");
 const key = z.string().regex(/^[a-z][a-z0-9_]*$/, "Use lowercase letters, numbers and underscores");
