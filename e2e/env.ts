@@ -24,4 +24,9 @@ export const appEnv = {
   NEXT_PUBLIC_ADMIN_URL: ADMIN_URL,
   NEXT_PUBLIC_COOKIE_DOMAIN: "",
   REVALIDATE_SECRET: "e2e-revalidate-secret",
+  // Made-up PayHere sandbox keys, only to sign test notifications. PAYHERE_ENABLED is off, like on the live site.
+  PAYHERE_MERCHANT_ID: "1200000",
+  PAYHERE_MERCHANT_SECRET: "e2e-only-merchant-secret",
+  NEXT_PUBLIC_PAYHERE_SANDBOX: "true",
+  PAYHERE_ENABLED: "",
 };

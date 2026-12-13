@@ -139,9 +139,8 @@ test.describe("website editing", () => {
     const [home] = await sql<{ id: string }>(`select id from public.pages where slug = ''`);
     await page.goto(`${ADMIN_URL}/website/pages/${home!.id}`);
     await page.getByRole("button", { name: /Hero/ }).first().click();
-    const title = page.getByLabel("Title", { exact: true });
+    const title = page.getByLabel(/^Title/);
     await title.fill("Your business, answered in seconds");
-    await page.getByLabel("Highlighted words").fill("in seconds");
     await page.getByRole("button", { name: "Save section" }).click();
     await expectToast(page, /Section saved/);
     const [s] = await sql<{ title: string }>(`select title from public.page_sections where page_id = $1 and type = 'hero'`, [home!.id]);

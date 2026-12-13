@@ -92,7 +92,7 @@ How the pieces split the work:
 | Lingo (`lingo`) | Lingo Core (`core`) | 6,900 | 69,000 | 9,900 | – |
 | | Lingo Pro (`pro`) | 14,900 | 149,000 | 19,900 | – |
 | | Lingo Supreme (`supreme`) | 34,900 | 349,000 | 49,900 | – |
-| Post (`post`) | Starter / Growth / Pro | 5,900 / 14,900 / 29,900 | ×10 | 0 | – |
+| Post (`post`) | Starter / Growth / Pro | 8,900 / 10,900 / 19,900 | ×10 | 0 | – |
 | Feeder (`feeder`) | Bulk create v2 (`bulk-import-v2`) | 1,900 | – | 0 | 14 days |
 | | Autopublish (`autopublish`) | free | – | 0 | – |
 | | Lingo Feeder (`lingo-feeder`) | 5,900 | 59,000 | 0 | 7 days |
@@ -364,7 +364,7 @@ Admin → Settings → Theme can override colours (`site_settings`; `theme-overr
 |---|---|
 | Shared | NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY (server only), NEXT_PUBLIC_SITE_URL, NEXT_PUBLIC_WEB_URL, NEXT_PUBLIC_ADMIN_URL, NEXT_PUBLIC_COOKIE_DOMAIN, REVALIDATE_SECRET |
 | Email | RESEND_API_KEY, EMAIL_FROM, EMAIL_REPLY_TO, OUTBOX_WEBHOOK_SECRET |
-| PayHere | PAYHERE_MERCHANT_ID, PAYHERE_MERCHANT_SECRET, PAYHERE_APP_ID, PAYHERE_APP_SECRET, NEXT_PUBLIC_PAYHERE_SANDBOX |
+| PayHere | PAYHERE_ENABLED (website: shows card payment), PAYHERE_MERCHANT_ID, PAYHERE_MERCHANT_SECRET, PAYHERE_APP_ID, PAYHERE_APP_SECRET, NEXT_PUBLIC_PAYHERE_SANDBOX |
 | Post | N8N_POST_URL, N8N_POST_KEY, POST_PUBLISHER, POST_PANEL_URL, POST_PRODUCT_SLUG, POST_CRON_KEY, POST_SAFETY_WORKFLOW, POST_WHATSAPP_INSTANCE, POST_WHATSAPP_KEY |
 | Meta / TikTok | META_APP_ID, META_APP_SECRET, META_GRAPH_VERSION, META_SCOPES, META_INSTAGRAM_DELETE, RETEXIA_META_BUSINESS_ID, RETEXIA_TIKTOK_BC_ID |
 | Lingo | LINGO_PRODUCT_SLUG, NEXT_PUBLIC_LINGO_URL, EVOLUTION_API_URL, EVOLUTION_API_KEY, LINGO_N8N_WEBHOOK_URL |

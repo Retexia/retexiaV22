@@ -94,6 +94,15 @@ Wherever a table has an `icon` column, write a [Lucide](https://lucide.dev/icons
 with dashes, for example `message-circle`, `calendar-clock`, `globe`. An unknown name shows a neutral
 fallback icon.
 
+## Company details in texts
+
+Section texts, FAQs and the policies can use these words in braces. They are filled in from
+`site_settings` (company name and number from `apps/web/lib/company.ts`), so a change shows everywhere:
+`{company}` `{company_number}` `{address}` `{phone}` `{email}` `{hours}`.
+
+Text between `[[card]]` and `[[/card]]` shows only while card payment is on (see `PAYHERE.md`);
+text between `[[no-card]]` and `[[/no-card]]` shows only while it is off.
+
 ## Links
 
 `href` columns and `content` buttons accept:
@@ -105,10 +114,9 @@ fallback icon.
 
 ## Section types
 
-Each row in `page_sections` has a `type` and a `content` JSON. Common columns (`eyebrow`, `title`,
-`highlight`, `subtitle`, `background`, `anchor`) work for every type. `highlight` is the part of the
-title shown in colour; it must appear exactly in the title. `anchor` (e.g. `pricing`) makes the section
-reachable at `/page#pricing`. `background` is `surface` (white) or `sunk` (soft grey-blue band).
+Each row in `page_sections` has a `type` and a `content` JSON. Common columns (`title`, `subtitle`,
+`background`, `anchor`) work for every type. (`eyebrow` and `highlight` are left from the old design and
+aren't shown.) `anchor` (e.g. `pricing`) makes the section reachable at `/page#pricing`. `background` is `surface` (white) or `sunk` (soft grey-blue band).
 
 If `content` does not match the type, that section is hidden and a warning is written to the Vercel
 logs. Fix the JSON and it comes back.
@@ -120,21 +128,20 @@ The big opening block. The first section on a page is its main heading.
   "primary_cta": { "label": "See plans", "href": "#pricing" },
   "secondary_cta": { "label": "Talk to us", "href": "/contact" },
   "visual": "lingo_chat",
-  "show_halo": true,
-  "badge": "Coming soon",
-  "size": "large",
   "chat": {
     "name": "Kandy Cakes",
     "status": "Replies instantly",
     "messages": [
-      { "from": "customer", "text": "Hi, price ekka?", "time": "10:12 pm" },
-      { "from": "business", "text": "Rs. 3,900. Delivery is free in Kandy.", "time": "10:12 pm" }
+      { "from": "customer", "text": "Hi, price ekka?" },
+      { "from": "business", "text": "LKR 3,900. Delivery is free in Kandy." },
+      { "from": "order", "text": "Order saved\nSunday 4 pm\nLKR 3,900" }
     ]
   }
 }
 ```
-`visual`: `lingo_chat` (or `chat`) for the WhatsApp mock, `image` (add `image_url`, `image_alt`), or
-`none`. `size`: `large` or `small`. All keys are optional.
+`visual`: `lingo_chat` (or `chat`) for the example conversation, `image` (add `image_url`, `image_alt`), or
+`none`. The conversation is always labelled "Example conversation" and plays once on the home page. A message
+from `order` is the order note: its first line is the title. All keys are optional.
 
 ### features
 ```json
@@ -146,9 +153,9 @@ For your own list use `"source": "inline"` with
 
 ### products
 ```json
-{ "include_coming_soon": true, "show_status": true }
+{}
 ```
-Cards for every visible product, with "Learn more" or "Join the waitlist".
+A row for every live product: name, tagline, lowest price and a link.
 
 ### services
 ```json
