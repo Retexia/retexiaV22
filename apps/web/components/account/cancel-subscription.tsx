@@ -6,7 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { cancelSubscription } from "@/app/(site)/account/payhere-actions";
 
-/** Stops a PayHere subscription (no more renewals) and closes the request. */
+/** Cancels a paid plan: no more renewals, and it keeps working until the end of the paid period. */
 export function CancelSubscriptionButton({ refId, labels }: { refId: string; labels: { button: string; title: string; body: string; confirm: string; keep: string } }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);

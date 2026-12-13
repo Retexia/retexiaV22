@@ -2,6 +2,7 @@ import { Logo, ThemeToggle } from "@retexia/ui";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CompanyLine } from "@/components/site/company-line";
 import { getSiteSettings } from "@/lib/content";
 import { getT } from "@/lib/strings.server";
 
@@ -19,7 +20,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
         <div className="flex items-center gap-2">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 type-label text-ink-muted transition-hover hover:text-ink focus-visible:focus-ring"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 type-label text-ink-muted transition-hover hover:text-ink focus-visible:focus-ring"
           >
             <ArrowLeft aria-hidden size={16} strokeWidth={1.5} />
             {t("auth.back_to_site", "Back to site")}
@@ -36,6 +37,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
       <main id="main" className="flex flex-1 items-start justify-center px-gutter pt-6 pb-16 md:items-center md:pt-0">
         <div className="w-full max-w-[440px]">{children}</div>
       </main>
+      <CompanyLine />
     </div>
   );
 }

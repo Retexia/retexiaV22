@@ -2,7 +2,8 @@ import Link from "next/link";
 import { cn } from "../cn";
 
 /**
- * Site logo. Without an image the site name is set in Outfit 400 in brand blue.
+ * Site logo. Without an image the site name is set in Outfit 400 in brand blue
+ * (apps whose text font isn't Outfit load it as --font-logo).
  * With `src` (and optional `darkSrc`) the image is shown instead.
  */
 export function Logo({
@@ -30,7 +31,7 @@ export function Logo({
       ) : null}
     </>
   ) : (
-    <span className="font-display text-[22px] leading-none font-normal tracking-[-0.01em] text-brand">{name}</span>
+    <span className="font-[family-name:var(--font-logo,var(--font-outfit))] text-[22px] leading-none font-normal tracking-[-0.01em] text-brand">{name}</span>
   );
   if (!href) return <span className={cn("inline-flex items-center", className)}>{content}</span>;
   return (

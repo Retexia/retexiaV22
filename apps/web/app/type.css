@@ -1,0 +1,198 @@
+/*
+ * Text styles of the website. One family (Bricolage Grotesque, with Noto Sans
+ * Sinhala and Noto Sans Tamil for those scripts) on one scale, each step about
+ * 1.25 times the last: 14, 17, 21, 27, 33, 41, 52 px. Body text is 17 px.
+ * The admin and the product panels keep their own sizes (packages/ui/src/type.css).
+ */
+
+@utility type-display-xl {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 33px;
+  line-height: 38px;
+  letter-spacing: -0.02em;
+  @media (width >= 48rem) {
+    font-size: 41px;
+    line-height: 46px;
+  }
+  @media (width >= 64rem) {
+    font-size: 52px;
+    line-height: 56px;
+    letter-spacing: -0.025em;
+  }
+}
+@utility type-display {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 33px;
+  line-height: 38px;
+  letter-spacing: -0.02em;
+  @media (width >= 48rem) {
+    font-size: 41px;
+    line-height: 46px;
+  }
+}
+@utility type-h1 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 27px;
+  line-height: 33px;
+  letter-spacing: -0.015em;
+  @media (width >= 48rem) {
+    font-size: 33px;
+    line-height: 40px;
+  }
+}
+@utility type-h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 21px;
+  line-height: 28px;
+  letter-spacing: -0.005em;
+}
+@utility type-h3 {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 25px;
+}
+@utility type-body-lg {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 17px;
+  line-height: 26px;
+  @media (width >= 48rem) {
+    font-size: 21px;
+    line-height: 31px;
+  }
+}
+@utility type-body {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 17px;
+  line-height: 26px;
+}
+@utility type-label {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 17px;
+  line-height: 24px;
+}
+@utility type-small {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 21px;
+}
+@utility type-caption {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 20px;
+}
+@utility type-code {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 21px;
+  font-variant-numeric: tabular-nums;
+}
+/* Prices: the biggest number on a plan. */
+@utility type-price {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 33px;
+  line-height: 40px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Long text: policies, FAQ answers and rich text. Lines stay under about 70 characters. */
+@layer components {
+  .rx-prose {
+    color: var(--rx-ink);
+    font-size: 17px;
+    line-height: 27px;
+  }
+  .rx-prose > * {
+    max-width: 68ch;
+  }
+  .rx-prose > * + * {
+    margin-top: 16px;
+  }
+  .rx-prose h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 21px;
+    line-height: 28px;
+    letter-spacing: -0.005em;
+    margin-top: 44px;
+  }
+  .rx-prose > h2:first-child {
+    margin-top: 0;
+  }
+  .rx-prose h3 {
+    font-weight: 600;
+    font-size: 17px;
+    line-height: 25px;
+    margin-top: 28px;
+  }
+  .rx-prose h2 + *,
+  .rx-prose h3 + * {
+    margin-top: 10px;
+  }
+  .rx-prose strong {
+    font-weight: 600;
+  }
+  .rx-prose a {
+    color: var(--rx-link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+  .rx-prose a:hover {
+    color: var(--rx-brand-hover);
+  }
+  .rx-prose ul,
+  .rx-prose ol {
+    padding-left: 22px;
+  }
+  .rx-prose ul {
+    list-style: disc;
+  }
+  .rx-prose ol {
+    list-style: decimal;
+  }
+  .rx-prose li + li {
+    margin-top: 8px;
+  }
+  .rx-prose li::marker {
+    color: var(--rx-ink-muted);
+  }
+  .rx-prose code {
+    background: var(--rx-surface-sunk);
+    border-radius: 6px;
+    padding: 2px 6px;
+  }
+  .rx-prose hr {
+    border-color: var(--rx-line);
+    margin: 32px 0;
+  }
+  .rx-prose table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .rx-prose th,
+  .rx-prose td {
+    border-bottom: 1px solid var(--rx-line);
+    padding: 10px 12px 10px 0;
+    text-align: left;
+    vertical-align: top;
+  }
+  .rx-prose th {
+    font-weight: 600;
+  }
+  .rx-prose-sm > * + * {
+    margin-top: 12px;
+  }
+}

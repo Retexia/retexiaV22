@@ -33,7 +33,7 @@ export function FormField({
   t?: Translate;
 }) {
   const id = fieldDomId(field.key);
-  const optional = t("form.optional", "Optional");
+  const optional = t("form.optional", "optional");
   const hint = field.help_text ? <InlineMarkdown text={field.help_text} /> : undefined;
   const label = <InlineMarkdown text={field.label} />;
   const wrapper = cn(field.width === "half" ? "sm:col-span-1" : "sm:col-span-2");

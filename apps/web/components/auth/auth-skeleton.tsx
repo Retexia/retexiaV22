@@ -7,7 +7,7 @@ export function AuthSkeleton() {
       <Skeleton className="mx-auto h-4 w-56" />
       <Skeleton className="h-10 w-full" />
       <Skeleton className="h-10 w-full" />
-      <Skeleton className="h-12 w-full rounded-full" />
+      <Skeleton className="h-[52px] w-full rounded-md" />
     </Card>
   );
 }

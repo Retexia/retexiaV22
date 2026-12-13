@@ -1,6 +1,115 @@
 @import "tailwindcss";
-@import "@retexia/ui/theme.css";
+@import "@retexia/ui/base.css";
+@import "./type.css";
 
 /* Scan the shared component package for class names. */
 @source "../../../packages/ui/src";
 @source "../../../packages/forms/src";
+
+@theme inline {
+  --font-display: var(--font-latin), var(--font-sinhala), var(--font-tamil), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-latin), var(--font-sinhala), var(--font-tamil), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-latin), ui-monospace, monospace;
+}
+
+/*
+ * The website's shapes. Colours come from the shared tokens; nothing here adds
+ * one. "html:root" so these win over the theme block in the page's head.
+ */
+html:root {
+  --rx-container: 1120px;
+  --rx-gutter: 20px;
+  /* Flat: thin lines and space separate things, not shadows. */
+  --rx-shadow-sm: 0 0 #0000;
+  /* Every button and field is at least 44 px tall. */
+  --rx-control-sm: 44px;
+  --rx-control-md: 48px;
+  --rx-control-lg: 52px;
+  --rx-control-lg-text: 17px;
+  --rx-control-radius: 12px;
+}
+@media (width >= 48rem) {
+  html:root {
+    --rx-gutter: 32px;
+  }
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 96px;
+  }
+  body {
+    font-size: 17px;
+    line-height: 26px;
+    font-optical-sizing: auto;
+  }
+}
+
+/* Questions: the native <details>, opening smoothly where the browser can. */
+.rx-faq {
+  interpolate-size: allow-keywords;
+}
+.rx-faq summary::-webkit-details-marker {
+  display: none;
+}
+.rx-faq details::details-content {
+  block-size: 0;
+  overflow: clip;
+  opacity: 0;
+  transition:
+    block-size 220ms var(--ease-out),
+    opacity 220ms var(--ease-out),
+    content-visibility 220ms allow-discrete;
+}
+.rx-faq details[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+.rx-faq details[open] .rx-faq-chevron {
+  rotate: 180deg;
+}
+
+/*
+ * The homepage conversation: the only animation that starts by itself. Each
+ * line appears in turn, once, in about three seconds. The finished conversation
+ * is what is in the page, so it is complete without JavaScript, when printed,
+ * and for people who ask for less motion.
+ */
+.rx-thread-typing {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rx-thread-in {
+    animation: rx-thread-in 260ms var(--ease-out) both;
+    animation-delay: var(--at, 0ms);
+  }
+  .rx-thread-typing {
+    animation: rx-thread-typing var(--for, 700ms) linear var(--at, 0ms) 1;
+  }
+  .rx-thread-typing i {
+    animation: rx-typing 350ms ease-in-out var(--at, 0ms) 4 alternate;
+  }
+  .rx-thread-typing i:nth-child(2) {
+    animation-delay: calc(var(--at, 0ms) + 120ms);
+  }
+  .rx-thread-typing i:nth-child(3) {
+    animation-delay: calc(var(--at, 0ms) + 240ms);
+  }
+}
+@keyframes rx-thread-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes rx-thread-typing {
+  from,
+  to {
+    visibility: visible;
+  }
+}
+@keyframes rx-typing {
+  to {
+    opacity: 0.35;
+  }
+}

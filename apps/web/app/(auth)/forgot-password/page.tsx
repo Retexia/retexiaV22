@@ -6,7 +6,7 @@ import { getT } from "@/lib/strings.server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return { title: t("auth.forgot.title", "Reset your password"), robots: { index: false } };
+  return { title: t("auth.forgot.title", "Reset your password"), description: t("auth.forgot.meta", "Get an email with a link to choose a new Retexia password."), robots: { index: false } };
 }
 
 export default async function ForgotPasswordPage() {

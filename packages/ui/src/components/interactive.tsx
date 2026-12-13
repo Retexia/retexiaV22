@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Moon, Sun, X } from "lucide-react";
+import { Moon, Sun, X } from "lucide-react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { Toaster as SonnerToaster } from "sonner";
@@ -340,59 +340,6 @@ export function Tabs({
   );
 }
 
-/* --------------------------------------------------------------- Accordion */
-
-export function Accordion({
-  items,
-  className,
-}: {
-  items: { id: string; title: ReactNode; content: ReactNode }[];
-  className?: string;
-}) {
-  const [openId, setOpenId] = useState<string | null>(null);
-  const baseId = useId();
-  return (
-    <div className={cn("divide-y divide-line border-y border-line", className)}>
-      {items.map((item) => {
-        const open = openId === item.id;
-        const buttonId = `${baseId}-${item.id}-button`;
-        const panelId = `${baseId}-${item.id}-panel`;
-        return (
-          <div key={item.id}>
-            <h3>
-              <button
-                id={buttonId}
-                type="button"
-                aria-expanded={open}
-                aria-controls={panelId}
-                onClick={() => setOpenId(open ? null : item.id)}
-                className="flex w-full items-center justify-between gap-4 py-5 text-left type-h2 text-ink transition-hover hover:text-brand focus-visible:focus-ring"
-              >
-                <span>{item.title}</span>
-                <ChevronDown
-                  aria-hidden
-                  size={20}
-                  strokeWidth={1.5}
-                  className={cn("shrink-0 text-ink-muted transition-ui", open && "rotate-180 text-brand")}
-                />
-              </button>
-            </h3>
-            <div
-              id={panelId}
-              role="region"
-              aria-labelledby={buttonId}
-              hidden={!open}
-              className="pb-5 animate-[rx-fade-in_220ms_var(--ease-out)]"
-            >
-              {item.content}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------- ThemeToggle */
 
 /**
@@ -419,7 +366,6 @@ export function ThemeToggle({
         "inline-flex size-9 items-center justify-center rounded-full text-ink-muted transition-hover hover:bg-surface-sunk hover:text-ink focus-visible:focus-ring",
         className,
       )}
-      title={`${labels[current]}. ${labels.switchTo}`}
     >
       <Icon aria-hidden size={18} strokeWidth={1.5} />
       <span className="sr-only">

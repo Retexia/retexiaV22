@@ -11,6 +11,7 @@
     "./tokens": "./src/tokens.ts",
     "./theme-style": "./src/theme-style.tsx",
     "./theme.css": "./src/theme.css",
+    "./base.css": "./src/base.css",
     "./tokens.css": "./src/tokens.css",
     "./icon": "./src/components/icon.tsx",
     "./admin": "./src/admin/index.ts",

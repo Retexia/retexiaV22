@@ -1,7 +1,7 @@
 import type { ElementType, ReactNode } from "react";
 import { cn } from "../cn";
 
-/** Page column: 1040px max, 24px side gutter. */
+/** Page column (--rx-container wide, --rx-gutter at the sides). */
 export function Container({
   children,
   className,
@@ -28,70 +28,41 @@ export function Container({
   );
 }
 
-/** Title with the `highlight` word(s) in the accent colour. */
-export function Highlight({ text, highlight }: { text: string; highlight?: string | null }) {
-  if (!highlight) return <>{text}</>;
-  const index = text.indexOf(highlight);
-  if (index === -1) return <>{text}</>;
-  return (
-    <>
-      {text.slice(0, index)}
-      <span className="text-accent">{highlight}</span>
-      {text.slice(index + highlight.length)}
-    </>
-  );
-}
-
 export type SectionHeaderProps = {
-  eyebrow?: string | null;
   title?: string | null;
-  highlight?: string | null;
   subtitle?: string | null;
   /** h1 for the first section of a page, h2 otherwise. */
   as?: "h1" | "h2";
-  /** display-xl (hero), display (product titles) or heading-1 (sections). */
+  /** display-xl (hero), display (page titles) or heading-1 (sections). */
   size?: "xl" | "display" | "h1";
-  align?: "center" | "left";
   className?: string;
   id?: string;
 };
 
-export function SectionHeader({
-  eyebrow,
-  title,
-  highlight,
-  subtitle,
-  as: Heading = "h2",
-  size = "h1",
-  align = "center",
-  className,
-  id,
-}: SectionHeaderProps) {
-  if (!eyebrow && !title && !subtitle) return null;
+/** A heading and, if there is one, a sentence under it. Left-aligned like everything else on the page. */
+export function SectionHeader({ title, subtitle, as: Heading = "h2", size = "h1", className, id }: SectionHeaderProps) {
+  if (!title && !subtitle) return null;
   return (
-    <header className={cn("flex flex-col gap-3", align === "center" ? "items-center text-center" : "items-start", className)}>
-      {eyebrow ? <p className="type-eyebrow text-accent">{eyebrow}</p> : null}
+    <header className={cn("flex flex-col gap-3", size === "xl" && "gap-5", className)}>
       {title ? (
         <Heading
           id={id}
           className={cn(
-            "max-w-content text-balance text-ink",
+            "max-w-[22ch] text-balance text-ink",
             size === "xl" && "type-display-xl",
             size === "display" && "type-display",
-            size === "h1" && "type-h1",
+            size === "h1" && "max-w-[28ch] type-h1",
           )}
         >
-          <Highlight text={title} highlight={highlight} />
+          {title}
         </Heading>
       ) : null}
-      {subtitle ? (
-        <p className={cn("type-body-lg max-w-measure text-pretty text-ink-muted", size === "xl" && "mt-1")}>{subtitle}</p>
-      ) : null}
+      {subtitle ? <p className={cn("max-w-[58ch] text-pretty text-ink-muted", size === "h1" ? "type-body" : "type-body-lg")}>{subtitle}</p> : null}
     </header>
   );
 }
 
-/** A page band: surface or sunk background, 96px apart on desktop, 48px on mobile. */
+/** A page band: surface or sunk background. */
 export function Section({
   id,
   background = "surface",
@@ -112,11 +83,11 @@ export function Section({
     <section
       id={id}
       aria-labelledby={labelledBy ?? headingId}
-      className={cn("py-12 md:py-24", background === "sunk" ? "bg-surface-sunk" : "bg-surface", className)}
+      className={cn("py-14 md:py-20", background === "sunk" ? "bg-surface-sunk" : "bg-surface", className)}
     >
       <Container>
         {header ? <SectionHeader {...header} id={header.id ?? headingId} /> : null}
-        {children ? <div className={cn(header && (header.title || header.subtitle) && "mt-8 md:mt-12")}>{children}</div> : null}
+        {children ? <div className={cn(header && (header.title || header.subtitle) && "mt-8 md:mt-10")}>{children}</div> : null}
       </Container>
     </section>
   );

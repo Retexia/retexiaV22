@@ -9,8 +9,17 @@ import { createHash } from "node:crypto";
  */
 
 export const payhereSandbox = () => process.env.NEXT_PUBLIC_PAYHERE_SANDBOX !== "false";
-export const payhereReady = () => Boolean(process.env.PAYHERE_MERCHANT_ID && process.env.PAYHERE_MERCHANT_SECRET);
-export const PAYHERE_CURRENCIES = new Set(["LKR", "USD", "GBP", "EUR", "AUD"]);
+/**
+ * The one switch for card payments on the website: PAYHERE_ENABLED=true shows
+ * the card option and the PayHere badge; anything else shows bank transfer only.
+ * Sandbox (test) payments never run on the live site: with sandbox keys the
+ * switch only works on preview deployments and localhost.
+ */
+export const payhereEnabled = () => process.env.PAYHERE_ENABLED === "true" && !(payhereSandbox() && process.env.VERCEL_ENV === "production");
+const payhereReady = () => Boolean(process.env.PAYHERE_MERCHANT_ID && process.env.PAYHERE_MERCHANT_SECRET);
+const PAYHERE_CURRENCIES = new Set(["LKR", "USD", "GBP", "EUR", "AUD"]);
+/** Card payment can be offered for this amount: switched on, keys set, and a currency PayHere takes. */
+export const cardAvailable = (currency: string) => payhereEnabled() && payhereReady() && PAYHERE_CURRENCIES.has(currency.toUpperCase());
 const base = () => (payhereSandbox() ? "https://sandbox.payhere.lk" : "https://www.payhere.lk");
 export const notifyUrl = () => `${(process.env.NEXT_PUBLIC_ADMIN_URL || "https://admin.retexia.com").replace(/\/+$/, "")}/api/payhere/notify`;
 

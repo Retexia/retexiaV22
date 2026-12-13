@@ -1,9 +1,8 @@
-import { Accordion, Badge, Button, Card, Container, Section, SectionHeader, cn, productStyle } from "@retexia/ui";
-import { Icon } from "@retexia/ui/icon";
-import { ArrowRight } from "lucide-react";
+import { Button, Container, Section, SectionHeader, cn } from "@retexia/ui";
 import { SmartImage as Image } from "@/components/smart-image";
 import Link from "next/link";
-import { ChatMock } from "@/components/chat-mock";
+import { ChatThread } from "@/components/chat-thread";
+import { FaqList } from "@/components/faq-list";
 import { Markdown } from "@/components/markdown";
 import {
   freePanelUrl,
@@ -19,6 +18,8 @@ import {
 import { formatPrice } from "@/lib/format";
 import { resolveHref } from "@/lib/links";
 import { headerProps, type RenderContext, type SectionProps } from "./types";
+
+const textLink = "rounded-sm text-link underline underline-offset-4 decoration-1 transition-hover hover:text-brand-hover focus-visible:focus-ring";
 
 function Cta({
   cta,
@@ -41,61 +42,56 @@ function Cta({
   );
 }
 
+function Ctas({ content, ctx }: { content: { primary_cta?: { label: string; href: string }; secondary_cta?: { label: string; href: string } }; ctx: RenderContext }) {
+  if (!content.primary_cta && !content.secondary_cta) return null;
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+      <Cta cta={content.primary_cta} ctx={ctx} variant="primary" />
+      <Cta cta={content.secondary_cta} ctx={ctx} variant="secondary" />
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ hero --- */
 
 export function HeroSection({ section, content, ctx, isFirst }: SectionProps<"hero">) {
   const small = content.size === "small";
   const visual = content.visual === "lingo_chat" || content.visual === "chat" ? "chat" : content.visual;
+  const image = visual === "image" && content.image_url ? content.image_url : null;
+  const beside = visual === "chat" || image;
   return (
     <section
       id={section.anchor ?? undefined}
-      className={cn(
-        "overflow-x-clip",
-        section.background === "sunk" ? "bg-surface-sunk" : "bg-surface",
-        small ? "pt-12 pb-6 md:pt-24 md:pb-12" : "pt-12 pb-12 md:pt-24 md:pb-24",
-      )}
+      className={cn(section.background === "sunk" ? "bg-surface-sunk" : "bg-surface", small ? "pt-12 pb-4 md:pt-16" : "py-12 md:py-20")}
     >
       <Container>
-        <div className="flex flex-col items-center text-center">
-          {content.badge ? (
-            <Badge tone="product" productSlug={ctx.product?.slug} className="mb-4">
-              {content.badge}
-            </Badge>
-          ) : null}
-          <SectionHeader {...headerProps(section, isFirst, small ? "display" : "xl")} />
-          {content.primary_cta || content.secondary_cta ? (
-            <div className="mt-6 flex flex-col items-stretch gap-3 self-stretch sm:flex-row sm:items-center sm:justify-center sm:self-auto">
-              <Cta cta={content.primary_cta} ctx={ctx} variant="primary" />
-              <Cta cta={content.secondary_cta} ctx={ctx} variant="secondary" />
-            </div>
-          ) : null}
-        </div>
-        {visual === "chat" ? (
-          <div className="mt-16">
-            <ChatMock
-              chat={content.chat}
-              showHalo={content.show_halo}
-              label={ctx.t("hero.chat_label", "Example WhatsApp conversation")}
-              customerLabel={ctx.t("hero.chat_customer", "Customer")}
-            />
+        <div className={cn("grid gap-10", beside && "lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:items-center lg:gap-16")}>
+          <div className="flex flex-col gap-7">
+            <SectionHeader {...headerProps(section, isFirst, beside ? "xl" : "display")} />
+            <Ctas content={content} ctx={ctx} />
           </div>
-        ) : null}
-        {visual === "image" && content.image_url ? (
-          <div className="relative mx-auto mt-16 max-w-content">
-            {content.show_halo ? (
-              <div aria-hidden className="absolute -top-10 -right-10 size-64 rounded-full bg-brand-halo md:-right-24" />
-            ) : null}
+          {visual === "chat" ? (
+            <ChatThread
+              messages={content.chat?.messages}
+              name={content.chat?.name ?? ctx.settings.site_name}
+              label={ctx.t("hero.chat_label", "Example conversation")}
+              customerLabel={ctx.t("hero.chat_customer", "Customer")}
+              // The one animation that starts by itself: the homepage conversation, once.
+              play={ctx.page.slug === ""}
+            />
+          ) : null}
+          {image ? (
             <Image
-              src={content.image_url}
+              src={image}
               alt={content.image_alt ?? ""}
               width={1440}
               height={900}
               priority
-              sizes="(min-width: 768px) 720px, 100vw"
-              className="relative h-auto w-full rounded-lg border border-line shadow-float"
+              sizes="(min-width: 1024px) 520px, 100vw"
+              className="h-auto w-full rounded-lg border border-line"
             />
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </Container>
     </section>
   );
@@ -115,12 +111,11 @@ export async function FeaturesSection({ section, content, ctx, isFirst }: Sectio
   if (!items.length) return null;
   return (
     <Section id={section.anchor ?? undefined} background={section.background as "surface" | "sunk"} header={headerProps(section, isFirst)}>
-      <ul className={cn("grid gap-12 sm:grid-cols-2", content.columns === 3 ? "md:grid-cols-3" : "mx-auto max-w-content")}>
+      <ul className="grid gap-x-16 md:grid-cols-2">
         {items.map((item) => (
-          <li key={item.title} className="flex flex-col items-center gap-3 text-center">
-            <Icon name={item.icon} fallback="circle-check" size={28} className="text-accent" />
-            <h3 className="type-h2 text-ink">{item.title}</h3>
-            {item.text ? <p className="max-w-[300px] type-body text-ink-muted">{item.text}</p> : null}
+          <li key={item.title} className="border-t border-line py-5">
+            <h3 className="type-h3 text-ink">{item.title}</h3>
+            {item.text ? <p className="mt-1 max-w-[56ch] type-body text-ink-muted">{item.text}</p> : null}
           </li>
         ))}
       </ul>
@@ -130,57 +125,39 @@ export async function FeaturesSection({ section, content, ctx, isFirst }: Sectio
 
 /* -------------------------------------------------------------- products --- */
 
-export async function ProductsSection({ section, content, ctx, isFirst }: SectionProps<"products">) {
+/** One row per product: its name, the job it takes off your hands, the price and a link. */
+export async function ProductsSection({ section, ctx, isFirst }: SectionProps<"products">) {
   const [products, prices] = await Promise.all([getProducts(), getStartingPrices()]);
-  const list = products.filter((p) => p.status === "live" || (content.include_coming_soon && p.status === "coming_soon"));
+  const list = products.filter((p) => p.status === "live");
   if (!list.length) return null;
   const { t, settings } = ctx;
   return (
     <Section id={section.anchor ?? undefined} background={section.background as "surface" | "sunk"} header={headerProps(section, isFirst)}>
-      <ul className={cn("mx-auto grid gap-6", list.length > 1 ? "max-w-content md:grid-cols-2" : "max-w-measure")}>
+      <ul className="border-b border-line">
         {list.map((p) => {
-          const live = p.status === "live";
           const price = prices[p.id];
-          const href = productHref(p);
           return (
-            <Card as="li" key={p.id} className="flex flex-col gap-4 p-6 md:p-8">
-              <div className="flex items-center justify-between gap-3">
-                <span className="flex size-11 items-center justify-center rounded-full" style={productStyle(p.slug)}>
-                  <Icon name={p.icon} fallback="box" size={22} />
-                </span>
-                {content.show_status ? (
-                  live ? (
-                    <Badge tone="success">{t("product.status.live", "Available now")}</Badge>
-                  ) : (
-                    <Badge tone="neutral">{t("product.status.coming_soon", "Coming soon")}</Badge>
-                  )
-                ) : null}
-              </div>
-              <div className="flex flex-col gap-2">
-                <h3 className="type-h2 text-ink">{p.name}</h3>
-                {p.tagline ? <p className="type-body-lg text-ink-muted">{p.tagline}</p> : null}
-              </div>
-              {live && freePanelUrl(p, price) ? (
-                <p className="type-small text-ink-muted">{t("product.free", "Free for every Retexia account")}</p>
-              ) : null}
-              {live && price ? (
-                <p className="type-small text-ink-muted">
-                  {t("product.from_price", "From {price} a month", {
-                    price: formatPrice(price.amount, price.currency ?? settings.currency_code, settings.currency_locale),
-                  })}
+            <li
+              key={p.id}
+              className="grid gap-x-8 gap-y-1 border-t border-line py-6 md:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_12rem] md:items-baseline lg:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_minmax(0,3fr)]"
+            >
+              <h3 className="type-h2 text-ink">{p.name}</h3>
+              {p.tagline ? <p className="max-w-[48ch] type-body text-ink-muted">{p.tagline}</p> : <span />}
+              <div className="flex flex-wrap items-center justify-between gap-x-6 md:flex-col md:items-end md:justify-start">
+                <p className="type-body whitespace-nowrap text-ink">
+                  {price
+                    ? t("product.from_price", "From {price}/month", {
+                        price: formatPrice(price.amount, price.currency ?? settings.currency_code, settings.currency_locale),
+                      })
+                    : freePanelUrl(p, price)
+                      ? t("product.free", "Free")
+                      : null}
                 </p>
-              ) : null}
-              <div className="mt-auto pt-2">
-                <Link
-                  href={live ? href : `${href}#waitlist`}
-                  className="inline-flex items-center gap-2 rounded-full type-label text-brand transition-hover hover:text-brand-hover focus-visible:focus-ring"
-                >
-                  {live ? t("product.learn_more", "Learn more") : t("product.join_waitlist", "Join the waitlist")}
-                  <span className="sr-only">: {p.name}</span>
-                  <ArrowRight aria-hidden size={16} strokeWidth={1.5} />
+                <Link href={productHref(p)} className={cn("inline-flex min-h-11 items-center type-label md:-mb-2.5", textLink)}>
+                  {t("product.see", "See {name}", { name: p.name.replace(`${settings.site_name} `, "") })}
                 </Link>
               </div>
-            </Card>
+            </li>
           );
         })}
       </ul>
@@ -195,31 +172,25 @@ export async function ServicesSection({ section, ctx, isFirst }: SectionProps<"s
   if (!services.length) return null;
   return (
     <Section id={section.anchor ?? undefined} background={section.background as "surface" | "sunk"} header={headerProps(section, isFirst)}>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {services.map((s) => {
-          const inner = (
-            <>
-              <Icon name={s.icon} fallback="sparkle" size={28} className="text-accent" />
-              <h3 className="type-h2 text-ink">{s.title}</h3>
-              {s.description ? <p className="type-body text-ink-muted">{s.description}</p> : null}
-            </>
-          );
-          return (
-            <Card as="li" key={s.id} padded={false}>
+      <ul className="grid gap-x-16 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+        {services.map((s) => (
+          <li key={s.id}>
+            <h3 className="type-h3 text-ink">
               {s.href ? (
-                <Link href={s.href} className="flex h-full flex-col gap-3 rounded-lg p-6 transition-hover hover:bg-surface-sunk/40 focus-visible:focus-ring">
-                  {inner}
+                <Link href={s.href} className={textLink}>
+                  {s.title}
                 </Link>
               ) : (
-                <div className="flex h-full flex-col gap-3 p-6">{inner}</div>
+                s.title
               )}
-            </Card>
-          );
-        })}
+            </h3>
+            {s.description ? <p className="mt-1 type-body text-ink-muted">{s.description}</p> : null}
+          </li>
+        ))}
       </ul>
-      <p className="mt-8 text-center type-body text-ink-muted">
+      <p className="mt-10 type-body text-ink-muted">
         {ctx.t("services.cta_text", "Have something in mind?")}{" "}
-        <Link href="/contact" className="text-link underline-offset-4 hover:underline">
+        <Link href="/contact" className={textLink}>
           {ctx.t("services.cta_link", "Tell us about it")}
         </Link>
       </p>
@@ -232,23 +203,16 @@ export async function ServicesSection({ section, ctx, isFirst }: SectionProps<"s
 export function StepsSection({ section, content, isFirst }: SectionProps<"steps">) {
   return (
     <Section id={section.anchor ?? undefined} background={section.background as "surface" | "sunk"} header={headerProps(section, isFirst)}>
-      <ol className="grid gap-12 md:grid-cols-3 md:gap-8">
+      <ol className={cn("grid gap-x-12 gap-y-8", content.items.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-8" : "md:grid-cols-3")}>
         {content.items.map((item, i) => (
-          <li key={item.title} className="flex flex-col items-center gap-3 text-center">
-            <span className="relative flex size-14 items-center justify-center rounded-full bg-accent-soft text-accent">
-              <Icon name={item.icon} fallback="circle" size={24} />
-              <span
-                aria-hidden
-                className="absolute -top-1 -right-1 flex size-6 items-center justify-center rounded-full border border-line bg-surface-raised type-caption text-ink"
-              >
-                {i + 1}
-              </span>
+          <li key={item.title} className="grid grid-cols-[2.25rem_1fr] content-start md:grid-cols-1">
+            <span aria-hidden className="type-h1 text-accent">
+              {i + 1}
             </span>
-            <h3 className="type-h2 text-ink">
-              <span className="sr-only">{i + 1}. </span>
-              {item.title}
-            </h3>
-            {item.text ? <p className="max-w-[300px] type-body text-ink-muted">{item.text}</p> : null}
+            <div className="pt-1 md:pt-2">
+              <h3 className="type-h3 text-ink">{item.title}</h3>
+              {item.text ? <p className="mt-1 max-w-[44ch] type-body text-ink-muted">{item.text}</p> : null}
+            </div>
           </li>
         ))}
       </ol>
@@ -261,15 +225,15 @@ export function StepsSection({ section, content, isFirst }: SectionProps<"steps"
 export function AboutSection({ section, content, isFirst }: SectionProps<"about">) {
   return (
     <Section id={section.anchor ?? undefined} background={section.background as "surface" | "sunk"} header={headerProps(section, isFirst)}>
-      <div className="mx-auto flex max-w-content flex-col gap-12">
-        {content.body ? <Markdown className="text-center [&_p]:mx-auto [&_p]:max-w-[560px]">{content.body}</Markdown> : null}
+      <div className={cn("grid gap-10", content.stats.length && "lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-16")}>
+        {content.body ? <Markdown>{content.body}</Markdown> : null}
         {content.stats.length ? (
-          <dl className="grid gap-6 sm:grid-cols-3">
+          <dl className="self-start border-b border-line">
             {content.stats.map((s) => (
-              <Card key={s.label} className="flex flex-col items-center gap-1 text-center">
-                <dt className="order-2 type-body text-ink-muted">{s.label}</dt>
-                <dd className="order-1 font-display text-[36px] leading-[44px] font-light tracking-[-0.015em] text-accent">{s.value}</dd>
-              </Card>
+              <div key={s.label} className="flex items-baseline justify-between gap-6 border-t border-line py-4">
+                <dt className="type-body text-ink-muted">{s.label}</dt>
+                <dd className="shrink-0 type-h3 text-ink">{s.value}</dd>
+              </div>
             ))}
           </dl>
         ) : null}
@@ -279,8 +243,8 @@ export function AboutSection({ section, content, isFirst }: SectionProps<"about"
             alt={content.image_alt ?? ""}
             width={1440}
             height={900}
-            sizes="(min-width: 768px) 720px, 100vw"
-            className="h-auto w-full rounded-lg border border-line shadow-soft"
+            sizes="(min-width: 1024px) 1120px, 100vw"
+            className="h-auto w-full rounded-lg border border-line lg:col-span-full"
           />
         ) : null}
       </div>
@@ -296,21 +260,20 @@ export async function FaqSection({ section, content, ctx, isFirst }: SectionProp
   const faqs = await getFaqs(product?.id ?? null);
   if (!faqs.length) return null;
   return (
-    <Section id={section.anchor ?? undefined} background={section.background as "surface" | "sunk"} header={headerProps(section, isFirst)}>
-      <div className="mx-auto max-w-content">
-        <Accordion
-          items={faqs.map((f) => ({
-            id: f.id,
-            title: f.question,
-            content: <Markdown size="sm">{f.answer}</Markdown>,
-          }))}
+    <Section id={section.anchor ?? undefined} background={section.background as "surface" | "sunk"}>
+      <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
+        <div className="flex flex-col gap-4">
+          <SectionHeader {...headerProps(section, isFirst)} />
+          <p className="type-body text-ink-muted">
+            {ctx.t("faq.more_questions", "Still have a question?")}{" "}
+            <Link href="/contact" className={textLink}>
+              {ctx.t("faq.contact_link", "Talk to us")}
+            </Link>
+          </p>
+        </div>
+        <FaqList
+          items={faqs.map((f) => ({ id: f.id, question: f.question, answer: <Markdown size="sm">{f.answer}</Markdown> }))}
         />
-        <p className="mt-8 text-center type-body text-ink-muted">
-          {ctx.t("faq.more_questions", "Still have a question?")}{" "}
-          <Link href="/contact" className="text-link underline-offset-4 hover:underline">
-            {ctx.t("faq.contact_link", "Talk to us")}
-          </Link>
-        </p>
       </div>
     </Section>
   );
@@ -325,12 +288,12 @@ export async function TestimonialsSection({ section, content, isFirst }: Section
   if (!testimonials.length) return null;
   return (
     <Section id={section.anchor ?? undefined} background={section.background as "surface" | "sunk"} header={headerProps(section, isFirst)}>
-      <ul className={cn("mx-auto grid gap-6", testimonials.length > 1 ? "md:grid-cols-2 lg:grid-cols-3" : "max-w-content")}>
+      <ul className={cn("grid gap-10", testimonials.length > 1 && "md:grid-cols-2")}>
         {testimonials.map((q) => (
-          <Card as="li" key={q.id}>
+          <li key={q.id}>
             <figure className="flex h-full flex-col gap-4">
-              <blockquote className="type-body-lg text-ink">“{q.quote}”</blockquote>
-              <figcaption className="mt-auto flex items-center gap-3">
+              <blockquote className="max-w-[56ch] type-body-lg text-ink">“{q.quote}”</blockquote>
+              <figcaption className="flex items-center gap-3">
                 {q.avatar_url ? (
                   <Image src={q.avatar_url} alt="" width={40} height={40} className="size-10 rounded-full object-cover" />
                 ) : null}
@@ -342,7 +305,7 @@ export async function TestimonialsSection({ section, content, isFirst }: Section
                 </span>
               </figcaption>
             </figure>
-          </Card>
+          </li>
         ))}
       </ul>
     </Section>
@@ -354,14 +317,11 @@ export async function TestimonialsSection({ section, content, isFirst }: Section
 export function CtaSection({ section, content, ctx, isFirst }: SectionProps<"cta">) {
   return (
     <Section id={section.anchor ?? undefined} background={section.background as "surface" | "sunk"}>
-      <div className="flex flex-col items-center text-center">
+      <div className="flex flex-col gap-7 lg:flex-row lg:items-center lg:justify-between lg:gap-12">
         <SectionHeader {...headerProps(section, isFirst)} />
-        {content.primary_cta || content.secondary_cta ? (
-          <div className="mt-6 flex flex-col items-stretch gap-3 self-stretch sm:flex-row sm:items-center sm:justify-center sm:self-auto">
-            <Cta cta={content.primary_cta} ctx={ctx} variant="primary" />
-            <Cta cta={content.secondary_cta} ctx={ctx} variant="secondary" />
-          </div>
-        ) : null}
+        <div className="shrink-0">
+          <Ctas content={content} ctx={ctx} />
+        </div>
       </div>
     </Section>
   );
@@ -372,9 +332,7 @@ export function CtaSection({ section, content, ctx, isFirst }: SectionProps<"cta
 export function RichTextSection({ section, content, isFirst }: SectionProps<"rich_text">) {
   return (
     <Section id={section.anchor ?? undefined} background={section.background as "surface" | "sunk"} header={headerProps(section, isFirst)}>
-      <div className="mx-auto max-w-content">
-        <Markdown>{content.body}</Markdown>
-      </div>
+      <Markdown>{content.body}</Markdown>
     </Section>
   );
 }
@@ -386,7 +344,7 @@ export function ImageTextSection({ section, content, ctx, isFirst }: SectionProp
     <Section id={section.anchor ?? undefined} background={section.background as "surface" | "sunk"}>
       <div className={cn("grid items-center gap-12 md:grid-cols-2", content.image_side === "left" && "md:[&>*:first-child]:order-2")}>
         <div className="flex flex-col gap-6">
-          <SectionHeader {...headerProps(section, isFirst)} align="left" />
+          <SectionHeader {...headerProps(section, isFirst)} />
           {content.body ? <Markdown>{content.body}</Markdown> : null}
           {content.cta ? (
             <div>
@@ -400,7 +358,7 @@ export function ImageTextSection({ section, content, ctx, isFirst }: SectionProp
           width={1200}
           height={900}
           sizes="(min-width: 768px) 520px, 100vw"
-          className="h-auto w-full rounded-lg border border-line shadow-float"
+          className="h-auto w-full rounded-lg border border-line"
         />
       </div>
     </Section>

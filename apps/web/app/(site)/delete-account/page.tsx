@@ -13,12 +13,11 @@ export const metadata: Metadata = {
  */
 export default function DeleteAccountPage() {
   return (
-    <main className="mx-auto flex w-full max-w-[calc(var(--rx-content)_+_2_*_var(--rx-gutter))] flex-col gap-8 px-gutter py-16">
+    <div className="mx-auto flex w-full max-w-[calc(var(--rx-content)_+_2_*_var(--rx-gutter))] flex-col gap-8 px-gutter py-16">
       <header className="flex flex-col gap-3">
-        <p className="type-eyebrow text-ink-muted">Retexia account</p>
         <h1 className="type-display text-ink">Delete your account</h1>
         <p className="type-body-lg text-ink-muted">
-          You can ask us to delete your Retexia account at any time. This covers retexia.com, the Retexia app and every Retexia product (Lingo, Post, Feeder, Plan).
+          You can ask us to delete your Retexia account at any time. This covers retexia.com, the Retexia app and every Retexia product (Lingo, Post, Feeder, MetaFlow, Plan).
         </p>
       </header>
 
@@ -40,7 +39,7 @@ export default function DeleteAccountPage() {
             </Link>{" "}
             with the email you use for Retexia.
           </li>
-          <li>Go to Account → Security.</li>
+          <li>Go to Account, then Security.</li>
           <li>Choose Delete my account and confirm.</li>
         </ol>
         <p className="type-body text-ink-muted">Can&apos;t sign in? Reset your password first, or write to us from the email on your account and we&apos;ll help.</p>
@@ -58,6 +57,6 @@ export default function DeleteAccountPage() {
           The Retexia team deletes the account after your request and emails you when it&apos;s done. Until then you can change your mind from the same place. We keep a short note in our records that the account was deleted, without its data.
         </p>
       </section>
-    </main>
+    </div>
   );
 }

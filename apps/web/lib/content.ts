@@ -4,6 +4,7 @@ import type { Tables } from "@retexia/supabase";
 import { createStaticClient } from "@retexia/supabase/static";
 import { cacheLife, cacheTag } from "next/cache";
 import { parseForm, type FormDef } from "@retexia/forms";
+import { fillDeep } from "./fill-text";
 
 /**
  * Public content, read with the anonymous client (no cookies) and cached with
@@ -172,7 +173,7 @@ export async function getPage(slug: string): Promise<{ page: Page; sections: Pag
     .eq("page_id", page.id)
     .order("sort_order");
   logError(`page_sections/${slug}`, sectionsError);
-  return { page, sections: sections ?? [] };
+  return fillDeep({ page, sections: sections ?? [] }, await getSiteSettings());
 }
 
 export async function getPublishedPages(): Promise<Pick<Page, "slug" | "updated_at" | "show_in_sitemap">[]> {
@@ -203,7 +204,7 @@ export async function getFaqs(productId: string | null): Promise<Faq[]> {
   const query = sb.from("faqs").select("*").order("sort_order");
   const { data, error } = await (productId ? query.eq("product_id", productId) : query.is("product_id", null));
   logError("faqs", error);
-  return data ?? [];
+  return fillDeep(data ?? [], await getSiteSettings());
 }
 
 export async function getTestimonials(productId: string | null): Promise<Testimonial[]> {
@@ -239,10 +240,13 @@ export async function getPackages(productId: string): Promise<PackageWithFeature
     .eq("product_id", productId)
     .order("sort_order");
   logError("packages", error);
-  return (data ?? []).map((pkg) => ({
-    ...pkg,
-    features: [...(pkg.features ?? [])].sort((a, b) => a.sort_order - b.sort_order),
-  }));
+  return fillDeep(
+    (data ?? []).map((pkg) => ({
+      ...pkg,
+      features: [...(pkg.features ?? [])].sort((a, b) => a.sort_order - b.sort_order),
+    })),
+    await getSiteSettings(),
+  );
 }
 
 /** Lowest monthly price per product (for "From LKR 6,900 a month"). */

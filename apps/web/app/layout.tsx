@@ -2,22 +2,19 @@ import "./globals.css";
 
 import { ThemeStyle } from "@retexia/ui/theme-style";
 import type { Metadata, Viewport } from "next";
-import { DM_Mono, DM_Sans, Noto_Sans_Sinhala, Outfit } from "next/font/google";
+import { Bricolage_Grotesque, Noto_Sans_Sinhala, Noto_Sans_Tamil, Outfit } from "next/font/google";
 import type { ReactNode } from "react";
 import { Providers } from "@/components/providers";
 import { getProducts, getSiteSettings, getStrings } from "@/lib/content";
 import { siteUrl } from "@/lib/site-url";
 
-const outfit = Outfit({ subsets: ["latin"], weight: ["300", "400", "500"], variable: "--font-outfit", display: "swap" });
-const dmSans = DM_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-dm-sans", display: "swap" });
-const dmMono = DM_Mono({ subsets: ["latin"], weight: ["400"], variable: "--font-dm-mono", display: "swap" });
-const sinhala = Noto_Sans_Sinhala({
-  subsets: ["sinhala"],
-  weight: ["400", "500"],
-  variable: "--font-sinhala",
-  display: "swap",
-  preload: false,
-});
+// One Latin family for everything (its optical sizes suit both big headlines and
+// small text), with Noto for Sinhala and Tamil.
+const latin = Bricolage_Grotesque({ subsets: ["latin"], axes: ["opsz"], variable: "--font-latin", display: "swap" });
+const sinhala = Noto_Sans_Sinhala({ subsets: ["sinhala"], variable: "--font-sinhala", display: "swap", preload: false });
+const tamil = Noto_Sans_Tamil({ subsets: ["tamil"], variable: "--font-tamil", display: "swap", preload: false });
+// Only for the logo lettering, which stays as it is.
+const logo = Outfit({ subsets: ["latin"], weight: ["400"], variable: "--font-logo", display: "swap", preload: false });
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSiteSettings();
@@ -39,7 +36,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  // The page background (surface token) in each theme.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c1322" },
+  ],
   width: "device-width",
   initialScale: 1,
 };
@@ -50,7 +51,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${outfit.variable} ${dmSans.variable} ${dmMono.variable} ${sinhala.variable}`}
+      className={`${latin.variable} ${sinhala.variable} ${tamil.variable} ${logo.variable}`}
     >
       <head>
         <ThemeStyle overrides={settings.theme} products={products} />

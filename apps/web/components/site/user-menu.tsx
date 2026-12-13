@@ -1,24 +1,22 @@
 "use client";
 
-import { Avatar, Button, DropdownMenu, Skeleton, useMounted } from "@retexia/ui";
+import { Avatar, Button, DropdownMenu } from "@retexia/ui";
 import { createBrowserClient } from "@retexia/supabase/browser";
 import { supabaseEnv } from "@retexia/supabase";
 import type { User } from "@retexia/supabase";
 import { LayoutGrid, LogOut, Package, UserRound } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/strings-context";
 
-type AuthState = { status: "loading" } | { status: "anon" } | { status: "user"; user: User };
+/** "anon" until the browser session says otherwise, so the page's HTML is the signed-out header. */
+export type AuthState = { status: "anon" } | { status: "user"; user: User };
 
 /** Signed-in state from the browser session (the header is cached, so this runs client-side). */
 export function useAuthUser(): AuthState {
-  const [state, setState] = useState<AuthState>({ status: "loading" });
+  const [state, setState] = useState<AuthState>({ status: "anon" });
   useEffect(() => {
-    if (!supabaseEnv().configured) {
-      queueMicrotask(() => setState({ status: "anon" }));
-      return;
-    }
+    if (!supabaseEnv().configured) return;
     const supabase = createBrowserClient();
     let active = true;
     supabase.auth.getSession().then(({ data }) => {
@@ -46,20 +44,19 @@ async function signOut(router: ReturnType<typeof useRouter>) {
   router.refresh();
 }
 
-/** "Sign in" link, or an avatar menu (Account, Products, Sign out). */
-export function UserMenu() {
-  const t = useT();
-  const auth = useAuthUser();
-  const router = useRouter();
-  const pathname = usePathname();
-  const mounted = useMounted();
+/** /login, coming back to this page afterwards. */
+function loginHref(pathname: string) {
+  return pathname && pathname !== "/" && !pathname.startsWith("/login") ? `/login?next=${encodeURIComponent(pathname)}` : "/login";
+}
 
-  if (!mounted || auth.status === "loading") return <Skeleton className="size-9 rounded-full" />;
+/** "Sign in" link, or an avatar menu (Account, Products, Sign out). */
+export function UserMenu({ auth, pathname }: { auth: AuthState; pathname: string }) {
+  const t = useT();
+  const router = useRouter();
 
   if (auth.status === "anon") {
-    const next = pathname && pathname !== "/" && !pathname.startsWith("/login") ? `?next=${encodeURIComponent(pathname)}` : "";
     return (
-      <Button href={`/login${next}`} variant="ghost" size="sm">
+      <Button href={loginHref(pathname)} variant="ghost" size="sm">
         {t("nav.sign_in", "Sign in")}
       </Button>
     );
@@ -69,7 +66,7 @@ export function UserMenu() {
   return (
     <DropdownMenu
       triggerLabel={t("nav.account_menu", "Account menu")}
-      triggerClassName="inline-flex rounded-full focus-visible:focus-ring"
+      triggerClassName="inline-flex size-11 items-center justify-center rounded-full focus-visible:focus-ring"
       trigger={<Avatar name={name} size={36} />}
       header={
         <div className="flex flex-col">
@@ -96,14 +93,12 @@ export function UserMenu() {
 }
 
 /** Account links at the bottom of the mobile menu. */
-export function MobileUserLinks() {
+export function MobileUserLinks({ auth, pathname }: { auth: AuthState; pathname: string }) {
   const t = useT();
-  const auth = useAuthUser();
   const router = useRouter();
-  if (auth.status === "loading") return null;
   if (auth.status === "anon") {
     return (
-      <Button href="/login" variant="secondary" size="lg" fullWidth>
+      <Button href={loginHref(pathname)} variant="secondary" size="lg" fullWidth>
         {t("nav.sign_in", "Sign in")}
       </Button>
     );

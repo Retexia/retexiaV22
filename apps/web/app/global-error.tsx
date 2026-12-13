@@ -9,12 +9,12 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
       <body className="bg-surface font-sans text-ink">
         <main className="flex min-h-dvh items-center justify-center px-6">
           <div className="flex max-w-[480px] flex-col items-center gap-4 text-center">
-            <h1 className="text-[30px] leading-[38px] font-light">We hit a small bump</h1>
+            <h1 className="text-[33px] leading-[40px] font-semibold">Something went wrong</h1>
             <p className="text-[16px] leading-[26px] text-ink-muted">Please try again in a moment.</p>
             <button
               type="button"
               onClick={() => reset()}
-              className="h-12 rounded-full bg-brand px-6 text-[14px] font-medium text-on-brand"
+              className="h-12 rounded-xl bg-brand px-6 text-[16px] font-semibold text-on-brand"
             >
               Try again
             </button>

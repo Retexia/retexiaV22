@@ -9,8 +9,9 @@ import { z } from "zod";
 const text = z.string().trim().min(1);
 const cta = z.object({ label: text, href: text });
 
+/** "order" is the order note at the end of a conversation: its first line is the title. */
 const chatMessage = z.object({
-  from: z.enum(["customer", "business"]),
+  from: z.enum(["customer", "business", "order"]),
   text: text,
   time: z.string().optional(),
 });
@@ -40,8 +41,6 @@ export const sectionSchemas = {
     columns: z.union([z.literal(2), z.literal(3)]).default(3),
   }),
   products: z.object({
-    include_coming_soon: z.boolean().default(true),
-    show_status: z.boolean().default(true),
   }),
   services: z.object({ layout: z.enum(["grid"]).default("grid") }),
   steps: z.object({

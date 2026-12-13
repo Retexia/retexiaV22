@@ -1,7 +1,7 @@
 // Retexia design system. Icon lives in "@retexia/ui/icon" (Server Components only).
 export { cn } from "./cn";
 export { ProgressLine, RetexiaLoader } from "./components/loading";
-export { Container, Highlight, Section, SectionHeader, type SectionHeaderProps } from "./components/layout";
+export { Container, Section, SectionHeader, type SectionHeaderProps } from "./components/layout";
 export { Button, buttonClasses, isExternalHref, type ButtonProps, type ButtonSize, type ButtonVariant } from "./components/button";
 export {
   Alert,
@@ -31,7 +31,6 @@ export {
   type SelectOption,
 } from "./components/form-controls";
 export {
-  Accordion,
   Dialog,
   DropdownMenu,
   Tabs,
@@ -40,8 +39,6 @@ export {
   useMounted,
   type MenuItem,
 } from "./components/interactive";
-export { NavBar, type NavItem, type NavProduct } from "./components/navbar";
-export { Footer, type FooterColumn, type FooterLink } from "./components/footer";
 export { Logo } from "./components/logo";
 export {
   PricingCard,

@@ -10,7 +10,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
     <div className="flex min-h-dvh flex-col">
       <a
         href="#main"
-        className="sr-only z-50 rounded-full bg-brand px-4 py-2 type-label text-on-brand focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-50 rounded-md bg-brand px-4 py-2 type-label text-on-brand focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         {t("nav.skip", "Skip to content")}
       </a>

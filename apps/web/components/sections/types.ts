@@ -21,9 +21,7 @@ export type SectionProps<T extends SectionType> = {
 
 export function headerProps(section: PageSection, isFirst: boolean, size: SectionHeaderProps["size"] = "h1"): SectionHeaderProps {
   return {
-    eyebrow: section.eyebrow,
     title: section.title,
-    highlight: section.highlight,
     subtitle: section.subtitle,
     as: isFirst ? "h1" : "h2",
     size: isFirst && size === "h1" ? "display" : size,

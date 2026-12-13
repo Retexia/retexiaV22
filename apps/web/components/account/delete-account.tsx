@@ -1,6 +1,7 @@
 "use client";
 
-import { Button, Card, Dialog, Field, Textarea, formatDate } from "@retexia/ui";
+import { Button, Card, Dialog, Field, Textarea } from "@retexia/ui";
+import { formatDate } from "@/lib/format";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";

@@ -7,7 +7,7 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-full type-label transition-hover focus-visible:focus-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50";
+  "inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-[var(--rx-control-radius,9999px)] type-label transition-hover focus-visible:focus-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 const variants: Record<ButtonVariant, string> = {
   primary: "bg-brand text-on-brand shadow-soft hover:bg-brand-hover active:bg-brand-hover",
@@ -18,9 +18,9 @@ const variants: Record<ButtonVariant, string> = {
 };
 
 const sizes: Record<ButtonSize, string> = {
-  sm: "h-8 px-4",
-  md: "h-10 px-5",
-  lg: "h-12 px-6 text-[14px]",
+  sm: "h-[var(--rx-control-sm,32px)] px-4",
+  md: "h-[var(--rx-control-md,40px)] px-5",
+  lg: "h-[var(--rx-control-lg,48px)] px-6 text-[length:var(--rx-control-lg-text,14px)]",
 };
 
 export function buttonClasses({

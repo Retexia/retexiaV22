@@ -6,8 +6,9 @@ import { RESUME_COOKIE, handoffPath, readResume } from "@/lib/panel-handoff";
 /**
  * Runs before every page request:
  * 1. refreshes the Supabase session cookie,
- * 2. sends signed-out visitors from /account/** and /<product>/get-started
- *    to /login?next=<url>,
+ * 2. sends signed-out visitors from /account/** to /login?next=<url> (the
+ *    checkout at /<product>/get-started is open to everyone; it asks people to
+ *    sign in when they order),
  * 3. shows the maintenance page to everyone except the Retexia team when
  *    site_settings.maintenance_mode is on (flag cached for 60 seconds).
  */
@@ -34,7 +35,7 @@ async function maintenanceMode(): Promise<boolean> {
 }
 
 function isProtected(pathname: string) {
-  return pathname === "/account" || pathname.startsWith("/account/") || /^\/[^/]+\/get-started\/?$/.test(pathname);
+  return pathname === "/account" || pathname.startsWith("/account/");
 }
 
 const MAINTENANCE_EXEMPT = /^\/(maintenance|login|auth|api|forgot-password|reset-password|delete-account|app-auth|\.well-known)(\/|$)/;

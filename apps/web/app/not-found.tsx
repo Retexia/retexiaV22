@@ -1,5 +1,6 @@
 import { Logo } from "@retexia/ui";
 import { NotFoundContent } from "@/components/not-found-content";
+import { CompanyLine } from "@/components/site/company-line";
 import { getSiteSettings } from "@/lib/content";
 
 /** 404 outside the site layout (e.g. /a/b/c): adds a minimal header. */
@@ -13,6 +14,7 @@ export default async function NotFound() {
       <main id="main" className="flex flex-1 flex-col">
         <NotFoundContent />
       </main>
+      <CompanyLine />
     </div>
   );
 }

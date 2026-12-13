@@ -3,7 +3,7 @@
 import { createServerClient } from "@retexia/supabase/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { PAYHERE_CURRENCIES, cancelPayhereSubscription, checkoutHash, money, notifyUrl, payhereReady, payhereSandbox } from "@/lib/payhere.server";
+import { cancelPayhereSubscription, cardAvailable, checkoutHash, money, notifyUrl, payhereSandbox } from "@/lib/payhere.server";
 import { requestOrigin } from "@/lib/site-url";
 import { getT } from "@/lib/strings.server";
 
@@ -20,7 +20,6 @@ export type PayherePayment = Record<string, string | boolean>;
 export async function startPayhere(input: { ref: string }): Promise<Result<PayherePayment>> {
   const t = await getT();
   const unavailable = t("order.pay.unavailable", "Online payment isn't available right now. Please try again shortly or message us.");
-  if (!payhereReady()) return { ok: false, message: unavailable };
   const ref = refSchema.safeParse(input.ref);
   if (!ref.success) return { ok: false, message: unavailable };
 
@@ -36,7 +35,7 @@ export async function startPayhere(input: { ref: string }): Promise<Result<Payhe
   const { data: product } = await supabase.from("products").select("name, pay_online").eq("id", order.product_id).maybeSingle();
   if (!product?.pay_online) return { ok: false, message: unavailable };
   const currency = (order.currency ?? "LKR").toUpperCase();
-  if (!PAYHERE_CURRENCIES.has(currency)) return { ok: false, message: unavailable };
+  if (!cardAvailable(currency)) return { ok: false, message: unavailable };
   const price = Number(order.price_amount ?? 0);
   if (price <= 0) return { ok: false, message: unavailable };
   // A paid trial not started yet: one payment of the trial fee (no subscription until the trial ends).
@@ -87,7 +86,11 @@ export async function startPayhere(input: { ref: string }): Promise<Result<Payhe
   return { ok: true, data: payment };
 }
 
-/** Cancel the request's PayHere subscription (no more renewals), then close the request. */
+/**
+ * "Cancel subscription": stops the renewals at PayHere (when the plan is paid by
+ * card), then schedules the request to close at the end of the paid period, so
+ * the customer keeps what they paid for (migration 0062).
+ */
 export async function cancelSubscription(input: { ref: string }): Promise<{ ok: boolean; message: string }> {
   const t = await getT();
   const failed = t("order.pay.cancel_failed", "We couldn't cancel it right now. Please try again, or message us.");
@@ -95,13 +98,19 @@ export async function cancelSubscription(input: { ref: string }): Promise<{ ok: 
   if (!ref.success) return { ok: false, message: failed };
   const supabase = await createServerClient();
   const { data: order } = await supabase.from("orders").select("id, payhere_subscription_id").eq("ref", ref.data).maybeSingle();
-  if (!order?.payhere_subscription_id) return { ok: false, message: failed };
-  const r = await cancelPayhereSubscription(order.payhere_subscription_id);
-  if (!r.ok) {
-    console.error("[payhere] cancel failed:", r.error);
+  if (!order) return { ok: false, message: failed };
+  if (order.payhere_subscription_id) {
+    const r = await cancelPayhereSubscription(order.payhere_subscription_id);
+    if (!r.ok) {
+      console.error("[payhere] cancel failed:", r.error);
+      return { ok: false, message: failed };
+    }
+  }
+  const { error } = await supabase.rpc("customer_cancelled_subscription", { p_order_id: order.id });
+  if (error) {
+    console.error("[orders] cancel failed:", error.message);
     return { ok: false, message: failed };
   }
-  await supabase.rpc("customer_cancelled_subscription", { p_order_id: order.id });
   revalidatePath("/account", "layout");
-  return { ok: true, message: t("order.pay.cancelled", "Your subscription is cancelled. You won't be charged again.") };
+  return { ok: true, message: t("order.pay.cancelled_done", "Your plan is cancelled. You won't be charged again.") };
 }

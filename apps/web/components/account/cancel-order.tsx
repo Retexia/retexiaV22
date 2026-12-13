@@ -50,7 +50,7 @@ export function CancelOrderButton({ orderId, orderRef }: { orderId: string; orde
           </>
         }
       >
-        <Field label={t("order.cancel.reason", "Reason")} optionalLabel={t("form.optional", "Optional")}>
+        <Field label={t("order.cancel.reason", "Reason")} optionalLabel={t("form.optional", "optional")}>
           <Textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
       </Dialog>

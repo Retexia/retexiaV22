@@ -11,7 +11,7 @@ import { getT } from "@/lib/strings.server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return { title: t("auth.signup.title", "Create your account"), robots: { index: false } };
+  return { title: t("auth.signup.title", "Create your account"), description: t("auth.signup.meta", "Create a free Retexia account with your name and email."), robots: { index: false } };
 }
 
 export default function SignupPage({ searchParams }: PageProps<"/signup">) {

@@ -66,10 +66,10 @@ export function PaymentProofForm({ orderId, orderRef }: { orderId: string; order
           </span>
         </div>
       </Field>
-      <Field label={t("order.proof.reference", "Payment reference")} optionalLabel={t("form.optional", "Optional")}>
+      <Field label={t("order.proof.reference", "Payment reference")} optionalLabel={t("form.optional", "optional")}>
         <Input value={reference} maxLength={200} onChange={(e) => setReference(e.target.value)} />
       </Field>
-      <Field label={t("order.proof.note", "Note for us")} optionalLabel={t("form.optional", "Optional")}>
+      <Field label={t("order.proof.note", "Note for us")} optionalLabel={t("form.optional", "optional")}>
         <Textarea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
       <Button type="submit" loading={pending} className="self-start">

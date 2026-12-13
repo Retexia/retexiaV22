@@ -36,7 +36,7 @@ export function WaitlistForm({ productId }: { productId: string }) {
 
   if (done) {
     return (
-      <p role="status" className="inline-flex items-center gap-2 rounded-full bg-success-soft px-4 py-2 type-label text-success">
+      <p role="status" className="inline-flex items-center gap-2 rounded-md bg-success-soft px-4 py-2 type-label text-success">
         <CircleCheck aria-hidden size={18} strokeWidth={1.5} />
         {done}
       </p>

@@ -17,7 +17,10 @@ const inputSchema = z.object({
   packageSlug: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
   cycle: z.enum(["monthly", "yearly"]),
   values: z.record(z.string(), z.unknown()),
-  note: z.string().max(2000).optional(),
+  /** The "I agree to the Terms of Service and Refund & Cancellation Policy" box. */
+  agreed: z.literal(true),
+  /** How a paid order will be paid; ignored for free trials. */
+  method: z.enum(["bank_transfer", "card"]).nullish(),
 });
 
 const PROFILE_FIELDS = {
@@ -28,7 +31,7 @@ const PROFILE_FIELDS = {
 } as const;
 
 /**
- * Places an order from the onboarding form. Everything is re-checked here
+ * Places an order from the checkout. Everything is re-checked here
  * against the database: the form definition, the package and the product.
  * Price, status and reference are set by the database trigger, never by us.
  */
@@ -37,7 +40,7 @@ export async function submitOrder(input: z.input<typeof inputSchema>): Promise<S
   const generic = t("form.error.generic", "Something went wrong. Please try again, or message us on WhatsApp.");
   const parsed = inputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: generic };
-  const { pageSlug, packageSlug, cycle, values } = parsed.data;
+  const { pageSlug, packageSlug, cycle, values, method } = parsed.data;
 
   const supabase = await createServerClient();
   const { data: auth } = await supabase.auth.getUser();
@@ -81,7 +84,17 @@ export async function submitOrder(input: z.input<typeof inputSchema>): Promise<S
       step: result.firstInvalidStep,
     };
   }
-  const answers = buildAnswers(form, result.values, { yes: t("common.yes", "Yes"), no: t("common.no", "No") });
+  const answers = [
+    ...buildAnswers(form, result.values, { yes: t("common.yes", "Yes"), no: t("common.no", "No") }),
+    // Kept with the order: what the customer agreed to.
+    {
+      key: "agree_terms",
+      step: t("checkout.agreement", "Agreement"),
+      label: t("checkout.agreement_label", "Terms of Service and Refund & Cancellation Policy"),
+      value: true,
+      display_value: t("checkout.agreed", "Agreed"),
+    },
+  ];
 
   // Double-submit protection: an identical order in the last 60 seconds wins.
   const since = new Date(Date.now() - 60_000).toISOString();
@@ -107,11 +120,17 @@ export async function submitOrder(input: z.input<typeof inputSchema>): Promise<S
       answers: answers as unknown as Json,
       form_id: form.id,
     })
-    .select("ref")
+    .select("id, ref, status")
     .single();
   if (error || !order?.ref) {
     console.error("[orders] insert failed:", error?.message);
     return { ok: false, message: generic };
+  }
+
+  // The way to pay picked at checkout (it can be changed on the order's page until it is paid).
+  if (method && order.status === "awaiting_payment") {
+    const { error: methodError } = await supabase.rpc("customer_set_payment_method", { p_order_id: order.id, p_method: method });
+    if (methodError) console.error("[orders] payment method not saved:", methodError.message);
   }
 
   // Fill empty profile fields from the answers (fields with prefill_from).

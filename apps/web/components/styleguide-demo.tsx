@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Accordion,
   Alert,
   Avatar,
   Badge,
@@ -25,6 +24,7 @@ import {
   Textarea,
   ThemeToggle,
 } from "@retexia/ui";
+import { FaqList } from "@/components/faq-list";
 import { Package } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -38,7 +38,7 @@ const options = [
 function Row({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-4 border-t border-line pt-8">
-      <h2 className="type-eyebrow text-ink-muted">{title}</h2>
+      <h2 className="type-h3 text-ink-muted">{title}</h2>
       {children}
     </section>
   );
@@ -78,7 +78,6 @@ export function StyleguideDemo({ productSlugs }: { productSlugs: string[] }) {
       </Row>
 
       <Row title="Type">
-        <p className="type-eyebrow text-brand">Simple tools for busy businesses</p>
         <p className="type-display-xl">Less noise. More <span className="text-brand">clarity.</span></p>
         <p className="type-display">Display 36/44</p>
         <p className="type-h1">Heading 1 26/34</p>
@@ -199,7 +198,7 @@ export function StyleguideDemo({ productSlugs }: { productSlugs: string[] }) {
           <Skeleton className="h-6 w-1/2" />
           <Skeleton className="h-24 w-full" />
         </div>
-        <Accordion items={[{ id: "1", title: "Do I need technical skills?", content: <p className="type-body text-ink-muted">No. We set everything up.</p> }]} />
+        <FaqList items={[{ id: "1", question: "Do I need technical skills?", answer: <p className="type-body text-ink-muted">No. We set everything up.</p> }]} />
       </Row>
     </div>
   );

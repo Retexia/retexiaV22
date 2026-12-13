@@ -2,10 +2,11 @@ import "server-only";
 
 import type { Database, SupabaseClient, Tables } from "@retexia/supabase";
 import type { Answer } from "@retexia/forms";
+import { cardAvailable } from "./payhere.server";
 
 /** Every orders column a customer may read (admin_note is not granted). */
 const ORDER_COLUMNS =
-  "id, ref, status, status_note, billing_cycle, package_name, price_amount, setup_fee, currency, answers, form_version, product_id, package_id, created_at, updated_at, starts_at, renews_at, cancelled_at, paused_at, payment_method, payhere_subscription_id, trial_ends_at, trial_fee";
+  "id, ref, status, status_note, billing_cycle, package_name, price_amount, setup_fee, currency, answers, form_version, product_id, package_id, created_at, updated_at, starts_at, renews_at, cancel_at, cancelled_at, paused_at, payment_method, payhere_subscription_id, trial_ends_at, trial_fee";
 
 export type CustomerOrder = Omit<Tables<"orders">, "admin_note" | "user_id" | "form_id" | "customer_note" | "trial_phone_keys" | "trial_reminders"> & {
   answers: Answer[];
@@ -72,15 +73,19 @@ export async function getVisibleServiceFields(supabase: Client, orderId: string)
   return Array.isArray(data) ? (data as VisibleServiceField[]) : [];
 }
 
-export type PaymentMethod = Pick<Tables<"payment_methods">, "key" | "label" | "description" | "status" | "is_default" | "instructions">;
+export type PaymentMethod = Pick<Tables<"payment_methods">, "key" | "label" | "description" | "is_default" | "instructions">;
 
-/** Payment methods customers can see (active and coming soon), read fresh so admin changes show at once. */
-export async function getPaymentMethods(supabase: Client): Promise<PaymentMethod[]> {
+/**
+ * How customers can pay right now, read fresh so admin changes show at once.
+ * Card needs the website's card switch too (PAYHERE_ENABLED); a method that is
+ * off or not ready is never mentioned.
+ */
+export async function getPaymentMethods(supabase: Client, currency: string): Promise<PaymentMethod[]> {
   const { data, error } = await supabase
     .from("payment_methods")
-    .select("key, label, description, status, is_default, instructions")
-    .neq("status", "off")
+    .select("key, label, description, is_default, instructions")
+    .eq("status", "active")
     .order("sort_order");
   if (error) console.error("[orders] payment methods failed:", error.message);
-  return data ?? [];
+  return (data ?? []).filter((m) => m.key !== "card" || cardAvailable(currency));
 }

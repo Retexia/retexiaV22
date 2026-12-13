@@ -1,3 +1,4 @@
+import { COMPANY } from "@/lib/company";
 import { Button } from "@retexia/ui";
 import { Receipt, type ReceiptData } from "@retexia/ui/receipt";
 import { ArrowLeft } from "lucide-react";
@@ -41,8 +42,8 @@ export default async function CustomerReceiptPage({ params }: PageProps<"/accoun
           : t("order.payment.other", "Payment");
   const data: ReceiptData = {
     business: {
-      name: settings.invoice_business_name || settings.site_name,
-      address: settings.invoice_address ?? settings.address,
+      name: settings.invoice_business_name || COMPANY.legalName,
+      address: settings.invoice_address ?? [t("footer.company_number", "Company No. {number}", { number: COMPANY.number }), settings.address].filter(Boolean).join("\n"),
       logoUrl: settings.invoice_logo_url ?? settings.logo_url,
       footer: settings.invoice_footer,
       email: settings.contact_email,

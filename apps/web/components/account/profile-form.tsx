@@ -54,19 +54,19 @@ export function ProfileForm({
         <Field label={t("auth.full_name", "Full name")} required error={errors.full_name?.message} className="sm:col-span-2">
           <Input autoComplete="name" {...form.register("full_name")} />
         </Field>
-        <Field label={t("contact.phone", "Phone")} optionalLabel={t("form.optional", "Optional")} error={errors.phone?.message}>
+        <Field label={t("contact.phone", "Phone")} optionalLabel={t("form.optional", "optional")} error={errors.phone?.message}>
           <Input type="tel" inputMode="tel" autoComplete="tel" placeholder="+94 77 123 4567" {...form.register("phone")} />
         </Field>
         <Field
           label={t("account.profile.whatsapp", "WhatsApp number")}
-          optionalLabel={t("form.optional", "Optional")}
+          optionalLabel={t("form.optional", "optional")}
           error={errors.whatsapp?.message}
         >
           <Input type="tel" inputMode="tel" placeholder="+94 77 123 4567" {...form.register("whatsapp")} />
         </Field>
         <Field
           label={t("contact.business", "Business name")}
-          optionalLabel={t("form.optional", "Optional")}
+          optionalLabel={t("form.optional", "optional")}
           error={errors.business_name?.message}
           className="sm:col-span-2"
         >

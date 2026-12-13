@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SectionRenderer } from "@/components/sections/section-renderer";
 import { getPackages, getPage, getProducts, getSiteSettings, type Page, type Product, type SiteSettings } from "@/lib/content";
+import { COMPANY } from "@/lib/company";
 import { siteUrl } from "@/lib/site-url";
 import { getT } from "@/lib/strings.server";
 
@@ -20,10 +21,14 @@ export async function pageMetadata(slug: string): Promise<Metadata> {
     description,
     alternates: { canonical: url },
     openGraph: {
+      type: "website",
+      siteName: settings.site_name,
+      locale: "en_LK",
       title,
       description,
       url,
-      ...(page.og_image_url ? { images: [{ url: page.og_image_url }] } : {}),
+      // Page-level openGraph replaces the layout's, so the default image is named here too.
+      images: [{ url: page.og_image_url ?? settings.og_image_url ?? "/opengraph-image" }],
     },
   };
 }
@@ -33,6 +38,8 @@ function organizationLd(settings: SiteSettings) {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: settings.site_name,
+    legalName: COMPANY.legalName,
+    identifier: COMPANY.number,
     url: siteUrl(),
     description: settings.seo_default_description ?? settings.tagline ?? undefined,
     ...(settings.logo_url ? { logo: settings.logo_url } : {}),

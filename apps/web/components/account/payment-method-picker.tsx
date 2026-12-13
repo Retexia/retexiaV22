@@ -1,18 +1,18 @@
 "use client";
 
-import { Badge, cn } from "@retexia/ui";
+import { cn } from "@retexia/ui";
 import { Building2, CreditCard } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { choosePaymentMethod } from "@/app/(site)/account/actions";
 
-export type PickerMethod = { key: string; label: string; description: string | null; status: string };
+export type PickerMethod = { key: string; label: string; description: string | null };
 
 const ICONS: Record<string, typeof CreditCard> = { bank_transfer: Building2, card: CreditCard };
 
-/** Bank transfer or card: active methods can be picked; "coming soon" ones are shown but not selectable. */
-export function PaymentMethodPicker({ orderId, methods, current, soonLabel, legend }: { orderId: string; methods: PickerMethod[]; current: string; soonLabel: string; legend: string }) {
+/** Bank transfer or card: only the ways that work right now are listed. */
+export function PaymentMethodPicker({ orderId, methods, current, legend }: { orderId: string; methods: PickerMethod[]; current: string; legend: string }) {
   const router = useRouter();
   const [value, setValue] = useState(current);
   const [busy, setBusy] = useState<string | null>(null);
@@ -38,7 +38,6 @@ export function PaymentMethodPicker({ orderId, methods, current, soonLabel, lege
       <div className="grid gap-3 sm:grid-cols-2">
         {methods.map((m) => {
           const Icon = ICONS[m.key] ?? CreditCard;
-          const soon = m.status !== "active";
           const selected = value === m.key;
           return (
             <label
@@ -46,7 +45,6 @@ export function PaymentMethodPicker({ orderId, methods, current, soonLabel, lege
               className={cn(
                 "flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-hover focus-within:focus-ring",
                 selected ? "border-brand bg-brand-soft" : "border-line hover:border-line-strong",
-                soon && "cursor-not-allowed opacity-60",
               )}
             >
               <input
@@ -54,16 +52,13 @@ export function PaymentMethodPicker({ orderId, methods, current, soonLabel, lege
                 name={`pay-method-${orderId}`}
                 value={m.key}
                 checked={selected}
-                disabled={soon || Boolean(busy)}
+                disabled={Boolean(busy)}
                 onChange={() => pick(m.key)}
                 className="sr-only"
               />
               <Icon aria-hidden size={20} strokeWidth={1.5} className={selected ? "text-brand" : "text-ink-muted"} />
               <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="flex flex-wrap items-center gap-2 type-label text-ink">
-                  {m.label}
-                  {soon ? <Badge tone="neutral">{soonLabel}</Badge> : null}
-                </span>
+                <span className="type-label text-ink">{m.label}</span>
                 {m.description ? <span className="type-small text-ink-muted">{m.description}</span> : null}
               </span>
             </label>

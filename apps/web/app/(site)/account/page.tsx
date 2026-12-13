@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Card, EmptyState, productStyle } from "@retexia/ui";
+import { Alert, Button, Card, EmptyState } from "@retexia/ui";
 import { Icon } from "@retexia/ui/icon";
 import type { Metadata } from "next";
 import { OrderCard } from "@/components/account/order-card";
@@ -28,7 +28,7 @@ export default async function AccountOverview({ searchParams }: PageProps<"/acco
   // Latest order per product
   const latest = new Map<string, (typeof orders)[number]>();
   for (const o of orders) if (!latest.has(o.product_id)) latest.set(o.product_id, o);
-  const explore = products.filter((p) => !latest.has(p.id));
+  const explore = products.filter((p) => p.status === "live" && !latest.has(p.id));
   const name = firstName(profile, user.email);
   const incomplete = !profile?.phone || !profile?.business_name;
   const wa = whatsappHref(settings);
@@ -98,16 +98,9 @@ export default async function AccountOverview({ searchParams }: PageProps<"/acco
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {explore.map((p) => {
-              const live = p.status === "live";
               const free = freePanelUrl(p, prices[p.id]);
               return (
-                <Card key={p.id} className="flex flex-col gap-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="flex size-10 items-center justify-center rounded-full" style={productStyle(p.slug)}>
-                      <Icon name={p.icon} fallback="box" size={20} />
-                    </span>
-                    {!live ? <Badge>{t("product.status.coming_soon", "Coming soon")}</Badge> : free ? <Badge tone="success">{t("product.free_badge", "Free")}</Badge> : null}
-                  </div>
+                <Card key={p.id} className="flex flex-col gap-2">
                   <h3 className="type-h2 text-ink">{p.name}</h3>
                   {p.tagline ? <p className="type-body text-ink-muted">{p.tagline}</p> : null}
                   <div className="mt-auto pt-2">
@@ -116,8 +109,8 @@ export default async function AccountOverview({ searchParams }: PageProps<"/acco
                         {t("product.open_free", "Open {name}", { name: p.short_name })}
                       </Button>
                     ) : (
-                      <Button href={live ? productHref(p) : `${productHref(p)}#waitlist`} variant="secondary" size="sm">
-                        {live ? t("product.learn_more", "Learn more") : t("product.join_waitlist", "Join the waitlist")}
+                      <Button href={productHref(p)} variant="secondary" size="sm">
+                        {t("product.see", "See {name}", { name: p.short_name })}
                       </Button>
                     )}
                   </div>
@@ -128,7 +121,7 @@ export default async function AccountOverview({ searchParams }: PageProps<"/acco
         </section>
       ) : null}
 
-      <Card as="section" aria-labelledby="help"className="flex flex-col gap-4 bg-surface-sunk! sm:flex-row sm:items-center sm:justify-between">
+      <Card as="section" aria-labelledby="help" className="flex flex-col gap-4 bg-surface-sunk! sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1">
           <h2 id="help" className="type-h2 text-ink">
             {t("account.help.title", "Need a hand?")}

@@ -1,27 +1,27 @@
-import { Logo, Skeleton, ThemeToggle, type NavItem } from "@retexia/ui";
-import { Icon } from "@retexia/ui/icon";
-import { Suspense } from "react";
-import { getNavigation, getProducts, getSiteSettings, productHref } from "@/lib/content";
+import { Logo, ThemeToggle } from "@retexia/ui";
+import { freePanelUrl, getNavigation, getProducts, getSiteSettings, getStartingPrices, productHref } from "@/lib/content";
 import { getT } from "@/lib/strings.server";
-import { SiteNavBar } from "./site-navbar";
-import { MobileUserLinks, UserMenu } from "./user-menu";
+import { NavBar, type NavItem } from "./nav-bar";
 
 export async function SiteHeader() {
-  const [settings, navigation, products, t] = await Promise.all([
+  const [settings, navigation, allProducts, prices, t] = await Promise.all([
     getSiteSettings(),
     getNavigation(),
     getProducts(),
+    getStartingPrices(),
     getT(),
   ]);
 
-  const navProducts = products.map((p) => ({
-    slug: p.slug,
-    name: p.name,
-    tagline: p.tagline,
-    href: productHref(p),
-    statusLabel: p.status === "coming_soon" ? t("product.status.coming_soon", "Coming soon") : null,
-    icon: <Icon name={p.icon} fallback="box" size={18} />,
-  }));
+  const products = allProducts.filter((p) => p.status === "live");
+  const navProducts = products.map((p) => ({ slug: p.slug, name: p.name, tagline: p.tagline, href: productHref(p) }));
+
+  // On a product's page "Get started" goes to that product's prices; a free product has none, so to its account page.
+  const startLinks = Object.fromEntries(
+    products.map((p) => [
+      p.page_slug ?? p.slug,
+      freePanelUrl(p, prices[p.id]) ? "/signup" : `${productHref(p)}#pricing`,
+    ]),
+  );
 
   const items: NavItem[] = navigation
     .filter((n) => n.location === "header")
@@ -32,61 +32,48 @@ export async function SiteHeader() {
           : [];
       }
       if (!n.href) return [];
-      return [
-        {
-          kind: n.kind === "button" ? "button" : "link",
-          label: n.label,
-          href: n.href,
-          newTab: n.open_in_new_tab,
-          signedIn: n.kind === "button" && n.signed_in_label ? { label: n.signed_in_label, href: n.signed_in_href || "/account" } : null,
-        },
-      ];
+      if (n.kind === "button") {
+        return [
+          {
+            kind: "button",
+            label: n.label,
+            href: n.href,
+            newTab: n.open_in_new_tab,
+            signedIn: n.signed_in_label ? { label: n.signed_in_label, href: n.signed_in_href || "/account" } : null,
+          },
+        ];
+      }
+      return [{ kind: "link", label: n.label, href: n.href, newTab: n.open_in_new_tab }];
     });
 
   return (
-    <SiteNavBar
+    <NavBar
       brand={
         <Logo
           name={settings.site_name}
           src={settings.logo_url}
           darkSrc={settings.logo_dark_url}
           homeLabel={t("nav.home", "{site} home", { site: settings.site_name })}
+          className="min-h-11"
         />
       }
       items={items}
+      startLinks={startLinks}
+      themeToggle={
+        <ThemeToggle
+          className="size-11"
+          labels={{
+            light: t("theme.light", "Light theme"),
+            dark: t("theme.dark", "Dark theme"),
+            switchTo: t("theme.switch", "Switch theme"),
+          }}
+        />
+      }
       labels={{
         openMenu: t("nav.open_menu", "Open menu"),
         closeMenu: t("nav.close_menu", "Close menu"),
         main: t("nav.main", "Main"),
       }}
-      actions={
-        <>
-          <ThemeToggle
-            labels={{
-              light: t("theme.light", "Light theme"),
-              dark: t("theme.dark", "Dark theme"),
-              switchTo: t("theme.switch", "Switch theme"),
-            }}
-          />
-          <Suspense fallback={<Skeleton className="size-9 rounded-full" />}>
-            <UserMenu />
-          </Suspense>
-        </>
-      }
-      mobileActions={
-        <>
-          <MobileUserLinks />
-          <div className="flex justify-center pt-2">
-            <ThemeToggle
-              labels={{
-                light: t("theme.light", "Light theme"),
-                dark: t("theme.dark", "Dark theme"),
-                switchTo: t("theme.switch", "Switch theme"),
-              }}
-            />
-          </div>
-        </>
-      }
     />
   );
 }

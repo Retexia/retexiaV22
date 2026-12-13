@@ -12,7 +12,7 @@ import { getT } from "@/lib/strings.server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return { title: t("auth.login.title", "Sign in"), robots: { index: false } };
+  return { title: t("auth.login.title", "Sign in"), description: t("auth.login.meta", "Sign in to your Retexia account to see your products, payments and settings."), robots: { index: false } };
 }
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {

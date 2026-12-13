@@ -72,6 +72,12 @@ export function OrderCard({
           <dt>{t("order.submitted", "Submitted")}</dt>
           <dd>{formatDate(order.created_at, settings.currency_locale)}</dd>
         </div>
+        {order.cancel_at && !status?.is_final ? (
+          <div className="flex gap-1.5">
+            <dt>{t("order.ends.label", "Cancelled, works until")}</dt>
+            <dd className="text-ink">{formatDate(order.cancel_at, settings.currency_locale)}</dd>
+          </div>
+        ) : null}
       </dl>
       <div className="mt-auto flex flex-wrap gap-3 pt-2">
         <Button href={`/account/products/${encodeURIComponent(order.ref ?? "")}`} variant="secondary" size="sm">

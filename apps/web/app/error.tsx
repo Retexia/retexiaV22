@@ -12,8 +12,7 @@ export default function ErrorBoundary({ error, reset }: { error: Error & { diges
   return (
     <main id="main" className="flex min-h-[60dvh] items-center justify-center px-gutter py-24">
       <div className="flex max-w-content flex-col items-center gap-4 text-center">
-        <p className="type-eyebrow text-danger">{t("error.500.eyebrow", "Something went wrong")}</p>
-        <h1 className="type-display text-ink">{t("error.500.title", "We hit a small bump")}</h1>
+        <h1 className="type-display text-ink">{t("error.500.title", "Something went wrong")}</h1>
         <p className="max-w-measure type-body-lg text-ink-muted">
           {t("error.500.text", "Please try again. If it keeps happening, message us and we will sort it out.")}
         </p>

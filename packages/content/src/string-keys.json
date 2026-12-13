@@ -1,5 +1,65 @@
 [
   {
+    "key": "account.delete.button",
+    "fallback": "Delete my account",
+    "file": "apps/web/components/account/delete-account.tsx"
+  },
+  {
+    "key": "account.delete.cancelled",
+    "fallback": "Your account stays. The deletion request is cancelled.",
+    "file": "apps/web/app/(site)/account/actions.ts"
+  },
+  {
+    "key": "account.delete.confirm",
+    "fallback": "Delete my account",
+    "file": "apps/web/components/account/delete-account.tsx"
+  },
+  {
+    "key": "account.delete.confirm_text",
+    "fallback": "Your products stop working and everything in your account is deleted. This can't be undone once we've done it.",
+    "file": "apps/web/components/account/delete-account.tsx"
+  },
+  {
+    "key": "account.delete.confirm_title",
+    "fallback": "Delete your account?",
+    "file": "apps/web/components/account/delete-account.tsx"
+  },
+  {
+    "key": "account.delete.keep",
+    "fallback": "Keep my account",
+    "file": "apps/web/components/account/delete-account.tsx"
+  },
+  {
+    "key": "account.delete.pending",
+    "fallback": "You asked us to delete your account on {date}. We'll email you when it's done.",
+    "file": "apps/web/components/account/delete-account.tsx"
+  },
+  {
+    "key": "account.delete.reason",
+    "fallback": "Why are you leaving?",
+    "file": "apps/web/components/account/delete-account.tsx"
+  },
+  {
+    "key": "account.delete.reason_hint",
+    "fallback": "Helps us do better.",
+    "file": "apps/web/components/account/delete-account.tsx"
+  },
+  {
+    "key": "account.delete.requested",
+    "fallback": "We got your request. We'll delete your account and email you when it's done.",
+    "file": "apps/web/app/(site)/account/actions.ts"
+  },
+  {
+    "key": "account.delete.text",
+    "fallback": "The Retexia team deletes your account and everything in it: your profile, requests, receipts and your products' data. You can change your mind until it's done.",
+    "file": "apps/web/components/account/delete-account.tsx"
+  },
+  {
+    "key": "account.delete.title",
+    "fallback": "Delete my account",
+    "file": "apps/web/components/account/delete-account.tsx"
+  },
+  {
     "key": "account.email_changed",
     "fallback": "Your email address was updated.",
     "file": "apps/web/app/(site)/account/page.tsx"
@@ -380,6 +440,11 @@
     "file": "apps/web/app/(auth)/forgot-password/page.tsx"
   },
   {
+    "key": "auth.forgot.meta",
+    "fallback": "Get an email with a link to choose a new Retexia password.",
+    "file": "apps/web/app/(auth)/forgot-password/page.tsx"
+  },
+  {
     "key": "auth.forgot.sent",
     "fallback": "If that email has an account, we have sent a link to reset your password.",
     "file": "apps/web/app/(auth)/actions.ts"
@@ -418,6 +483,11 @@
     "key": "auth.login.forgot",
     "fallback": "Forgot your password?",
     "file": "apps/web/components/auth/login-form.tsx"
+  },
+  {
+    "key": "auth.login.meta",
+    "fallback": "Sign in to your Retexia account to see your products, payments and settings.",
+    "file": "apps/web/app/(auth)/login/page.tsx"
   },
   {
     "key": "auth.login.no_account",
@@ -540,6 +610,11 @@
     "file": "apps/web/app/(auth)/signup/page.tsx"
   },
   {
+    "key": "auth.signup.meta",
+    "fallback": "Create a free Retexia account with your name and email.",
+    "file": "apps/web/app/(auth)/signup/page.tsx"
+  },
+  {
     "key": "auth.signup.privacy",
     "fallback": "Privacy policy",
     "file": "apps/web/components/auth/signup-form.tsx"
@@ -585,9 +660,274 @@
     "file": "apps/web/app/(auth)/signup/page.tsx"
   },
   {
+    "key": "checkout.agree_and",
+    "fallback": "and",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.agree_before",
+    "fallback": "I agree to the",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.agree_error",
+    "fallback": "Please tick this box to continue.",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.agree_refunds",
+    "fallback": "Refund & Cancellation Policy",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.agree_terms",
+    "fallback": "Terms of Service",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.agreed",
+    "fallback": "Agreed",
+    "file": "apps/web/app/(site)/[slug]/get-started/actions.ts"
+  },
+  {
+    "key": "checkout.agreement",
+    "fallback": "Agreement",
+    "file": "apps/web/app/(site)/[slug]/get-started/actions.ts"
+  },
+  {
+    "key": "checkout.agreement_label",
+    "fallback": "Terms of Service and Refund & Cancellation Policy",
+    "file": "apps/web/app/(site)/[slug]/get-started/actions.ts"
+  },
+  {
+    "key": "checkout.bank_next",
+    "fallback": "Next you see our bank details and your order number. Transfer {amount} and upload the slip on your order page. We start as soon as we have checked it.",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.button_bank",
+    "fallback": "Place order and get bank details",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.button_card",
+    "fallback": "Pay {amount}",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.button_team",
+    "fallback": "Place order",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.button_trial",
+    "fallback": "Start free trial",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.due_today",
+    "fallback": "Total due today",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.every_month",
+    "fallback": "every month",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.every_year",
+    "fallback": "every year",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.existing_text",
+    "fallback": "It is still open. You can go to it, or place another order below.",
+    "file": "apps/web/app/(site)/[slug]/get-started/page.tsx"
+  },
+  {
+    "key": "checkout.existing_title",
+    "fallback": "You already have a {name} order",
+    "file": "apps/web/app/(site)/[slug]/get-started/page.tsx"
+  },
+  {
+    "key": "checkout.existing_view",
+    "fallback": "See order {ref}",
+    "file": "apps/web/app/(site)/[slug]/get-started/page.tsx"
+  },
+  {
+    "key": "checkout.finish_pay",
+    "fallback": "Payment",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.finish_team",
+    "fallback": "Place your order",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.finish_trial",
+    "fallback": "Start your trial",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.from_date",
+    "fallback": "from {date}",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.guest_bank",
+    "fallback": "Create account and place order",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.guest_card",
+    "fallback": "Create account and pay {amount}",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.guest_team",
+    "fallback": "Create account and place order",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.guest_trial",
+    "fallback": "Create account and start trial",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.have_account",
+    "fallback": "Already have an account?",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.line_plan",
+    "fallback": "{plan}, {cycle}",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.line_setup",
+    "fallback": "One-time setup",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.line_trial",
+    "fallback": "{days}-day free trial",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.line_trial_paid",
+    "fallback": "{days}-day trial",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.meta_description",
+    "fallback": "Check your plan and price, tell us about your business and order {name}.",
+    "file": "apps/web/app/(site)/[slug]/get-started/page.tsx"
+  },
+  {
+    "key": "checkout.meta_title",
+    "fallback": "Order {name}",
+    "file": "apps/web/app/(site)/[slug]/get-started/page.tsx"
+  },
+  {
+    "key": "checkout.monthly",
+    "fallback": "monthly",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.next_amount",
+    "fallback": "Next amount",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.next_charge",
+    "fallback": "Next charge",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.next_payment",
+    "fallback": "Next payment",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.none",
+    "fallback": "None",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.not_ready_text",
+    "fallback": "Tell us what you need and we will set it up for you.",
+    "file": "apps/web/app/(site)/[slug]/get-started/page.tsx"
+  },
+  {
+    "key": "checkout.not_ready_title",
+    "fallback": "Order {name} by message",
+    "file": "apps/web/app/(site)/[slug]/get-started/page.tsx"
+  },
+  {
+    "key": "checkout.plan",
+    "fallback": "Plan",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.renewal_bank",
+    "fallback": "Your plan renews {every} at {price} until you cancel. You make each bank transfer yourself; nothing is taken from your account. Cancel any time.",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.renewal_card",
+    "fallback": "Your plan renews automatically {every} at {price} until you cancel. Cancel any time.",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.renewal_team",
+    "fallback": "Nothing to pay now. We message you with how to pay, then your plan is {price} {period} until you cancel. Cancel any time.",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.renewal_trial",
+    "fallback": "Your trial is free until {date}. Nothing is charged when it ends and we don't ask for a card. To keep using it after that, you pay {price} {period}. Cancel any time.",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.restored_text",
+    "fallback": "We kept them on this device. Check them, then place your order.",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.restored_title",
+    "fallback": "Your answers are still here",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.sign_in",
+    "fallback": "Sign in",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.start_over",
+    "fallback": "Start over",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.summary",
+    "fallback": "Order summary",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.trial_ends",
+    "fallback": "Trial ends",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
+    "key": "checkout.yearly",
+    "fallback": "yearly",
+    "file": "apps/web/components/checkout/checkout.tsx"
+  },
+  {
     "key": "common.cancel",
     "fallback": "Cancel",
-    "file": "apps/web/components/account/security-forms.tsx"
+    "file": "apps/web/components/account/delete-account.tsx"
   },
   {
     "key": "common.close",
@@ -617,6 +957,11 @@
   {
     "key": "contact.details",
     "fallback": "Contact details",
+    "file": "apps/web/components/sections/form-sections.tsx"
+  },
+  {
+    "key": "contact.directions",
+    "fallback": "Get directions",
     "file": "apps/web/components/sections/form-sections.tsx"
   },
   {
@@ -675,28 +1020,18 @@
     "file": "apps/web/app/(site)/actions.ts"
   },
   {
+    "key": "contact.whatsapp",
+    "fallback": "WhatsApp",
+    "file": "apps/web/components/sections/form-sections.tsx"
+  },
+  {
     "key": "contact.whatsapp_button",
     "fallback": "Message us on WhatsApp",
     "file": "apps/web/app/(site)/account/page.tsx"
   },
   {
-    "key": "contact.whatsapp_text",
-    "fallback": "Message us and a real person will reply.",
-    "file": "apps/web/components/sections/form-sections.tsx"
-  },
-  {
-    "key": "contact.whatsapp_title",
-    "fallback": "Prefer WhatsApp?",
-    "file": "apps/web/components/sections/form-sections.tsx"
-  },
-  {
     "key": "error.404.contact",
     "fallback": "Contact us",
-    "file": "apps/web/components/not-found-content.tsx"
-  },
-  {
-    "key": "error.404.eyebrow",
-    "fallback": "Page not found",
     "file": "apps/web/components/not-found-content.tsx"
   },
   {
@@ -706,23 +1041,13 @@
   },
   {
     "key": "error.404.text",
-    "fallback": "The link may be old or mistyped. Let's get you back on track.",
+    "fallback": "The link may be old or mistyped. Go to the home page, or tell us what you were looking for.",
     "file": "apps/web/components/not-found-content.tsx"
   },
   {
-    "key": "error.404.title_highlight",
-    "fallback": "day off",
+    "key": "error.404.title",
+    "fallback": "We can't find that page",
     "file": "apps/web/components/not-found-content.tsx"
-  },
-  {
-    "key": "error.404.title_start",
-    "fallback": "This page took a",
-    "file": "apps/web/components/not-found-content.tsx"
-  },
-  {
-    "key": "error.500.eyebrow",
-    "fallback": "Something went wrong",
-    "file": "apps/web/app/error.tsx"
   },
   {
     "key": "error.500.retry",
@@ -736,7 +1061,7 @@
   },
   {
     "key": "error.500.title",
-    "fallback": "We hit a small bump",
+    "fallback": "Something went wrong",
     "file": "apps/web/app/error.tsx"
   },
   {
@@ -755,6 +1080,11 @@
     "file": "apps/web/components/site/site-footer.tsx"
   },
   {
+    "key": "footer.company_number",
+    "fallback": "Company No. {number}",
+    "file": "apps/web/app/(print)/account/receipts/[id]/page.tsx"
+  },
+  {
     "key": "footer.label",
     "fallback": "Footer",
     "file": "apps/web/components/site/site-footer.tsx"
@@ -762,7 +1092,17 @@
   {
     "key": "footer.legal",
     "fallback": "Legal",
+    "file": "apps/web/components/site/company-line.tsx"
+  },
+  {
+    "key": "footer.phone",
+    "fallback": "Phone {phone}",
     "file": "apps/web/components/site/site-footer.tsx"
+  },
+  {
+    "key": "footer.privacy",
+    "fallback": "Privacy Policy",
+    "file": "apps/web/components/site/company-line.tsx"
   },
   {
     "key": "footer.products",
@@ -770,9 +1110,14 @@
     "file": "apps/web/components/site/site-footer.tsx"
   },
   {
+    "key": "footer.whatsapp",
+    "fallback": "WhatsApp {phone}",
+    "file": "apps/web/components/site/site-footer.tsx"
+  },
+  {
     "key": "form.back",
     "fallback": "Back",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
+    "file": "packages/forms/src/form-preview.tsx"
   },
   {
     "key": "form.choose",
@@ -782,7 +1127,7 @@
   {
     "key": "form.edit",
     "fallback": "Edit",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
+    "file": "packages/forms/src/form-preview.tsx"
   },
   {
     "key": "form.error.choose_at_least",
@@ -862,17 +1207,17 @@
   {
     "key": "form.next",
     "fallback": "Next",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
+    "file": "packages/forms/src/form-preview.tsx"
   },
   {
     "key": "form.optional",
-    "fallback": "Optional",
+    "fallback": "optional",
     "file": "apps/web/components/account/cancel-order.tsx"
   },
   {
     "key": "form.review",
     "fallback": "Review answers",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
+    "file": "packages/forms/src/form-preview.tsx"
   },
   {
     "key": "hero.chat_customer",
@@ -881,7 +1226,7 @@
   },
   {
     "key": "hero.chat_label",
-    "fallback": "Example WhatsApp conversation",
+    "fallback": "Example conversation",
     "file": "apps/web/components/sections/content-sections.tsx"
   },
   {
@@ -955,26 +1300,6 @@
     "file": "apps/web/app/(site)/layout.tsx"
   },
   {
-    "key": "onboarding.billed_monthly",
-    "fallback": "Billed monthly",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.billed_yearly",
-    "fallback": "Billed yearly",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.change_package",
-    "fallback": "Change package",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.change_package_text",
-    "fallback": "Your answers stay as they are.",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
     "key": "onboarding.error.cycle",
     "fallback": "Yearly billing is not available for this package.",
     "file": "apps/web/app/(site)/[slug]/get-started/actions.ts"
@@ -995,129 +1320,29 @@
     "file": "apps/web/app/(site)/[slug]/get-started/actions.ts"
   },
   {
-    "key": "onboarding.existing_text",
-    "fallback": "Request {ref} is still open. You can view it, or continue below to start another.",
-    "file": "apps/web/app/(site)/[slug]/get-started/page.tsx"
-  },
-  {
-    "key": "onboarding.existing_title",
-    "fallback": "You already have a {name} request",
-    "file": "apps/web/app/(site)/[slug]/get-started/page.tsx"
-  },
-  {
-    "key": "onboarding.existing_view",
-    "fallback": "View it",
-    "file": "apps/web/app/(site)/[slug]/get-started/page.tsx"
-  },
-  {
-    "key": "onboarding.meta_title",
-    "fallback": "Set up {name}",
-    "file": "apps/web/app/(site)/[slug]/get-started/page.tsx"
-  },
-  {
     "key": "onboarding.not_answered",
     "fallback": "Not answered",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.not_ready_text",
-    "fallback": "Online sign-up for {name} opens soon. Talk to us and we will set it up for you.",
-    "file": "apps/web/app/(site)/[slug]/get-started/page.tsx"
-  },
-  {
-    "key": "onboarding.not_ready_title",
-    "fallback": "Almost ready",
-    "file": "apps/web/app/(site)/[slug]/get-started/page.tsx"
-  },
-  {
-    "key": "onboarding.package_changed",
-    "fallback": "Package updated",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.pay_next_card",
-    "fallback": "Next: pay securely by card. We start as soon as the payment goes through.",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.pay_yearly",
-    "fallback": "Pay yearly",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
+    "file": "packages/forms/src/form-preview.tsx"
   },
   {
     "key": "onboarding.progress",
     "fallback": "Form progress",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.restored_text",
-    "fallback": "We restored the answers you saved on this device.",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.restored_title",
-    "fallback": "Welcome back",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
+    "file": "packages/forms/src/form-preview.tsx"
   },
   {
     "key": "onboarding.review_step",
     "fallback": "Review and submit",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.review_text",
-    "fallback": "Make sure everything is right, then send your request.",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.review_title",
-    "fallback": "Check your answers",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.selected_package",
-    "fallback": "Selected package",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.start_over",
-    "fallback": "Start over",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.start_trial",
-    "fallback": "Start free trial",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
+    "file": "packages/forms/src/form-preview.tsx"
   },
   {
     "key": "onboarding.step_of",
     "fallback": "Step {n} of {total}",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
+    "file": "packages/forms/src/form-preview.tsx"
   },
   {
     "key": "onboarding.submit",
     "fallback": "Submit request",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.summary",
-    "fallback": "Your package",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.trial_badge",
-    "fallback": "{days} days free: no payment now",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.trial_then",
-    "fallback": "Free for {days} days, then",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
-  },
-  {
-    "key": "onboarding.use_package",
-    "fallback": "Use this package",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
+    "file": "packages/forms/src/form-preview.tsx"
   },
   {
     "key": "order.answers",
@@ -1185,6 +1410,21 @@
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
+    "key": "order.ends.label",
+    "fallback": "Cancelled, works until",
+    "file": "apps/web/components/account/order-card.tsx"
+  },
+  {
+    "key": "order.ends.text",
+    "fallback": "That is the end of the period you paid for. It won't renew and you won't be charged again. Changed your mind? Message us before then.",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
+    "key": "order.ends.title",
+    "fallback": "Cancelled. It keeps working until {date}",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
     "key": "order.method.changed",
     "fallback": "Payment method changed.",
     "file": "apps/web/app/(site)/account/actions.ts"
@@ -1192,11 +1432,6 @@
   {
     "key": "order.method.legend",
     "fallback": "How would you like to pay?",
-    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
-  },
-  {
-    "key": "order.method.soon",
-    "fallback": "Coming soon",
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
@@ -1230,6 +1465,11 @@
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
+    "key": "order.panel_trial_ended_team",
+    "fallback": "Your panel opens again once you continue with us. Your setup is kept.",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
     "key": "order.paused_note",
     "fallback": "Why it is paused",
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
@@ -1255,6 +1495,11 @@
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
+    "key": "order.pay.amount_trial_fee",
+    "fallback": "{plan}: {total} for the trial. If you continue, it comes off your first month ({first}), then {price} {cycle}.",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
     "key": "order.pay.by_team",
     "fallback": "We'll message you with how to pay for this request.",
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
@@ -1262,11 +1507,6 @@
   {
     "key": "order.pay.cancel",
     "fallback": "Cancel subscription",
-    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
-  },
-  {
-    "key": "order.pay.cancel_body",
-    "fallback": "PayHere stops charging you and this request is closed. Refunds follow our refund policy.",
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
@@ -1285,18 +1525,38 @@
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
+    "key": "order.pay.cancel_period",
+    "fallback": "It keeps working until the end of the period you paid for. It won't renew and you won't be charged again. Refunds follow our refund and cancellation policy.",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
     "key": "order.pay.cancel_title",
     "fallback": "Cancel your subscription?",
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
-    "key": "order.pay.cancelled",
-    "fallback": "Your subscription is cancelled. You won't be charged again.",
+    "key": "order.pay.cancel_until",
+    "fallback": "It keeps working until {date}, the end of the period you paid for. It won't renew and you won't be charged again. Refunds follow our refund and cancellation policy.",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
+    "key": "order.pay.cancelled_done",
+    "fallback": "Your plan is cancelled. You won't be charged again.",
     "file": "apps/web/app/(site)/account/payhere-actions.ts"
   },
   {
     "key": "order.pay.card_unavailable",
     "fallback": "Card payment isn't available right now. Please choose bank transfer, or message us.",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
+    "key": "order.pay.checking_text",
+    "fallback": "The amount is different from this order, so we check it first and then message you.",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
+    "key": "order.pay.checking_title",
+    "fallback": "We are checking your card payment",
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
@@ -1327,6 +1587,11 @@
   {
     "key": "order.pay.pay",
     "fallback": "Pay now",
+    "file": "apps/web/components/account/order-card.tsx"
+  },
+  {
+    "key": "order.pay.pay_amount",
+    "fallback": "Pay {amount}",
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
@@ -1340,6 +1605,16 @@
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
+    "key": "order.pay.test_text",
+    "fallback": "This was a PayHere test: no money was taken, so the order stays unpaid and its panel stays closed.",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
+    "key": "order.pay.test_title",
+    "fallback": "Test payment received",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
     "key": "order.pay.title",
     "fallback": "Pay to start",
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
@@ -1350,6 +1625,16 @@
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
+    "key": "order.pay.title_trial_fee",
+    "fallback": "Pay to start your trial",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
+    "key": "order.pay.title_trial_paid",
+    "fallback": "Your trial has ended: pay to continue",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
     "key": "order.pay.unavailable",
     "fallback": "Online payment isn't available right now. Please try again shortly or message us.",
     "file": "apps/web/app/(site)/account/payhere-actions.ts"
@@ -1357,6 +1642,11 @@
   {
     "key": "order.pay.with_setup",
     "fallback": " (setup fee and first period)",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
+    "key": "order.pay.with_trial_credit",
+    "fallback": " (your trial fee is taken off the first period)",
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
@@ -1555,8 +1845,38 @@
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
+    "key": "order.trial_credit",
+    "fallback": "Trial fee taken off",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
+    "key": "order.trial_ended_team.body",
+    "fallback": "Thank you for trying it. We'll message you about continuing ({price} {cycle}); nothing to pay on this page. Your setup is kept.",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
+    "key": "order.trial_ended_team.title",
+    "fallback": "Your free trial has ended",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
+    "key": "order.trial_fee",
+    "fallback": "Trial fee",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
     "key": "order.trial.body",
     "fallback": "Nothing to pay now. Use everything until {date}. After that it is {price} {cycle}, paid from this page; your setup is kept.",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
+    "key": "order.trial.body_paid",
+    "fallback": "Use everything until {date}. To continue, pay {first} for the first month (your {fee} trial fee is taken off), then {price} {cycle}, from this page; your setup is kept.",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
+    "key": "order.trial.body_team",
+    "fallback": "Nothing to pay now. Use everything until {date}. After that it is {price} {cycle}; we'll message you about continuing. Your setup is kept.",
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
@@ -1565,8 +1885,18 @@
     "file": "apps/web/components/account/order-card.tsx"
   },
   {
+    "key": "order.trial.price_paid",
+    "fallback": "Trial: {days} more days, then {price} {per}",
+    "file": "apps/web/components/account/order-card.tsx"
+  },
+  {
     "key": "order.trial.title",
     "fallback": "Free trial: {days} days left",
+    "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
+  },
+  {
+    "key": "order.trial.title_paid",
+    "fallback": "Trial: {days} days left",
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
@@ -1585,9 +1915,19 @@
     "file": "apps/web/app/(site)/account/products/[ref]/page.tsx"
   },
   {
+    "key": "payhere.badge_alt",
+    "fallback": "PayHere: Visa, Mastercard, American Express and other cards and wallets accepted",
+    "file": "apps/web/components/site/payhere-badge.tsx"
+  },
+  {
+    "key": "payhere.secure",
+    "fallback": "Secure payments by PayHere",
+    "file": "apps/web/components/site/payhere-badge.tsx"
+  },
+  {
     "key": "pricing.billing",
     "fallback": "Billing",
-    "file": "apps/web/components/sections/pricing-table.tsx"
+    "file": "apps/web/components/checkout/checkout.tsx"
   },
   {
     "key": "pricing.choose",
@@ -1595,9 +1935,9 @@
     "file": "apps/web/components/sections/form-sections.tsx"
   },
   {
-    "key": "pricing.included",
-    "fallback": "Included:",
-    "file": "apps/web/components/sections/pricing-table.tsx"
+    "key": "pricing.free",
+    "fallback": "Free",
+    "file": "apps/web/components/sections/form-sections.tsx"
   },
   {
     "key": "pricing.monthly",
@@ -1607,12 +1947,12 @@
   {
     "key": "pricing.monthly_only",
     "fallback": "Monthly billing only",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
+    "file": "apps/web/components/sections/pricing-table.tsx"
   },
   {
     "key": "pricing.no_setup_fee",
     "fallback": "No setup fee",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
+    "file": "apps/web/components/sections/pricing-table.tsx"
   },
   {
     "key": "pricing.not_included",
@@ -1637,7 +1977,12 @@
   {
     "key": "pricing.setup_fee",
     "fallback": "+ {amount} one-time setup",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
+    "file": "apps/web/components/sections/pricing-table.tsx"
+  },
+  {
+    "key": "pricing.trial_note",
+    "fallback": "Free for {days} days first. Nothing is charged automatically.",
+    "file": "apps/web/components/sections/form-sections.tsx"
   },
   {
     "key": "pricing.unavailable",
@@ -1652,7 +1997,7 @@
   {
     "key": "pricing.yearly_badge",
     "fallback": "2 months free",
-    "file": "apps/web/components/onboarding/onboarding-flow.tsx"
+    "file": "apps/web/components/sections/pricing-table.tsx"
   },
   {
     "key": "pricing.yearly_saving",
@@ -1660,29 +2005,24 @@
     "file": "apps/web/components/sections/form-sections.tsx"
   },
   {
+    "key": "product.free",
+    "fallback": "Free",
+    "file": "apps/web/components/sections/content-sections.tsx"
+  },
+  {
     "key": "product.from_price",
-    "fallback": "From {price} a month",
+    "fallback": "From {price}/month",
     "file": "apps/web/components/sections/content-sections.tsx"
   },
   {
-    "key": "product.join_waitlist",
-    "fallback": "Join the waitlist",
+    "key": "product.open_free",
+    "fallback": "Open {name}",
     "file": "apps/web/app/(site)/account/page.tsx"
   },
   {
-    "key": "product.learn_more",
-    "fallback": "Learn more",
+    "key": "product.see",
+    "fallback": "See {name}",
     "file": "apps/web/app/(site)/account/page.tsx"
-  },
-  {
-    "key": "product.status.coming_soon",
-    "fallback": "Coming soon",
-    "file": "apps/web/app/(site)/account/page.tsx"
-  },
-  {
-    "key": "product.status.live",
-    "fallback": "Available now",
-    "file": "apps/web/components/sections/content-sections.tsx"
   },
   {
     "key": "receipt.amount",

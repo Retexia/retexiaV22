@@ -16,7 +16,7 @@ import { getOrderStatuses, getProducts, getSiteSettings } from "@/lib/content";
 import { formatDate, formatPrice } from "@/lib/format";
 import { whatsappHref } from "@/lib/links";
 import { getMyOrder, getOrderPayments, getPaymentMethods, getVisibleServiceFields } from "@/lib/orders";
-import { PAYHERE_CURRENCIES, payhereReady } from "@/lib/payhere.server";
+import { cardAvailable, payhereSandbox } from "@/lib/payhere.server";
 import { getT } from "@/lib/strings.server";
 
 export async function generateMetadata({ params }: PageProps<"/account/products/[ref]">): Promise<Metadata> {
@@ -37,10 +37,11 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
   const data = await getMyOrder(supabase, ref);
   if (!data) notFound();
   const { order, events } = data;
+  const payCurrency = (order.currency ?? settings.currency_code).toUpperCase();
   const [payments, serviceFields, methods] = await Promise.all([
     getOrderPayments(supabase, order.id),
     getVisibleServiceFields(supabase, order.id),
-    getPaymentMethods(supabase),
+    getPaymentMethods(supabase, payCurrency),
   ]);
   const product = products.find((p) => p.id === order.product_id);
   // Products without online payment (products.pay_online off, e.g. Feeder for now): no payment step;
@@ -52,10 +53,12 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
   const trialEnded = order.status === "trial_ended" || (order.status === "trial" && !trial);
   const teamFollowsUp = trialEnded && !awaitingPayment;
   // How this request is paid: the method the customer picked, else the default (bank transfer or card).
-  const active = methods.filter((m) => m.status === "active");
-  const method = active.find((m) => m.key === order.payment_method) ?? active.find((m) => m.is_default) ?? active[0] ?? null;
-  const payCurrency = (order.currency ?? settings.currency_code).toUpperCase();
-  const cardReady = payhereReady() && PAYHERE_CURRENCIES.has(payCurrency) && (order.price_amount ?? 0) > 0;
+  const method = methods.find((m) => m.key === order.payment_method) ?? methods.find((m) => m.is_default) ?? methods[0] ?? null;
+  const cardReady = cardAvailable(payCurrency) && (order.price_amount ?? 0) > 0;
+  // A card payment that isn't confirmed: a sandbox test, or an amount the team has to check.
+  const pendingCard = payments.some((p) => p.status === "pending" && p.method === "online_gateway");
+  // Cancelled, but still running until the end of the paid period.
+  const endsAt = order.cancel_at && ["setting_up", "active", "paused"].includes(order.status) ? order.cancel_at : null;
   const pendingSlip = payments.find((p) => p.status === "pending" && p.method === "bank_transfer");
   const rejectedSlip = !pendingSlip ? payments.find((p) => p.status === "failed" && p.method === "bank_transfer") : undefined;
   // A paid trial not started yet: its fee. Then the plan plus the setup fee (negative = the trial fee taken off the first month).
@@ -83,7 +86,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
     <div className="flex flex-col gap-8">
       <Link
         href="/account/products"
-        className="inline-flex items-center gap-1.5 self-start rounded-full type-label text-ink-muted transition-hover hover:text-ink focus-visible:focus-ring"
+        className="inline-flex items-center gap-1.5 self-start rounded-sm type-label text-ink-muted transition-hover hover:text-ink focus-visible:focus-ring"
       >
         <ArrowLeft aria-hidden size={16} strokeWidth={1.5} />
         {t("account.nav.products", "My products")}
@@ -105,6 +108,12 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
           </Alert>
         ) : null}
       </header>
+
+      {endsAt ? (
+        <Alert tone="info" title={t("order.ends.title", "Cancelled. It keeps working until {date}", { date: formatDate(endsAt, settings.currency_locale) })}>
+          {t("order.ends.text", "That is the end of the period you paid for. It won't renew and you won't be charged again. Changed your mind? Message us before then.")}
+        </Alert>
+      ) : null}
 
       {trial ? (
         <Card as="section" aria-labelledby="trial-title" className="flex flex-col gap-3 border-success/40!">
@@ -186,10 +195,20 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
             <PaymentMethodPicker
               orderId={order.id}
               current={method.key}
-              methods={methods.map((m) => ({ key: m.key, label: m.label, description: m.description, status: m.status }))}
+              methods={methods.map((m) => ({ key: m.key, label: m.label, description: m.description }))}
               legend={t("order.method.legend", "How would you like to pay?")}
-              soonLabel={t("order.method.soon", "Coming soon")}
             />
+          ) : null}
+
+          {pendingCard ? (
+            <Alert
+              tone="info"
+              title={payhereSandbox() ? t("order.pay.test_title", "Test payment received") : t("order.pay.checking_title", "We are checking your card payment")}
+            >
+              {payhereSandbox()
+                ? t("order.pay.test_text", "This was a PayHere test: no money was taken, so the order stays unpaid and its panel stays closed.")
+                : t("order.pay.checking_text", "The amount is different from this order, so we check it first and then message you.")}
+            </Alert>
           ) : null}
 
           {!method ? (
@@ -228,10 +247,10 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
           ) : cardReady ? (
             <PayherePay
               refId={order.ref ?? ""}
-              autoOpen={sp.pay === "1"}
-              alreadyPaid={sp.paid === "1"}
+              autoOpen={sp.pay === "1" && !pendingCard}
+              alreadyPaid={sp.paid === "1" && !pendingCard}
               labels={{
-                pay: t("order.pay.pay", "Pay now"),
+                pay: t("order.pay.pay_amount", "Pay {amount}", { amount: fmt(firstPayment) }),
                 paying: t("order.pay.opening", "Opening secure payment…"),
                 received: t("order.pay.received", "Payment received"),
                 confirming: t("order.pay.confirming", "Thank you! We're confirming it with PayHere. This page updates by itself in a few seconds."),
@@ -255,18 +274,6 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
       ) : null}
 
       <div className="flex flex-wrap gap-3">
-        {order.payhere_subscription_id && !status?.is_final && order.status !== "awaiting_payment" ? (
-          <CancelSubscriptionButton
-            refId={order.ref ?? ""}
-            labels={{
-              button: t("order.pay.cancel", "Cancel subscription"),
-              title: t("order.pay.cancel_title", "Cancel your subscription?"),
-              body: t("order.pay.cancel_body", "PayHere stops charging you and this request is closed. Refunds follow our refund policy."),
-              confirm: t("order.pay.cancel_confirm", "Cancel subscription"),
-              keep: t("order.pay.cancel_keep", "Keep it"),
-            }}
-          />
-        ) : null}
         {product?.panel_url ? (
           panel ? (
             <Button href={product.panel_url}>{t("order.open_panel", "Open {name} panel", { name: product.short_name })}</Button>
@@ -287,6 +294,23 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
           <Button href={wa} variant="secondary" icon={<Icon name="message-circle" size={16} />}>
             {t("contact.whatsapp_button", "Message us on WhatsApp")}
           </Button>
+        ) : null}
+        {["setting_up", "active", "paused"].includes(order.status) && !endsAt ? (
+          <CancelSubscriptionButton
+            refId={order.ref ?? ""}
+            labels={{
+              button: t("order.pay.cancel", "Cancel subscription"),
+              title: t("order.pay.cancel_title", "Cancel your subscription?"),
+              body:
+                order.renews_at && new Date(order.renews_at).getTime() > new Date().getTime()
+                  ? t("order.pay.cancel_until", "It keeps working until {date}, the end of the period you paid for. It won't renew and you won't be charged again. Refunds follow our refund and cancellation policy.", {
+                      date: formatDate(order.renews_at, settings.currency_locale),
+                    })
+                  : t("order.pay.cancel_period", "It keeps working until the end of the period you paid for. It won't renew and you won't be charged again. Refunds follow our refund and cancellation policy."),
+              confirm: t("order.pay.cancel_confirm", "Cancel subscription"),
+              keep: t("order.pay.cancel_keep", "Keep it"),
+            }}
+          />
         ) : null}
         {status?.customer_can_cancel && order.id && order.ref ? <CancelOrderButton orderId={order.id} orderRef={order.ref} /> : null}
       </div>
@@ -351,7 +375,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ac
                 <dd className="text-right text-ink">{formatDate(order.starts_at, settings.currency_locale)}</dd>
               </div>
             ) : null}
-            {order.renews_at && order.status === "active" ? (
+            {order.renews_at && order.status === "active" && !endsAt ? (
               <div className="flex justify-between gap-4">
                 <dt className="text-ink-muted">{t("order.renews", "Next payment due")}</dt>
                 <dd className="text-right text-ink">{formatDate(order.renews_at, settings.currency_locale)}</dd>

@@ -35,7 +35,7 @@ export function Field({
   hint,
   error,
   required = false,
-  optionalLabel = "Optional",
+  optionalLabel = "optional",
   id: idProp,
   children,
   className,
@@ -62,7 +62,7 @@ export function Field({
   const labelContent = (
     <>
       {label}
-      {!required && optionalLabel ? <span className="ml-1 type-small text-ink-muted">({optionalLabel})</span> : null}
+      {!required && optionalLabel ? <span className="type-small text-ink-muted"> ({optionalLabel})</span> : null}
     </>
   );
 
@@ -114,7 +114,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
         aria-describedby={props["aria-describedby"] ?? field?.describedBy}
         aria-invalid={invalid ?? field?.invalid ? true : undefined}
         aria-required={field?.required || undefined}
-        className={cn(controlBase, "h-10", className)}
+        className={cn(controlBase, "h-[var(--rx-control-md,40px)]", className)}
         {...props}
       />
     );
@@ -144,7 +144,7 @@ export type SelectOption = { value: string; label: string; description?: string 
 
 export const Select = forwardRef<
   HTMLSelectElement,
-  SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean; options: SelectOption[]; placeholder?: string }
+  SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean; options: SelectOption[]; /** null = no empty first option (there is always a choice). */ placeholder?: string | null }
 >(function Select({ className, invalid, id, options, placeholder, ...props }, ref) {
   const field = useField();
   return (
@@ -155,10 +155,10 @@ export const Select = forwardRef<
         aria-describedby={props["aria-describedby"] ?? field?.describedBy}
         aria-invalid={invalid ?? field?.invalid ? true : undefined}
         aria-required={field?.required || undefined}
-        className={cn(controlBase, "h-10 appearance-none pr-10", className)}
+        className={cn(controlBase, "h-[var(--rx-control-md,40px)] appearance-none pr-10", className)}
         {...props}
       >
-        <option value="">{placeholder ?? "Choose one"}</option>
+        {placeholder === null ? null : <option value="">{placeholder ?? "Choose one"}</option>}
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
