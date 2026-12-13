@@ -65,8 +65,8 @@ Set sandbox values for **Preview** only and live values for **Production** only.
 
 ## 3. Test with the sandbox, on a preview
 
-1. Give the preview its own database (a Supabase branch). A preview that uses the live database writes its
-   test orders there.
+1. Give the preview its own database: a second Supabase project with the migrations and `seed.sql`, or a
+   Supabase branch (Pro plan only). A preview that uses the live database writes its test orders there.
 2. Deploy the website **and** the admin as previews with the sandbox values. Set the website's
    `NEXT_PUBLIC_ADMIN_URL` to the admin preview; otherwise PayHere notifies the live admin, which
    rejects sandbox notifications. PayHere must be able to open that address, so Vercel's deployment
