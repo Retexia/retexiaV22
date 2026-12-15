@@ -1,6 +1,7 @@
 import "server-only";
 
 import { gateway } from "../autopublish/gateway";
+import { asSeller } from "../meta-connection";
 import { leadPages, formsOf, readLeads, type LeadForm } from "../bulk/facebook";
 import type { GraphLead } from "../bulk/leads-csv";
 import { indexes, knownForms, productOfForm } from "../bulk/resolve";
@@ -149,7 +150,7 @@ export async function buildPlan(userId: string, text: string, coverage: Coverage
     .filter((o) => answers.statuses[o.status] !== "skip")
     .map((o) => (answers.statuses[o.status] ? { ...o, status: AS_FILE[answers.statuses[o.status]!]! } : o));
   const since = new Date(new Date(coverage.from).getTime() - LOOKBACK_DAYS * 86_400_000).toISOString();
-  const got = await sellerLeads(userId, since);
+  const got = await asSeller(userId, () => sellerLeads(userId, since));
   // The file's product names as the catalogue's product ids, so "Joint Pain Relief  Plus +  30ml" is the form's product.
   const idxs = indexes(got.products);
   const asId = (name: string) => {
@@ -310,7 +311,7 @@ export async function sendEvents(userId: string, opts: { upload?: string; retry?
   for (const [dataset, rows] of byDataset) {
     for (let i = 0; i < rows.length; i += BATCH) {
       const batch = rows.slice(i, i + BATCH);
-      const r = await post(dataset, batch);
+      const r = await asSeller(userId, () => post(dataset, batch));
       if (r.ok) {
         await mark(batch, "sent", null);
         sent += batch.length;
@@ -322,7 +323,7 @@ export async function sendEvents(userId: string, opts: { upload?: string; retry?
         continue;
       }
       for (const one of batch) {
-        const s = batch.length === 1 ? r : await post(dataset, [one]);
+        const s = batch.length === 1 ? r : await asSeller(userId, () => post(dataset, [one]));
         await mark([one], s.ok ? "sent" : "failed", s.ok ? null : s.problem);
         if (s.ok) sent++;
         else failed++;
