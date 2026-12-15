@@ -58,7 +58,7 @@ export async function leadPages(userId: string): Promise<{ pages: LeadPage[]; pr
 }
 
 /** Every Instant Form on these Pages (newest first). */
-async function formsOf(page: LeadPage): Promise<{ forms: LeadForm[]; problem: string | null }> {
+export async function formsOf(page: LeadPage): Promise<{ forms: LeadForm[]; problem: string | null }> {
   const forms: LeadForm[] = [];
   let cursor: string | null = null;
   for (let i = 0; i < 6; i++) {
@@ -90,7 +90,7 @@ async function pullsOf(userId: string): Promise<Map<string, Pull>> {
 }
 
 /** Reads a form's leads from `since` on (only id + time when `ids` is set). */
-async function readLeads(form: LeadForm, since: string, idsOnly: boolean, max = MAX_LEADS): Promise<{ leads: GraphLead[]; more: boolean; problem: string | null }> {
+export async function readLeads(form: LeadForm, since: string, idsOnly: boolean, max = MAX_LEADS): Promise<{ leads: GraphLead[]; more: boolean; problem: string | null }> {
   const leads: GraphLead[] = [];
   let cursor: string | null = null;
   let fields = idsOnly ? "id,created_time" : LEAD_FIELDS;

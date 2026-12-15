@@ -45,6 +45,11 @@ const calls = [
   { action: "meta", method: "POST", path: "123456/copies", params: { adset_id: "654321", status_option: "ACTIVE" } },
   { action: "meta", method: "POST", path: "123456/copies", params: { targeting: { geo_locations: {} } } },
   { action: "meta", method: "GET", path: "act_123456/insights", params: { level: "ad", fields: "spend" } },
+  // Lead quality (0064): CRM events into a dataset, only "data"
+  { action: "meta", method: "POST", path: "1883017365660877/events", params: { data: "[]" } },
+  { action: "meta", method: "POST", path: "1883017365660877/events", params: { data: "[]", test_event_code: "TEST1" } },
+  { action: "meta", method: "POST", path: "1883017365660877/events", params: { data: "[]", upload_tag: "x" } },
+  { action: "meta", method: "GET", path: "1883017365660877/events", params: {} },
 ];
 let agree = 0;
 for (const c of calls) if ((metaAllowed(c) === null) === (await n8nAllows(c))) agree++;

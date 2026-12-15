@@ -13,7 +13,7 @@ export type MetaCall = {
 };
 
 const META_GET = [/^$/, /^search$/, /^act_\d+$/, /^act_\d+\/(campaigns|adsets|ads|adcreatives|advideos|adimages|insights)$/, /^\d+$/, /^\d+\/(thumbnails|ads|insights)$/];
-const META_POST = [/^act_\d+\/(campaigns|adsets|adcreatives|ads|advideos)$/, /^\d+$/, /^\d+\/copies$/];
+const META_POST = [/^act_\d+\/(campaigns|adsets|adcreatives|ads|advideos)$/, /^\d+$/, /^\d+\/copies$/, /^\d+\/events$/];
 /** Changes on an existing object: on/off, its creative (Autopublish) and its daily budget (Scale). */
 const OBJECT_CHANGES = ["status", "creative", "daily_budget"];
 /** Copies (Scale: a winning ad into a fresh ad set). */
@@ -30,6 +30,8 @@ export function metaAllowed(call: MetaCall): string | null {
     if (call.method === "GET" && path === "" && !call.params?.ids) return "Meta: ids needed";
     if (call.method === "POST" && /^\d+$/.test(path) && !Object.keys(call.params ?? {}).every((k) => OBJECT_CHANGES.includes(k))) return "Meta: only status / creative / daily budget changes on an object";
     if (call.method === "POST" && /^\d+\/copies$/.test(path) && !Object.keys(call.params ?? {}).every((k) => COPY_PARAMS.includes(k))) return "Meta: copies take only deep_copy, status_option, rename_options, adset_id, campaign_id";
+    // Lead quality: CRM events into the seller's dataset (Conversions API), nothing else.
+    if (call.method === "POST" && /^\d+\/events$/.test(path) && Object.keys(call.params ?? {}).join() !== "data") return "Meta: events take only data";
     return null;
   }
   if (call.action === "meta_page") {

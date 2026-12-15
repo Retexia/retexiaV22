@@ -9,6 +9,7 @@ const TABS = [
   { href: "/scale/winners", label: "Winners" },
   { href: "/scale/ads", label: "Ads" },
   { href: "/scale/times", label: "Best times" },
+  { href: "/scale/quality", label: "Lead quality" },
   { href: "/scale/settings", label: "Settings" },
 ];
 

@@ -79,5 +79,40 @@ ok(!sendable({ event_time: Math.floor(seen.getTime() / 1000) - 8 * 24 * 3600 }, 
 const e = capiEvent({ lead: "1234567890123456789", event_name: "Converted", event_time: 1, event_id: "x" });
 ok(e.user_data.lead_id === "1234567890123456789" && e.action_source === "system_generated" && e.custom_data.event_source === "crm" && e.custom_data.lead_event_source === "Retexia Feeder", "the event Meta asked for, lead id as text");
 
+console.log("Database (0064): no personal data, each event once");
+{
+  const { createHarness, migration, seed } = await import("./lib/harness.mjs");
+  const { readFileSync } = await import("node:fs");
+  const { db, as } = await createHarness();
+  await db.exec(migration);
+  await db.exec(seed);
+  // Safe to run again.
+  await db.exec(readFileSync(new URL("../supabase/migrations/0064_feeder_lead_quality.sql", import.meta.url), "utf8"));
+  const q = async (sql, params) => (await db.query(sql, params)).rows;
+  const user = async (email) => (await q(`insert into auth.users (email) values ($1) returning id`, [email]))[0].id;
+  const a = await user("lq-a@example.com");
+  const b = await user("lq-b@example.com");
+  const cols = (await q(`select column_name from information_schema.columns where table_schema = 'feeder' and table_name in ('lq_leads', 'lq_events', 'lq_uploads')`)).map((r) => r.column_name);
+  ok(!cols.some((c) => /phone|name$|address|email/.test(c) && c !== "file_name" && c !== "product_name" && c !== "event_name"), "no phone, name or address columns");
+  const long = "120212345678901234567";
+  await q(`insert into feeder.lq_leads (user_id, lead_id, lead_created_at, status) values ($1, $2, now(), 'Converted')`, [a, long]);
+  ok((await q(`select lead_id from feeder.lq_leads where user_id = $1`, [a]))[0].lead_id === long, "a long lead id is kept exactly (text)");
+  let refused = false;
+  try { await q(`insert into feeder.lq_leads (user_id, lead_id, lead_created_at, status) values ($1, '12a45678', now(), 'Intake')`, [a]); } catch { refused = true; }
+  ok(refused, "a lead id must be digits");
+  refused = false;
+  try { await q(`insert into feeder.lq_leads (user_id, lead_id, lead_created_at, status) values ($1, '99999999', now(), 'Qualified')`, [a]); } catch { refused = true; }
+  ok(refused, "only the four statuses");
+  const ins = `insert into feeder.lq_events (user_id, lead_id, dataset_id, event_name, event_time, event_id) values ($1, $2, '1883017365660877', 'Intake', now(), $3) on conflict (user_id, event_id) do nothing`;
+  await q(ins, [a, long, `${long}:Intake`]);
+  await q(ins, [a, long, `${long}:Intake`]);
+  ok((await q(`select count(*)::int n from feeder.lq_events where user_id = $1`, [a]))[0].n === 1, "the same event twice is kept once (approving the same file twice sends nothing new)");
+  const seen = (r) => r.rows[0].n;
+  ok(seen(await as("authenticated", b, `select count(*)::int n from feeder.lq_leads`)) === 0 && seen(await as("authenticated", a, `select count(*)::int n from feeder.lq_leads`)) === 1, "a seller sees only their own leads");
+  let wrote = false;
+  try { await as("authenticated", a, `update feeder.lq_leads set status = 'Lost'`); wrote = true; } catch { /* refused */ }
+  ok(!wrote || (await q(`select status from feeder.lq_leads where lead_id = $1`, [long]))[0].status === "Converted", "sellers can't change statuses themselves (only the panel)");
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
