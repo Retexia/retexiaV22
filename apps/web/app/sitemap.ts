@@ -13,5 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly" as const,
       priority: p.slug === "" ? 1 : 0.7,
     }));
-  return entries.length ? entries : [{ url: base, priority: 1 }];
+  // Fixed pages that are not in the content tables.
+  const fixed = [{ url: `${base}/data-deletion`, changeFrequency: "yearly" as const, priority: 0.3 }];
+  return [...(entries.length ? entries : [{ url: base, priority: 1 }]), ...fixed];
 }

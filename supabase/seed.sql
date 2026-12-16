@@ -2333,3 +2333,10 @@ Company No. {company_number}\
 Email: {email}\
 Phone and WhatsApp: {phone}\
 {hours}$md$::text));
+
+-- Data deletion link (same as migrations/0066_data_deletion_link.sql)
+insert into public.navigation_items (id, location, label, href, kind, open_in_new_tab, sort_order)
+values (md5('retexia:nav:footer_legal:data-deletion')::uuid, 'footer_legal', 'Data deletion', '/data-deletion', 'link', false, 2)
+on conflict (id) do update set label = excluded.label, href = excluded.href, sort_order = excluded.sort_order;
+update public.navigation_items set sort_order = 3 where location = 'footer_legal' and href = '/terms';
+update public.navigation_items set sort_order = 4 where location = 'footer_legal' and href = '/refund-policy';
