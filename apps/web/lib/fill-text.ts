@@ -37,7 +37,7 @@ export function fillDeep<T>(value: T, settings: SiteSettings): T {
   return value;
 }
 
-/** "+94752738020" → "+94 75 273 8020" (other numbers are shown as saved). */
+/** "+94770570109" → "+94 77 057 0109" (other numbers are shown as saved). */
 export function formatPhone(phone: string | null | undefined): string {
   const value = (phone ?? "").trim();
   const m = /^\+?94(\d{2})(\d{3})(\d{4})$/.exec(value.replace(/[\s-]/g, ""));

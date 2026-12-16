@@ -1771,8 +1771,8 @@ $f$;
 -- ---------------------------------------------------------------------
 update public.site_settings
    set address = 'No. 238/7, Rendapola Road, Thalangama North, Battaramulla',
-       contact_phone = '+94752738020',
-       whatsapp_number = '+94752738020',
+       contact_phone = '+94770570109',
+       whatsapp_number = '+94770570109',
        contact_email = 'admin@retexia.com',
        business_hours = 'Monday to Saturday, 9:00 am to 6:00 pm',
        copyright_text = '© {year} {company}. Company No. {company_number}.'
