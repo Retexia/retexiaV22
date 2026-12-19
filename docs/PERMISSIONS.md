@@ -56,7 +56,7 @@ Shown as **Coming soon** until `TIKTOK_CONNECT=on` (or `TIKTOK_ENV=sandbox`).
 | Scope | Where a reviewer sees it | API calls (`lib/feeder/autopublish/tiktok.ts`) | Why |
 |---|---|---|---|
 | Ad Account Management | Connections → TikTok: advertiser name, currency, status | `GET advertiser/info/` | Showing and checking the connected advertiser. |
-| Ads Management | Autopublish → Launch (TikTok) and its review status | Smart+ campaign / ad group / ad create and get; `GET identity/get/`, `GET page/get/` | Creating the campaign the customer launches. |
+| Ads Management | Autopublish → Launch (TikTok) and its review status | Smart+ campaign / ad group / ad create and get; `GET identity/get/`, `GET page/get/` | Creating the campaign the customer launches. `page/get` only lists existing Instant Form names so the customer can pick one for the ad; leads are never downloaded. |
 | Creative Management | Autopublish → Launch (TikTok) uploads the video | `POST file/video/ad/upload/`, `file/image/ad/upload/`, `GET file/video/ad/info/` | Uploading the ad video and cover. |
 
 Not requested in the first review: Reporting, Lead Management, Ad Comments (no screen uses them yet).
