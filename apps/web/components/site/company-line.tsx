@@ -18,6 +18,9 @@ export async function CompanyLine() {
         <Link href="/privacy" className={linkClass}>
           {t("footer.privacy", "Privacy Policy")}
         </Link>
+        <Link href="/data-deletion" className={linkClass}>
+          {t("footer.data_deletion", "Data deletion")}
+        </Link>
         <Link href="/refund-policy" className={linkClass}>
           {t("checkout.agree_refunds", "Refund & Cancellation Policy")}
         </Link>
