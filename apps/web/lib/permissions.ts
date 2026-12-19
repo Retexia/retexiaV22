@@ -126,8 +126,8 @@ export const TIKTOK: Permission[] = [
   },
   {
     name: "Ads Management",
-    data: "Create and read Smart+ campaigns, ad groups and ads, your identities and Instant Form pages.",
-    why: "Autopublish creates your TikTok campaign when you press Launch and shows its review status.",
+    data: "Create and read Smart+ campaigns, ad groups and ads; list your TikTok identities and the names of your existing Instant Forms.",
+    why: "Autopublish creates your TikTok campaign when you press Launch and shows its review status. The form list only lets you pick an existing Instant Form for the ad; Retexia never downloads or reads the leads people submit.",
     where: "Autopublish → Launch (TikTok)",
     keep: UNTIL_DISCONNECT,
   },
@@ -136,6 +136,6 @@ export const TIKTOK: Permission[] = [
     data: "Upload the videos and images you choose for your ads.",
     why: "Autopublish uploads your ad video to TikTok before creating the ad.",
     where: "Autopublish → Launch (TikTok)",
-    keep: "Your files: while the launch is in your account. Token: until you disconnect.",
+    keep: "Videos: deleted from our storage once TikTok has processed them, at the latest after 7 days. Token: until you disconnect.",
   },
 ];

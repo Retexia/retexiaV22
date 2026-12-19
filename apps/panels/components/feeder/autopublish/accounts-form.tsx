@@ -5,7 +5,7 @@ import { CheckCircle2, CircleAlert, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { checkAccount, saveAccount, saveTiktokToken } from "@/app/feeder/(app)/autopublish/actions";
+import { checkAccount, disconnectTiktok, saveAccount, saveTiktokToken } from "@/app/feeder/(app)/autopublish/actions";
 import type { AccountRow } from "@/lib/feeder/autopublish/types";
 import { CONN_STATE, timeAgo } from "./labels";
 
@@ -293,6 +293,27 @@ export function AccountsForm({ account: a, metaBusinessId, tiktokBusinessCenterI
               </Button>
             </div>
           </Field>
+        ) : null}
+        {ttOwn ? (
+          <div>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={Boolean(busy)}
+              loading={busy === "ttdisconnect"}
+              onClick={async () => {
+                if (!window.confirm("Disconnect TikTok? Retexia's access is removed and the token deleted, in every Retexia product. TikTok launches stop until you connect again.")) return;
+                setBusy("ttdisconnect");
+                const r = await disconnectTiktok();
+                setBusy(null);
+                if (!r.ok) return toast.error(r.message);
+                toast.success(r.message ?? "Disconnected");
+                router.refresh();
+              }}
+            >
+              Disconnect TikTok
+            </Button>
+          </div>
         ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Advertiser ID" hint="TikTok Ads Manager → top right, under your account name" error={errors.tiktok_advertiser_id}>

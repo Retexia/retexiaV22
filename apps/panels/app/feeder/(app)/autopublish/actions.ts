@@ -26,6 +26,7 @@ import {
 import { accountReady, activeSpend, BUCKET, deriveState, loadCtx, MAX_RESUBMITS, retryLaunch, runTick, setLaunchRunning } from "@/lib/feeder/autopublish/runner";
 import { nameKey } from "@/lib/feeder/autopublish/step";
 import { tiktokCheck } from "@/lib/feeder/autopublish/tiktok";
+import { tiktokRevoke } from "@/lib/feeder/autopublish/tiktok-connect";
 import type { AccountRow, LaunchRow, NodeRow, Snapshot } from "@/lib/feeder/autopublish/types";
 import { feederDb } from "@/lib/feeder/db";
 import { forgetToken, metaReachable } from "@/lib/feeder/meta-connection";
@@ -221,6 +222,28 @@ export async function saveTiktokToken(input: { token: string }): Promise<ActionR
     if (!a?.tiktok_advertiser_id) return done("Saved. Now enter your advertiser ID and press Save.", { ok: false });
     const r = await runCheck(u.id, "tiktok");
     return done(r.ok ? "TikTok connected." : "Saved, but TikTok needs attention (see below).", { ok: r.ok });
+  });
+}
+
+/**
+ * Connections → TikTok → Disconnect: revoke the token with TikTok (where it allows), delete it from
+ * Vault, and forget the advertiser account, the TikTok account the ads show as, and the details read
+ * from TikTok. Past launches stay in Autopublish's history (see the TikTok integration page).
+ */
+export async function disconnectTiktok(): Promise<ActionResult> {
+  return run(async () => {
+    const u = await connectionUser();
+    const db = feederDb();
+    const { data: token } = await db.rpc("tiktok_token", { p_user: u.id });
+    if (typeof token === "string" && token) await tiktokRevoke(token);
+    const { error } = await db.rpc("save_tiktok_token", { p_user: u.id, p_token: "" });
+    if (error) return { ok: false, message: "Couldn't disconnect. Please try again." };
+    forgetToken(u.id);
+    await db
+      .from("ad_accounts")
+      .update({ tiktok_advertiser_id: null, tiktok_identity_id: null, tiktok_identity_type: null, tiktok_info: {}, tiktok_token_last4: null })
+      .eq("user_id", u.id);
+    return done("TikTok disconnected. The access token was deleted.");
   });
 }
 

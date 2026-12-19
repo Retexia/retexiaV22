@@ -47,6 +47,7 @@ console.log("Website content");
 const s = (await q(`select address, contact_email from public.site_settings where id = 1`))[0];
 ok(s.address.endsWith("Battaramulla 10120, Sri Lanka") && s.contact_email === "support@retexia.com", "full address and support@ email");
 ok((await q(`select count(*)::int n from public.page_sections s join public.pages p on p.id = s.page_id where p.slug = '' and s.type = 'services' and s.is_visible`))[0].n === 0, "Services section hidden on the home page");
+ok((await q(`select count(*)::int n from public.navigation_items where href = '/#services' and is_visible`))[0].n === 0, "no visible link to the hidden Services section (0069)");
 ok((await q(`select count(*)::int n from public.faqs where answer ilike '%QR code%'`))[0].n === 0, "no FAQ talks about linking WhatsApp with a QR code");
 ok((await q(`select count(*)::int n from public.page_sections where content::text like '%Retexia (Pvt) Ltd%' or content::text like '%admin@retexia.com%'`))[0].n === 0, "no page text with the old company name or admin@ email");
 

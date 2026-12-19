@@ -92,3 +92,19 @@ export async function saveTiktokConnection(userId: string, token: string, advert
   const more = advertisers.length > 1 ? ` (${advertisers.length} ad accounts allowed; using ${advertiser})` : "";
   return { ok: r.ok, message: r.ok ? `TikTok connected${more}.` : `Connected, but TikTok needs attention${more}: see Connections.` };
 }
+
+/** Disconnect: ask TikTok to revoke the token (best effort; it is deleted on our side regardless). */
+export async function tiktokRevoke(token: string) {
+  if (!process.env.TIKTOK_APP_ID?.trim() || !process.env.TIKTOK_APP_SECRET?.trim()) return;
+  try {
+    await fetch(`${API()}/oauth2/revoke_token/`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ app_id: process.env.TIKTOK_APP_ID.trim(), secret: process.env.TIKTOK_APP_SECRET.trim(), access_token: token }),
+      signal: AbortSignal.timeout(15_000),
+      cache: "no-store",
+    });
+  } catch {
+    /* deleted on our side regardless */
+  }
+}

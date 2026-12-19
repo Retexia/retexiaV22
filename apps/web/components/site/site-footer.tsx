@@ -63,10 +63,19 @@ export async function SiteFooter() {
           : [],
       )
     : [];
+  // About, Contact and Help live under Company; the Legal column has only the policies and data pages.
+  const local = (href: string) => href.replace(COMPANY.site, "") || "/";
+  const companyPages = new Set(["/about", "/contact", "/help"]);
   const company = column("footer_company", t("footer.company", "Company"));
+  for (const l of LEGAL_LINKS) {
+    if (companyPages.has(local(l.href)) && !company.links.some((c) => c.href === local(l.href))) company.links.push({ label: l.label, href: local(l.href), newTab: false });
+  }
   company.links.push(...social);
-  // Policies and help are fixed (lib/company.ts), the same on every Retexia site and panel.
-  const legal = { title: t("footer.legal", "Legal and help"), links: LEGAL_LINKS.map((l) => ({ label: l.label, href: l.href.replace(COMPANY.site, "") || "/", newTab: false })) };
+  // Policies are fixed (lib/company.ts), the same on every Retexia site and panel.
+  const legal = {
+    title: t("footer.legal", "Legal"),
+    links: LEGAL_LINKS.filter((l) => !companyPages.has(local(l.href))).map((l) => ({ label: l.label, href: local(l.href), newTab: false })),
+  };
   const columns = [column("footer_products", t("footer.products", "Products")), company, legal].filter(
     (c) => c.links.length,
   );
