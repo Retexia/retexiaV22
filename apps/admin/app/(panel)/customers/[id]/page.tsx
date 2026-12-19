@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { AuditList, type AuditEntry } from "@/components/common/audit-list";
 import { OrderStatus, ProductTag, label, paymentStatusTone } from "@/components/common/status";
 import { AccountActions, CustomerNotes, ProfileCard } from "@/components/customers/customer-panels";
+import { FreeAccess, type FreeAccessProduct } from "@/components/customers/free-access";
 import { SupportAccess } from "@/components/customers/support-access";
 import { requireStaffPage } from "@/lib/auth";
 import { param, type SearchParams } from "@/lib/list-params";
@@ -45,7 +46,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
 
   const email = c.email ?? "";
   const [orders, payments, messages, waitlist, notes, team, audit, settings, panelProducts, deletion] = await Promise.all([
-    supabase.from("staff_orders").select("id, ref, status, status_label, status_tone, product_slug, product_short_name, package_name, price_amount, currency, billing_cycle, created_at, renews_at").eq("user_id", id).order("created_at", { ascending: false }),
+    supabase.from("staff_orders").select("id, ref, status, status_label, status_tone, product_slug, product_short_name, package_name, price_amount, currency, billing_cycle, created_at, renews_at, source, starts_at").eq("user_id", id).order("created_at", { ascending: false }),
     supabase.from("staff_payments").select("id, order_ref, kind, signed_amount, currency, status, paid_at, created_at, receipt_number").eq("user_id", id).order("created_at", { ascending: false }),
     email
       ? supabase.from("contact_messages").select("id, subject, message, status, created_at, source_path").or(`user_id.eq.${id},email.eq."${email}"`).order("created_at", { ascending: false })
@@ -57,7 +58,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
     supabase.from("profiles").select("id, full_name, email").neq("role", "customer"),
     canAdmin ? supabase.from("audit_logs").select("*").eq("record_id", id).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] as AuditEntry[] }),
     supabase.from("site_settings").select("currency_code").eq("id", 1).maybeSingle(),
-    supabase.from("products").select("slug, name, panel_url, panel_live, sort_order").order("sort_order"),
+    supabase.from("products").select("slug, name, panel_url, panel_live, sort_order, packages(id, name, sort_order, is_active, price_monthly, includes)").order("sort_order"),
     supabase.from("account_deletion_requests").select("created_at, source, reason").eq("user_id", id).eq("status", "pending").maybeSingle(),
   ]);
   const people = Object.fromEntries((team.data ?? []).map((p) => [p.id, p.full_name || p.email || "Team member"]));
@@ -67,6 +68,17 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   const supportPanels = (panelProducts.data ?? [])
     .filter((p) => p.panel_live && p.panel_url && ((c.active_products ?? []).includes(p.slug) || p.slug === "plan"))
     .map((p) => ({ slug: p.slug, name: p.name }));
+  // Free access: every product with a panel (not Plan, which is free anyway). Suggested: the package
+  // that includes the others (All tools), else the dearest.
+  const freeProducts: FreeAccessProduct[] = (panelProducts.data ?? []).flatMap((p) => {
+    const pkgs = (p.packages ?? []).filter((k) => k.is_active).sort((a, b) => a.sort_order - b.sort_order);
+    if (!p.panel_url || p.slug === "plan" || !pkgs.length) return [];
+    const top = pkgs.find((k) => (k.includes ?? []).length) ?? [...pkgs].sort((a, b) => Number(b.price_monthly ?? 0) - Number(a.price_monthly ?? 0))[0];
+    return [{ slug: p.slug, name: p.name, packages: pkgs.map((k) => ({ id: k.id, name: k.name })), suggested: (top ?? pkgs[0]!).id }];
+  });
+  const freeNow = (orders.data ?? [])
+    .filter((o) => o.source === "gift" && ["setting_up", "active", "paused"].includes(o.status ?? ""))
+    .map((o) => ({ ref: o.ref ?? "", product: o.product_short_name ?? o.product_slug ?? "", package: o.package_name ?? "", since: o.starts_at ?? o.created_at ?? "" }));
   const supportProblem = SUPPORT_PROBLEMS[param(sp, "support_problem") ?? ""];
 
   return (
@@ -140,6 +152,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
             )}
           </div>
           <div className="flex flex-col gap-6">
+            {!isStaff && can(role, "manageCustomers") ? <FreeAccess userId={id} products={freeProducts} current={freeNow} /> : null}
             {!isStaff && can(role, "manageCustomers") ? <SupportAccess customerId={id} customerName={c.full_name || email || "the customer"} panels={supportPanels} /> : null}
             <Card className="flex flex-col gap-4">
               <h2 className="type-h2 text-ink">At a glance</h2>

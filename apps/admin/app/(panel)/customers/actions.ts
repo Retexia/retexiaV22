@@ -277,3 +277,23 @@ export async function startSupportSession(input: { customer_id: string; product:
     return { ok: true, message: "Opening their panel…", data: `${panel.origin}/support/start?token=${token}&next=/` };
   });
 }
+
+/** Free access (0067): the customer gets these packages free, with no end date. Admins and owners. */
+export async function giveFreeAccess(input: { userId: string; packageIds: string[] }): Promise<ActionResult<string>> {
+  return run(async () => {
+    const staff = await requireRole("manageCustomers");
+    const { supabase } = staff;
+    const d = z.object({ userId: uuid, packageIds: z.array(uuid).min(1, "Choose at least one package").max(20) }).parse(input);
+    const { data, error } = await supabase.rpc("admin_give_free_access", { p_user_id: d.userId, p_package_ids: d.packageIds });
+    if (error) return { ok: false, message: dbMessage(error) };
+    const r = data as { given: { ref: string; package: string }[]; skipped: { package: string; reason: string }[] };
+    if (r.given.length)
+      await audit(staff, { action: "customer.free_access", table: "profiles", recordId: d.userId, summary: `Gave free access: ${r.given.map((g) => `${g.package} (${g.ref})`).join(", ")}`, after: r });
+    revalidatePath(`/customers/${d.userId}`);
+    const parts = [
+      r.given.length ? `Free access given: ${r.given.map((g) => g.package).join(", ")}` : "",
+      r.skipped.length ? `Already had: ${r.skipped.map((s) => s.package).join(", ")}` : "",
+    ].filter(Boolean);
+    return { ok: true, message: parts.join(". ") || "Nothing to change" };
+  });
+}

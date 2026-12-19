@@ -2239,6 +2239,7 @@ export type Database = {
       admin_extend_trial: { Args: { p_order_id: string; p_days: number }; Returns: string }
       admin_form_locked_keys: { Args: { p_form_id: string }; Returns: string[] }
       admin_gateway_keys: { Args: never; Returns: Json }
+      admin_give_free_access: { Args: { p_user_id: string; p_package_ids: string[] }; Returns: Json }
       admin_integration_status: { Args: never; Returns: Json }
       admin_order_secret_status: { Args: { p_order_id: string }; Returns: Json }
       admin_purge_user: { Args: { p_user_id: string }; Returns: Json }
