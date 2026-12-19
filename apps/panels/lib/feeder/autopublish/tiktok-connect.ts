@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { NextRequest } from "next/server";
+import { WWW_CALLBACK } from "@/lib/connect/state";
 import { feederDb } from "../db";
 import { asSeller, forgetToken } from "../meta-connection";
 import { tiktokCheck } from "./tiktok";
@@ -11,40 +11,36 @@ import { tiktokCheck } from "./tiktok";
  * which is swapped here for a long-term access token (kept in Vault, never shown again).
  *
  * Env (panels, Vercel): TIKTOK_APP_ID, TIKTOK_APP_SECRET (TikTok for Business Developers → My apps),
- * and optionally TIKTOK_REDIRECT_URI (default: this site + /api/feeder/tiktok/callback). The same
- * address must be the app's "Advertiser redirect URL".
+ * TIKTOK_CONNECT=on once the app is approved, TIKTOK_ENV=sandbox for testing. The app's
+ * "Advertiser redirect URL" must be exactly https://www.retexia.com/api/connect/tiktok/callback.
  *
  * Docs: business-api.tiktok.com/portal/docs (Authorization; v1.3 oauth2/access_token).
  */
 
-export const TIKTOK_STATE_COOKIE = "rx_tt_state";
-const API = "https://business-api.tiktok.com/open_api/v1.3";
+/** TIKTOK_ENV=sandbox: TikTok's sandbox (test advertisers) until the developer app is approved. */
+const SANDBOX = () => process.env.TIKTOK_ENV?.trim() === "sandbox";
+const API = () => (SANDBOX() ? "https://sandbox-ads.tiktok.com/open_api/v1.3" : "https://business-api.tiktok.com/open_api/v1.3");
 
-/** This site's public address (feeder.retexia.com), as the browser sees it. */
-export function siteOrigin(request: NextRequest) {
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.host;
-  const proto = request.headers.get("x-forwarded-proto") ?? request.nextUrl.protocol.replace(/:$/, "");
-  return `${proto}://${host}`;
-}
-
+/**
+ * Connect with TikTok is shown only when the app is set up AND switched on (TIKTOK_CONNECT=on,
+ * after TikTok approves the developer app, or with TIKTOK_ENV=sandbox for testing). Otherwise
+ * the button says "Coming soon".
+ */
 export function tiktokAppReady() {
-  return Boolean(process.env.TIKTOK_APP_ID?.trim() && process.env.TIKTOK_APP_SECRET?.trim());
+  const keys = Boolean(process.env.TIKTOK_APP_ID?.trim() && process.env.TIKTOK_APP_SECRET?.trim());
+  return keys && (process.env.TIKTOK_CONNECT?.trim() === "on" || SANDBOX());
 }
 
-export function tiktokRedirectUri(origin: string) {
-  return (process.env.TIKTOK_REDIRECT_URI?.trim() || `${origin.replace(/\/+$/, "")}/api/feeder/tiktok/callback`).replace(/\/+$/, "");
-}
-
-/** TikTok's sign-in page for advertisers. */
-export function tiktokAuthUrl(state: string, redirectUri: string) {
-  const q = new URLSearchParams({ app_id: process.env.TIKTOK_APP_ID!.trim(), state, redirect_uri: redirectUri });
+/** TikTok's sign-in page for advertisers. The redirect is the shared www callback registered in the TikTok app. */
+export function tiktokAuthUrl(state: string) {
+  const q = new URLSearchParams({ app_id: process.env.TIKTOK_APP_ID!.trim(), state, redirect_uri: WWW_CALLBACK("tiktok") });
   return `https://business-api.tiktok.com/portal/auth?${q.toString()}`;
 }
 
 /** The one-time code → a long-term access token and the advertiser accounts it opens. */
 export async function tiktokExchange(authCode: string): Promise<{ ok: true; token: string; advertisers: string[] } | { ok: false; message: string }> {
   try {
-    const res = await fetch(`${API}/oauth2/access_token/`, {
+    const res = await fetch(`${API()}/oauth2/access_token/`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ app_id: process.env.TIKTOK_APP_ID!.trim(), secret: process.env.TIKTOK_APP_SECRET!.trim(), auth_code: authCode }),

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getPublishedPages } from "@/lib/content";
+import { HELP } from "@/lib/help";
 import { siteUrl } from "@/lib/site-url";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -14,6 +15,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: p.slug === "" ? 1 : 0.7,
     }));
   // Fixed pages that are not in the content tables.
-  const fixed = [{ url: `${base}/data-deletion`, changeFrequency: "yearly" as const, priority: 0.3 }];
-  return [...(entries.length ? entries : [{ url: base, priority: 1 }]), ...fixed];
+  const fixed = ["/about", "/help", ...HELP.map((a) => `/help/${a.slug}`), "/integrations/meta", "/integrations/tiktok", "/data-deletion"].map((path) => ({
+    url: `${base}${path}`,
+    changeFrequency: "monthly" as const,
+    priority: 0.4,
+  }));
+  const have = new Set(fixed.map((f) => f.url));
+  return [...(entries.length ? entries : [{ url: base, priority: 1 }]).filter((e) => !have.has(e.url)), ...fixed];
 }

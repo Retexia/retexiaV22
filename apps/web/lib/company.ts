@@ -1,9 +1,2 @@
-/**
- * The registered company behind the website, as on the certificate of
- * incorporation. Address, phone, email and hours are in site_settings
- * (Admin → Settings → General).
- */
-export const COMPANY = {
-  legalName: "Retexia (Pvt) Ltd",
-  number: "PV 00382666",
-} as const;
+/** The registered company (shared with every product panel): see packages/shared/src/company.ts. */
+export { COMPANY, LEGAL_LINKS } from "@retexia/shared/company";

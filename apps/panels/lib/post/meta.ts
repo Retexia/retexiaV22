@@ -23,13 +23,8 @@ const DEFAULT_SCOPES = [
   "pages_show_list",
   "pages_manage_posts",
   "pages_read_engagement",
-  "pages_manage_metadata",
-  "pages_messaging",
   "instagram_basic",
   "instagram_content_publish",
-  "instagram_manage_comments",
-  "instagram_manage_messages",
-  "business_management",
 ];
 export function metaScopes() {
   const custom = process.env.META_SCOPES?.split(",").map((s) => s.trim()).filter(Boolean);

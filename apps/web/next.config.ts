@@ -32,6 +32,15 @@ const nextConfig: NextConfig = {
         : []),
     ],
   },
+  // Meta's data deletion and deauthorize callbacks are registered on www; the handler (with the
+  // app secret) lives in the product panels, so www passes the request straight on.
+  async rewrites() {
+    const panels = (process.env.META_CALLBACK_ORIGIN || "https://post.retexia.com").replace(/\/+$/, "");
+    return [
+      { source: "/api/connect/meta/data-deletion", destination: `${panels}/api/meta/data-deletion` },
+      { source: "/api/connect/meta/deauthorize", destination: `${panels}/api/meta/deauthorize` },
+    ];
+  },
   async headers() {
     return [
       {

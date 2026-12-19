@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { webUrl } from "@/lib/env";
 import { panelForHost, panelRoute } from "@/lib/panel";
 
-const OWN_PATHS = /^\/(auth|api\/health|api\/post|api\/meta|api\/feeder|api\/plan|api\/push)(\/|$)/;
+const OWN_PATHS = /^\/(auth|api\/health|api\/post|api\/meta|api\/feeder|api\/plan|api\/push|api\/connect)(\/|$)/;
 const WEB_PATHS = /^\/(account|login|signup|forgot-password|reset-password|logout|pricing|contact)(\/|$)/;
 
 /**

@@ -134,9 +134,11 @@ await q(`select public.queue_push($1, 'lingo_feeder.call', 'x', 'y')`, [nimal]);
 let calls = await q(`select url, headers from net.calls`);
 ok(calls.length === 1 && calls[0].url === "https://feeder.example.test/api/push/tick" && calls[0].headers["X-Retexia-Key"] === "cron-key-0123456789abcdef", "a new push asks the server to send it at once, with the cron key");
 await q(`insert into public.notifications_outbox (event, channel, recipient, subject, body) values ('x', 'email', 'a@example.com', 's', 'b')`);
-ok((await q(`select 1 from net.calls`)).length === 1, "emails don't call the push sender");
+const pushCalls = async () => (await q(`select 1 from net.calls where url like '%/api/push/tick'`)).length;
+ok((await pushCalls()) === 1, "emails don't call the push sender");
+ok((await q(`select headers from net.calls where url = 'https://admin.retexia.com/api/notifications/dispatch'`)).some((c) => c.headers["X-Retexia-Key"] === "cron-key-0123456789abcdef"), "emails wake the email sender at once (0068), with the cron key");
 await q(`insert into public.notifications_outbox (event, channel, user_id, subject, body) select 'x', 'push', $1, 's', 'b' from generate_series(1, 3)`, [nimal]);
-ok((await q(`select 1 from net.calls`)).length === 2, "several pushes in one go ask once");
+ok((await pushCalls()) === 2, "several pushes in one go ask once");
 await expectError(() => as("authenticated", nimal, `select public.kick_push_dispatch()`), "nobody else can make the server send", /permission denied/);
 
 summary();

@@ -15,6 +15,8 @@ export type MetaConn = {
   status: "pending" | "connected" | "problem";
   problem: string | null;
   checked_at: string | null;
+  connected_via?: "token" | "login" | null;
+  updated_at?: string | null;
 };
 export type MetaAsset = {
   kind: "ad_account" | "page";
@@ -41,6 +43,19 @@ type Props = {
   owns: { autopublish: boolean; comments: boolean; bulk?: boolean };
   /** Permissions the token lacks per tool ([] = ready or unknown). */
   lacks: { autopublish: string[]; comments: string[]; messages: string[]; bulk?: string[] };
+  /** Connect with Facebook (Facebook Login for Business): set up on Retexia, and how the last try ended. */
+  login?: { ready: boolean; result: string | null };
+};
+
+const LOGIN_RESULT: Record<string, { tone: "success" | "warning" | "danger" | "info"; text: string }> = {
+  connected: { tone: "success", text: "Facebook connected. Your ad accounts and Pages are listed below." },
+  cancelled: { tone: "info", text: "You closed Facebook's window, so nothing was connected. Try again when you're ready." },
+  denied: { tone: "warning", text: "Facebook didn't give Retexia the access it needs. Connect again and leave every permission switched on." },
+  expired: { tone: "warning", text: "That sign-in expired or started in another browser. Please connect again." },
+  no_business: { tone: "warning", text: "Pick a business portfolio in Facebook's window, then connect again." },
+  no_access: { tone: "warning", text: "Facebook connected, but no ad account or Page was shared. Connect again and tick your ad accounts and Pages." },
+  failed: { tone: "danger", text: "Facebook didn't finish the connection. Please try again in a minute." },
+  not_ready: { tone: "info", text: "Connect with Facebook isn't switched on yet. Use a System User token for now." },
 };
 
 const PERMS_AUTOPUBLISH = "ads_management, ads_read, business_management, pages_show_list, pages_manage_ads, pages_read_engagement, leads_retrieval";
@@ -66,12 +81,14 @@ function SharedBy({ owner }: { owner: MetaAsset["info"]["owner"] }) {
 }
 
 /** Connections → Facebook: the seller's own Business portfolio, its ad accounts (Autopublish) and Pages (Autopublish, Auto comment). */
-export function MetaConnection({ conn, assets, owns, lacks }: Props) {
+export function MetaConnection({ conn, assets, owns, lacks, login }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [form, setForm] = useState({ business_id: conn?.business_id ?? "", token: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [replacing, setReplacing] = useState(!conn);
+  const loginReady = Boolean(login?.ready);
+  const [replacing, setReplacing] = useState(!conn && !loginReady);
+  const loginBack = login?.result ? LOGIN_RESULT[login.result] : null;
   const ads = assets.filter((a) => a.kind === "ad_account" && a.status !== "gone");
   const pages = assets.filter((a) => a.kind === "page" && a.status !== "gone");
   const [use, setUse] = useState(() => new Set(ads.filter((a) => a.for_autopublish).map((a) => a.asset_id)));
@@ -115,7 +132,9 @@ export function MetaConnection({ conn, assets, owns, lacks }: Props) {
             <h3 className="type-h3 text-ink">Your Meta Business portfolio</h3>
             <p className="type-small text-ink-muted">
               {conn
-                ? `${conn.business_name ?? "Business portfolio"} · ID ${conn.business_id} · token ••••${conn.token_last4 ?? ""}${conn.token_user ? ` (${conn.token_user})` : ""}`
+                ? conn.connected_via === "login"
+                  ? `${conn.business_name ?? "Business portfolio"} · ID ${conn.business_id} · connected with Facebook${conn.updated_at ? ` on ${new Date(conn.updated_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}`
+                  : `${conn.business_name ?? "Business portfolio"} · ID ${conn.business_id} · token ••••${conn.token_last4 ?? ""}${conn.token_user ? ` (${conn.token_user})` : ""}`
                 : "Connect it once. Retexia uses this portfolio's ad accounts and Pages, and the ones other portfolios shared with it."}
             </p>
           </div>
@@ -126,6 +145,20 @@ export function MetaConnection({ conn, assets, owns, lacks }: Props) {
           ) : null}
         </div>
 
+        {loginBack ? <Alert tone={loginBack.tone}>{loginBack.text}</Alert> : null}
+        {!conn && loginReady ? (
+          <div className="flex flex-wrap items-center gap-3">
+            {/* A plain link: first a short screen on what Retexia will access, then Meta's window. */}
+            <a href="/connections/facebook" className="inline-flex min-h-10 items-center rounded-md bg-[#1877F2] px-4 type-label font-medium text-white hover:bg-[#166FE5] focus-visible:focus-ring">
+              Connect with Facebook
+            </a>
+            {!replacing ? (
+              <Button size="sm" variant="ghost" onClick={() => setReplacing(true)}>
+                Use a System User token instead
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
         {conn?.problem ? <Alert tone="warning" title="Facebook needs attention">{conn.problem}</Alert> : null}
 
         {conn ? (
@@ -180,13 +213,18 @@ export function MetaConnection({ conn, assets, owns, lacks }: Props) {
             <Button size="sm" variant="secondary" disabled={pending} onClick={() => act(() => checkMeta())}>
               <RefreshCw aria-hidden size={14} strokeWidth={1.75} /> Check again
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setReplacing(true)}>Replace token</Button>
+            {loginReady ? (
+              <a href="/connections/facebook" className="inline-flex min-h-9 items-center rounded-md px-3 type-label text-ink hover:bg-surface-sunk focus-visible:focus-ring">
+                Connect again
+              </a>
+            ) : null}
+            {conn?.connected_via !== "login" ? <Button size="sm" variant="ghost" onClick={() => setReplacing(true)}>Replace token</Button> : null}
             <Button
               size="sm"
               variant="ghost"
               disabled={pending}
               onClick={() => {
-                if (window.confirm("Disconnect your Business portfolio? The token is deleted, Autopublish stops launching and Auto comment switches off.")) act(() => disconnectMeta());
+                if (window.confirm("Disconnect Facebook? Retexia's access is removed on Facebook and the token is deleted, in every Retexia product. Autopublish stops launching and Auto comment switches off.")) act(() => disconnectMeta());
               }}
             >
               Disconnect

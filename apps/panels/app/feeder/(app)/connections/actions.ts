@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AccessError, run, type ActionResult } from "@/lib/action";
 import { getFeeder } from "@/lib/feeder/access";
 import { feederDb } from "@/lib/feeder/db";
+import { metaRevoke } from "@/lib/feeder/facebook-login";
 import { forgetToken } from "@/lib/feeder/meta-connection";
 import { discover, refresh, saveDiscovery, syncAutopublish } from "@/lib/feeder/meta-portfolio";
 import { ownsAny, USES } from "@/lib/feeder/shared";
@@ -104,6 +105,11 @@ export async function saveMetaChoices(input: z.input<typeof choicesInput>): Prom
 export async function disconnectMeta(): Promise<ActionResult> {
   return run(async () => {
     const u = await seller();
+    // Take the access back on Facebook first (Connect with Facebook tokens), then delete it here.
+    const { data: tok } = await feederDb().rpc("meta_token", { p_user: u.id });
+    const token = (tok as { token?: string }[] | null)?.[0]?.token;
+    const { data: how } = await feederDb().from("meta_connections").select("connected_via").eq("user_id", u.id).maybeSingle();
+    if (token && how?.connected_via === "login") await metaRevoke(token);
     const { error } = await feederDb().rpc("remove_meta_connection", { p_user: u.id });
     if (error) return { ok: false, message: "Couldn't disconnect. Please try again." };
     forgetToken(u.id);

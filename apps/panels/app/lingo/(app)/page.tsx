@@ -48,8 +48,8 @@ export default async function LingoOverview() {
     <div className="flex flex-col gap-6">
       <PageHeader title={`Hi ${customer.name.split(" ")[0] || tenant.business_name}`} description="What Lingo did on your WhatsApp in the last 30 days." />
       {wa === "close" || wa === "connecting" ? (
-        <Alert tone="danger" title="Your WhatsApp is not linked" action={<Link href="/connect" className="text-link">Link it now</Link>}>
-          Lingo can&apos;t read or answer messages until your business WhatsApp is linked. It takes a minute: scan a code with your phone.
+        <Alert tone="danger" title="Your WhatsApp is not connected" action={<Link href="/connect" className="text-link">Open Connect WhatsApp</Link>}>
+          Lingo can&apos;t read or answer messages until your business WhatsApp is connected.
         </Alert>
       ) : null}
       {!tenant.active ? <Alert tone="warning" title="Lingo is paused">Customers&apos; messages are not being answered. Turn it on at the top of the page.</Alert> : null}

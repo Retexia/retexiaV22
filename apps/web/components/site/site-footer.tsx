@@ -2,10 +2,10 @@ import { Container, Logo, isExternalHref } from "@retexia/ui";
 import { cacheLife, cacheTag } from "next/cache";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { COMPANY } from "@/lib/company";
+import { COMPANY, LEGAL_LINKS } from "@/lib/company";
 import { CONTENT_TAG, getNavigation, getProducts, getSiteSettings, productHref } from "@/lib/content";
 import { fillText, formatPhone } from "@/lib/fill-text";
-import { telHref, whatsappHref } from "@/lib/links";
+import { whatsappHref } from "@/lib/links";
 import { getT } from "@/lib/strings.server";
 import { PayhereBadge } from "./payhere-badge";
 
@@ -65,11 +65,12 @@ export async function SiteFooter() {
     : [];
   const company = column("footer_company", t("footer.company", "Company"));
   company.links.push(...social);
-  const columns = [column("footer_products", t("footer.products", "Products")), company, column("footer_legal", t("footer.legal", "Legal"))].filter(
+  // Policies and help are fixed (lib/company.ts), the same on every Retexia site and panel.
+  const legal = { title: t("footer.legal", "Legal and help"), links: LEGAL_LINKS.map((l) => ({ label: l.label, href: l.href.replace(COMPANY.site, "") || "/", newTab: false })) };
+  const columns = [column("footer_products", t("footer.products", "Products")), company, legal].filter(
     (c) => c.links.length,
   );
 
-  const tel = telHref(settings.contact_phone);
   const wa = whatsappHref(settings);
   const copyright = fillText(settings.copyright_text ?? "© {year} {company}", settings).replace("{year}", String(new Date().getFullYear()));
 
@@ -81,13 +82,13 @@ export async function SiteFooter() {
           <address className="flex flex-col not-italic type-body text-ink-muted">
             <strong className="type-h3 text-ink">{COMPANY.legalName}</strong>
             <span>{t("footer.company_number", "Company No. {number}", { number: COMPANY.number })}</span>
-            {settings.address ? <span className="mt-2 max-w-[34ch]">{settings.address}</span> : null}
+            <span className="mt-2 max-w-[34ch]">{COMPANY.address}</span>
             <span className="mt-2 flex flex-col items-start">
-              {tel ? <FooterLink href={tel}>{t("footer.phone", "Phone {phone}", { phone: formatPhone(settings.contact_phone) })}</FooterLink> : null}
+              <FooterLink href={COMPANY.phoneHref}>{t("footer.phone", "Phone {phone}", { phone: COMPANY.phone })}</FooterLink>
               {wa ? <FooterLink href={wa}>{t("footer.whatsapp", "WhatsApp {phone}", { phone: formatPhone(settings.whatsapp_number) })}</FooterLink> : null}
-              {settings.contact_email ? <FooterLink href={`mailto:${settings.contact_email}`}>{settings.contact_email}</FooterLink> : null}
+              <FooterLink href={`mailto:${COMPANY.supportEmail}`}>{COMPANY.supportEmail}</FooterLink>
             </span>
-            {settings.business_hours ? <span className="mt-1">{settings.business_hours}</span> : null}
+            <span className="mt-1">{COMPANY.hours}</span>
           </address>
         </div>
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">

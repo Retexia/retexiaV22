@@ -34,7 +34,7 @@ export function LingoSetupForm({ initial }: { initial: { business_name: string; 
       >
         <div>
           <h1 className="type-h2 text-ink">Set up your Lingo</h1>
-          <p className="mt-1 type-body text-ink-muted">Two minutes: tell us your business name, then link your WhatsApp by scanning a code.</p>
+          <p className="mt-1 type-body text-ink-muted">Two minutes: tell us your business name, then connect your WhatsApp Business number.</p>
         </div>
         <Field label="Business name" hint="Lingo uses it when it talks to customers." error={errors.business_name} required>
           <Input value={v.business_name} onChange={(e) => setV({ ...v, business_name: e.target.value })} />

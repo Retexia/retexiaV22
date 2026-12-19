@@ -9,6 +9,7 @@ import { missing, NEEDS } from "@/lib/feeder/meta-portfolio";
 import { getAccount } from "@/lib/feeder/autopublish/data";
 import { gatewayReady } from "@/lib/feeder/autopublish/gateway";
 import { tiktokAppReady } from "@/lib/feeder/autopublish/tiktok-connect";
+import { metaLoginReady } from "@/lib/feeder/facebook-login";
 import { lingoFeederContext } from "@/lib/feeder/lingo-feeder/data";
 import { webhookUrl } from "@/lib/feeder/lingo-feeder/engine";
 import { USES, ownsAny, requireSharedPage, toolsUsing } from "@/lib/feeder/shared";
@@ -39,8 +40,8 @@ function Locked({ title, tools, fallback, buy }: { title: string; tools: { slug:
 }
 
 /** feeder.retexia.com/connections: every account Retexia uses for you, once (Facebook, Instagram, TikTok, WhatsApp). */
-export default async function ConnectionsPage({ searchParams }: { searchParams: Promise<{ tiktok?: string }> }) {
-  const { tiktok } = await searchParams;
+export default async function ConnectionsPage({ searchParams }: { searchParams: Promise<{ tiktok?: string; facebook?: string }> }) {
+  const { tiktok, facebook } = await searchParams;
   const feeder = await requireSharedPage("/connections");
   const { user, packages, buyUrl } = feeder;
   const ads = ownsAny(packages, USES.ads);
@@ -49,7 +50,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
   const [account, lingo, conn, assets] = await Promise.all([
     ads ? getAccount(user.id) : Promise.resolve(null),
     whatsapp ? lingoFeederContext("/connections") : Promise.resolve(null),
-    ads ? db.from("meta_connections").select("business_id, business_name, token_last4, token_user, scopes, status, problem, checked_at").eq("user_id", user.id).maybeSingle().then((r) => r.data) : Promise.resolve(null),
+    ads ? db.from("meta_connections").select("business_id, business_name, token_last4, token_user, scopes, status, problem, checked_at, connected_via, updated_at").eq("user_id", user.id).maybeSingle().then((r) => r.data) : Promise.resolve(null),
     ads ? db.from("meta_assets").select("kind, asset_id, name, info, for_autopublish, for_comments, is_default, status, problem").eq("user_id", user.id).then((r) => r.data ?? []) : Promise.resolve([]),
   ]);
   const scopes = ((conn?.scopes as string[] | null) ?? []);
@@ -73,6 +74,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
               conn={(conn as MetaConn | null) ?? null}
               assets={assets as MetaAsset[]}
               owns={owns}
+              login={{ ready: metaLoginReady(), result: typeof facebook === "string" ? facebook : null }}
               lacks={{ autopublish: missing(scopes, known, NEEDS.autopublish), comments: missing(scopes, known, NEEDS.comments), messages: missing(scopes, known, NEEDS.comments_optional), bulk: missing(scopes, known, NEEDS.bulk) }}
             />
             {owns.autopublish ? (

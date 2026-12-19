@@ -244,7 +244,7 @@ export function AccountsForm({ account: a, metaBusinessId, tiktokBusinessCenterI
             </p>
             <div className="flex flex-wrap items-center gap-3">
               {/* A plain link: the route sends the browser on to TikTok (no client-side navigation or prefetch). */}
-              <a href="/api/feeder/tiktok/connect" className={buttonClasses({ size: "sm", variant: ttOwn ? "secondary" : "primary" })}>
+              <a href="/connections/tiktok" className={buttonClasses({ size: "sm", variant: ttOwn ? "secondary" : "primary" })}>
                 {ttOwn ? "Connect again" : "Connect with TikTok"}
               </a>
               {!showPaste ? (
@@ -255,12 +255,20 @@ export function AccountsForm({ account: a, metaBusinessId, tiktokBusinessCenterI
             </div>
           </div>
         ) : (
+          <>
+          <div className="flex flex-wrap items-center gap-3">
+            <span aria-disabled="true" className={buttonClasses({ size: "sm", variant: "secondary" }) + " pointer-events-none opacity-60"}>
+              Connect with TikTok
+            </span>
+            <span className="type-small text-ink-muted">Coming soon: it opens once TikTok approves Retexia&apos;s app. Until then, use an access token below.</span>
+          </div>
           <Steps>
             <li>
               In <span className="text-ink">TikTok for Business Developers</span> (business-api.tiktok.com), make an app with <span className="text-ink">Ads Management</span> access and authorise it for your advertiser account.
             </li>
             <li>Paste the <span className="text-ink">long-term access token</span> below, enter the advertiser ID and press Save. Retexia checks it straight away; then pick the TikTok account your ads show as.</li>
           </Steps>
+          </>
         )}
         {!ttPartner && showPaste ? (
           <Field label="Your TikTok access token" hint={ttOwn ? `Saved (••••${a?.tiktok_token_last4 ?? ""}). Paste a new one to replace it.` : "Kept encrypted; never shown again."}>

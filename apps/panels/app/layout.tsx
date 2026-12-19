@@ -5,6 +5,7 @@ import { ThemeStyle } from "@retexia/ui/theme-style";
 import type { Metadata, Viewport } from "next";
 import { DM_Mono, DM_Sans, Noto_Sans_Sinhala, Outfit } from "next/font/google";
 import type { ReactNode } from "react";
+import { CompanyFooter } from "@/components/company-footer";
 import { Providers } from "@/components/providers";
 import { SupportBanner } from "@/components/support-banner";
 
@@ -44,6 +45,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       <body className="min-h-dvh bg-surface text-ink antialiased">
         <Providers>{children}</Providers>
+        <CompanyFooter />
         <SupportBanner />
       </body>
     </html>

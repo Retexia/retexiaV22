@@ -2264,6 +2264,9 @@ export type Database = {
       is_privileged: { Args: never; Returns: boolean }
       is_staff: { Args: never; Returns: boolean }
       kick_push_dispatch: { Args: never; Returns: undefined }
+      meta_deletion_status: { Args: { p_code: string }; Returns: Json }
+      meta_platform_removed: { Args: { p_meta_user_id: string; p_kind: string }; Returns: string }
+      kick_email_dispatch: { Args: never; Returns: undefined }
       queue_push: { Args: { p_user: string; p_event: string; p_title: string; p_body: string; p_url?: string; p_data?: Json; p_order_id?: string }; Returns: boolean }
       register_push_token: { Args: { p_token: string; p_platform: string; p_device?: string; p_version?: string }; Returns: undefined }
       request_account_deletion: { Args: { p_reason?: string; p_source?: string }; Returns: Json }
