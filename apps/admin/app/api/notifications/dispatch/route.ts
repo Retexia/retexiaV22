@@ -10,7 +10,7 @@ import { dispatchPush } from "@/lib/push";
  * once), with the header x-retexia-secret = OUTBOX_WEBHOOK_SECRET.
  */
 export async function POST(request: NextRequest) {
-  // Either the webhook secret, or the key the database uses to wake this up (POST_CRON_KEY, as in Vault post_cron_key).
+  // Either the webhook secret, or the key the database uses to wake this up after queueing an email (POST_CRON_KEY = Vault post_cron_key).
   const match = (secret: string, given: string) => secret.length > 0 && given.length === secret.length && timingSafeEqual(Buffer.from(given), Buffer.from(secret));
   const ok =
     match(process.env.OUTBOX_WEBHOOK_SECRET ?? "", request.headers.get("x-retexia-secret") ?? "") ||
