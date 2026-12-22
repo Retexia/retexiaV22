@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cronAuthorized } from "@/lib/cron";
+import { releaseStaleBucketFiles } from "@/lib/feeder/autopublish/files";
 import { runTick } from "@/lib/feeder/autopublish/runner";
 
 /**
@@ -13,7 +14,12 @@ async function handle(request: NextRequest) {
   if (!cronAuthorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const result = await runTick({ budgetMs: 200_000, worker: "cron" });
-    return NextResponse.json(result, { headers: { "cache-control": "no-store" } });
+    // Old uploads nobody needs any more (7-day rule, see files.ts). A failure here never stops launches.
+    const cleaned = await releaseStaleBucketFiles().catch((e) => {
+      console.error("[autopublish tick] cleanup:", e);
+      return 0;
+    });
+    return NextResponse.json({ ...result, cleaned }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     console.error("[autopublish tick]", e);
     return NextResponse.json({ error: e instanceof Error ? e.message : "failed" }, { status: 500 });

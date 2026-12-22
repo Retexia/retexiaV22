@@ -62,3 +62,21 @@ export async function releaseFinishedFiles(paths: string[]): Promise<number> {
   }
   return removed;
 }
+
+/**
+ * Supabase Storage uploads (images, and older videos) follow the R2 rule: more than 7 days old and
+ * no unfinished launch needs them (feeder.autopublish_stale_files) → deleted. Runs with every tick
+ * and once a day (0070).
+ */
+export async function releaseStaleBucketFiles(limit = 100): Promise<number> {
+  const db = feederDb();
+  const { data, error } = await db.rpc("autopublish_stale_files", { p_limit: limit });
+  // PGRST202: the list function isn't in the database yet (migration 0070): nothing to do.
+  if (error?.code === "PGRST202") return 0;
+  if (error) throw new Error(`stale files: ${error.message}`);
+  const paths = ((data ?? []) as { path: string }[]).map((r) => r.path).filter(Boolean);
+  if (!paths.length) return 0;
+  const { data: removed, error: rmError } = await db.storage.from(BUCKET).remove(paths);
+  if (rmError) throw new Error(`remove: ${rmError.message}`);
+  return removed?.length ?? 0;
+}

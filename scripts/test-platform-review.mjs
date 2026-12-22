@@ -51,4 +51,21 @@ ok((await q(`select count(*)::int n from public.navigation_items where href = '/
 ok((await q(`select count(*)::int n from public.faqs where answer ilike '%QR code%'`))[0].n === 0, "no FAQ talks about linking WhatsApp with a QR code");
 ok((await q(`select count(*)::int n from public.page_sections where content::text like '%Retexia (Pvt) Ltd%' or content::text like '%admin@retexia.com%'`))[0].n === 0, "no page text with the old company name or admin@ email");
 
+console.log("Autopublish uploads: 7-day clean-up in Supabase Storage (0070)");
+const tpl = (await q(`insert into feeder.ad_templates (user_id, name, platforms, objective, structure, audiences) values ($1, 'Daily', '{meta}', 'leads', '{}', '[{"name":"LK"}]') returning id`, [seller]))[0].id;
+await q(`insert into feeder.ad_launches (ref, user_id, template_id, product_name, form_name, snapshot, state) values ('AP-CLEAN2', $1, $2, 'P', 'F', '{}', 'live'), ('AP-CLEAN3', $1, $2, 'P', 'F', '{}', 'building')`, [seller, tpl]);
+const file = (name, days) => q(`insert into storage.objects (bucket_id, name, created_at) values ('autopublish', $1, now() - make_interval(days => $2))`, [`${seller}/${name}`, days]);
+await file("old-unused.mp4", 20);
+await file("new-unused.mp4", 2);
+await file("old-done.jpg", 20);
+await file("old-waiting.mp4", 20);
+await file("old-no-node.mp4", 20);
+await q(`insert into feeder.ad_creatives (launch_ref, position, name, storage_path, kind) values ('AP-CLEAN2', 1, 'a', $1, 'image'), ('AP-CLEAN3', 1, 'b', $2, 'video'), ('AP-CLEAN3', 2, 'c', $3, 'video')`, [`${seller}/old-done.jpg`, `${seller}/old-waiting.mp4`, `${seller}/old-no-node.mp4`]);
+await q(`insert into feeder.ad_nodes (launch_ref, user_id, platform, key, level, name, state, creative_positions) values ('AP-CLEAN2', $1, 'meta', 'm1', 'media', 'm', 'done', '{1}'), ('AP-CLEAN3', $1, 'meta', 'm1', 'media', 'm', 'pending', '{1}')`, [seller]);
+const stale = (await q(`select path from feeder.autopublish_stale_files(100)`)).map((r) => r.path.split("/")[1]).sort();
+ok(JSON.stringify(stale) === JSON.stringify(["old-done.jpg", "old-unused.mp4"]), `old unused or finished files are listed (${stale.join(", ")})`);
+ok(!stale.includes("new-unused.mp4"), "files under 7 days old are kept");
+ok(!stale.includes("old-waiting.mp4") && !stale.includes("old-no-node.mp4"), "files a launch still needs are kept");
+await expectError(() => as("authenticated", seller, `select * from feeder.autopublish_stale_files(10)`), "customers can't list them", /permission denied/);
+
 summary();

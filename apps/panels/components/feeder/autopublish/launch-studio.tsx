@@ -2,12 +2,12 @@
 
 import { supabaseEnv } from "@retexia/supabase";
 import { Alert, Badge, Button, Card, Field, Input, Select, Textarea } from "@retexia/ui";
-import { CheckCircle2, CircleAlert, FileVideo, ImageIcon, LoaderCircle, Rocket, Upload, X } from "lucide-react";
+import { CheckCircle2, CircleAlert, FileVideo, ImageIcon, LoaderCircle, RefreshCw, Rocket, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { cancelUpload, completeUpload, createUpload, diagnoseUpload, submitLaunch } from "@/app/feeder/(app)/autopublish/actions";
+import { cancelUpload, checkAccount, completeUpload, createUpload, diagnoseUpload, submitLaunch } from "@/app/feeder/(app)/autopublish/actions";
 import { clearDraft, saveDraft } from "@/app/feeder/(app)/drafts/actions";
 import { ProductPicker } from "@/components/feeder/product-picker";
 import {
@@ -171,6 +171,32 @@ export function LaunchStudio({
   templates, products, account, initialTemplate, draft = null,
 }: { templates: StudioTemplate[]; products: StudioProduct[]; account: StudioAccount; initialTemplate: string | null; draft?: StudioDraft | null }) {
   const router = useRouter();
+  // Forms made in Meta or TikTok after the last account check: read the lists again.
+  const [refreshingForms, setRefreshingForms] = useState<"meta" | "tiktok" | null>(null);
+  async function refreshForms(platform: "meta" | "tiktok") {
+    setRefreshingForms(platform);
+    try {
+      const r = await checkAccount({ platform });
+      if (!r.ok) toast.error(r.message ?? "Couldn't read your forms. Try again in a minute.");
+      else toast.success(platform === "meta" ? "Facebook forms updated." : "TikTok forms updated.");
+      router.refresh();
+    } catch {
+      toast.error("Couldn't read your forms. Reload the page and try again.");
+    } finally {
+      setRefreshingForms(null);
+    }
+  }
+  const refreshFormsButton = (platform: "meta" | "tiktok") => (
+    <button
+      type="button"
+      onClick={() => refreshForms(platform)}
+      disabled={refreshingForms !== null}
+      className="inline-flex items-center gap-1.5 self-start type-small text-link disabled:opacity-60"
+    >
+      {refreshingForms === platform ? <LoaderCircle aria-hidden size={14} className="animate-spin" /> : <RefreshCw aria-hidden size={14} strokeWidth={1.75} />}
+      {refreshingForms === platform ? "Reading your forms…" : "Made a form just now? Refresh forms"}
+    </button>
+  );
   const d0 = draft ?? {};
   const [templateId, setTemplateId] = useState(
     initialTemplate && templates.some((t) => t.id === initialTemplate) ? initialTemplate : d0.templateId && templates.some((t) => t.id === d0.templateId) ? d0.templateId : (templates[0]?.id ?? ""),
@@ -519,6 +545,7 @@ export function LaunchStudio({
                   placeholder={tpl.destination.lead_form.mode === "pick" ? "Choose a form" : "The one named after the product"}
                   options={[...pageForms.map((f) => ({ value: f.id, label: f.name })), { value: NEW_FORM, label: "+ New form for this product" }]}
                 />
+                {refreshFormsButton("meta")}
               </Field>
               {isNew ? (
                 <>
@@ -540,6 +567,7 @@ export function LaunchStudio({
               {tpl.platforms.includes("tiktok") ? (
                 <Field label="Instant Form (TikTok)" hint={pickedTt ? "Its name becomes one of this product's form names." : ttAuto ? `"${ttAuto.name}" will be used.` : `Make one named "${usedName}" in TikTok, or pick one.`} error={fe("tiktok_form")}>
                   <Select value={ttForm} onChange={(e) => setTtForm(e.target.value)} placeholder="The one named after the product" options={account.tiktokForms.map((f) => ({ value: f.id, label: f.name }))} />
+                  {refreshFormsButton("tiktok")}
                 </Field>
               ) : null}
             </div>
