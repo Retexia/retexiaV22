@@ -4,7 +4,7 @@ import { feederDb } from "../db";
 import { asSeller } from "../meta-connection";
 import { applyAction, newAction } from "./apply";
 import { briefNumbers, makeBrief } from "./brief";
-import { getScaleState, lingoOrders, loadHistory, loadProducts, loadScaleData } from "./data";
+import { getScaleState, leadsOnly, lingoOrders, loadHistory, loadProducts, loadScaleData } from "./data";
 import { learn, learnedPauses, lives } from "./learn";
 import { dueResumes, evaluate, localDay, localHour, type Suggestion } from "./rules";
 import { FbProblem, syncAccount } from "./sync";
@@ -22,7 +22,7 @@ import { FbProblem, syncAccount } from "./sync";
 const MAX_AUTO = 12;
 
 /** problem = everything for the seller (per account too); general = only what isn't about one account (those are kept on the account). */
-export type RunResult = { synced: number; suggestions: number; applied: number; failed: number; problem: string | null; general: string | null; accounts: number };
+export type RunResult = { synced: number; suggestions: number; applied: number; failed: number; problem: string | null; general: string | null; accounts: number; unfinished?: boolean };
 
 async function saveSuggestions(userId: string, list: Suggestion[]) {
   const db = feederDb();
@@ -61,9 +61,14 @@ export async function runSeller(userId: string, opts: { manual?: boolean; deadli
   }
   res.accounts = state.watched.length;
   const problems: string[] = [];
+  // The account read longest ago first: a run cut short by the time limit never starves the same accounts.
+  const order = [...state.watched].sort((x, y) => (x.last_sync_at ?? "").localeCompare(y.last_sync_at ?? ""));
   await asSeller(userId, async () => {
-    for (const a of state.watched) {
-      if (opts.deadline && Date.now() > opts.deadline) break;
+    for (const a of order) {
+      if (opts.deadline && Date.now() > opts.deadline) {
+        res.unfinished = true;
+        break;
+      }
       const hoursSince = (iso: string | null) => (iso ? (now.getTime() - new Date(iso).getTime()) / 3_600_000 : Infinity);
       // Hours and audiences once a day (after 3:00 in the account's time zone); ads every run.
       const deep = hoursSince(a.last_deep_at) >= 20 && (localHour(now, a.timezone) >= 3 || hoursSince(a.last_deep_at) === Infinity);
@@ -82,12 +87,12 @@ export async function runSeller(userId: string, opts: { manual?: boolean; deadli
   });
 
   const data = await loadScaleData(userId, state.watched.map((a) => a.id), now);
-  const list = [...evaluate({ now, settings: s, accounts: data.accounts, objects: data.objects, days: data.days, actions: data.actions }), ...dueResumes(now, data.actions, data.objects)];
+  const list = [...evaluate({ now, settings: s, accounts: data.accounts, objects: data.objects, days: data.days, actions: data.actions }), ...dueResumes(now, data.actions, data.allObjects)];
   // What Scale learned from past ads: pause new ads that start like the seller's losers (when it has been right).
   if (s.rules.learn && s.rules.pause_ad && (!opts.deadline || Date.now() < opts.deadline - 15_000)) {
     try {
       const [history, { products, links }] = await Promise.all([loadHistory(userId, state.watched.map((a) => a.id)), loadProducts(userId)]);
-      const all = lives({ accounts: data.accounts, objects: data.objects, days: history, products, links }, s, now);
+      const all = lives({ accounts: data.accounts, objects: data.objects, days: leadsOnly(history, data), products, links }, s, now);
       list.push(...learnedPauses(all, learn(all, s), s, { objects: data.objects, actions: data.actions, already: list, now }));
     } catch (e) {
       console.error("[scale learn]", e);
@@ -113,7 +118,8 @@ export async function runSeller(userId: string, opts: { manual?: boolean; deadli
   // The morning brief, once a day after 7:00 (the first account's time zone).
   const tz = data.accounts[0]?.timezone ?? state.watched[0]?.timezone ?? "Asia/Colombo";
   const day = localDay(now, tz);
-  if (localHour(now, tz) >= 7 && (!opts.deadline || Date.now() < opts.deadline)) {
+  // Only from fresh numbers: a run cut short comes back in a minute and writes it then.
+  if (localHour(now, tz) >= 7 && !res.unfinished && (!opts.deadline || Date.now() < opts.deadline)) {
     const { data: had } = await feederDb().from("scale_briefs").select("day").eq("user_id", userId).eq("day", day).maybeSingle();
     if (!had) {
       try {
@@ -137,15 +143,22 @@ export async function runTick(opts: { budgetMs: number }) {
   if (error) throw new Error(`scale_claim: ${error.message}`);
   const out: (RunResult & { user: string })[] = [];
   for (const row of (due ?? []) as { user_id: string }[]) {
+    // No time left for this seller: unlock without moving their hour, so the next tick (5 minutes) takes them.
+    if (Date.now() >= deadline) {
+      await db.from("scale_settings").update({ locked_until: null }).eq("user_id", row.user_id);
+      continue;
+    }
     let r: RunResult;
     try {
-      r = Date.now() < deadline ? await runSeller(row.user_id, { deadline }) : { synced: 0, suggestions: 0, applied: 0, failed: 0, problem: null, general: null, accounts: 0 };
+      r = await runSeller(row.user_id, { deadline });
     } catch (e) {
       console.error("[scale tick]", e);
       const msg = "Something went wrong. It tries again within the hour.";
       r = { synced: 0, suggestions: 0, applied: 0, failed: 0, problem: msg, general: msg, accounts: 0 };
     }
     await db.rpc("scale_release", { p_user: row.user_id, p_problem: r.general });
+    // Some accounts weren't read in time: run again in a minute (from the ones read longest ago).
+    if (r.unfinished) await db.from("scale_settings").update({ next_run_at: new Date(Date.now() + 60_000).toISOString() }).eq("user_id", row.user_id);
     out.push({ user: row.user_id.slice(0, 8), ...r });
   }
   return { sellers: out.length, ms: Date.now() - started, runs: out };
@@ -159,7 +172,7 @@ export async function resumeHeld(userId: string): Promise<{ resumed: number; fai
   const state = await getScaleState(userId);
   const data = await loadScaleData(userId, state.watched.map((a) => a.id));
   // Far in the future: every hold is "due".
-  const list = dueResumes(new Date(8.64e15), data.actions, data.objects);
+  const list = dueResumes(new Date(8.64e15), data.actions, data.allObjects);
   let resumed = 0, failed = 0;
   for (const x of list) {
     try {

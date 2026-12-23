@@ -1,7 +1,7 @@
 import { Section } from "@/components/feeder/auto-comment/shared";
 import { AdsTable } from "@/components/feeder/scale/ads-table";
 import { rs } from "@/components/feeder/scale/labels";
-import { getScaleState, lingoOrders, loadHistory, loadProducts, loadScaleData, requireScalePage } from "@/lib/feeder/scale/data";
+import { getScaleState, leadsOnly, lingoOrders, loadHistory, loadProducts, loadScaleData, requireScalePage } from "@/lib/feeder/scale/data";
 import { learn, lives, predict, shownPct } from "@/lib/feeder/scale/learn";
 import { tree } from "@/lib/feeder/scale/view";
 
@@ -22,7 +22,7 @@ export default async function ScaleAds() {
   ]);
   const nodes = tree(data, state.settings, now, orders);
   // New ads: what Scale's learning expects of them.
-  const all = lives({ accounts: data.accounts, objects: data.objects, days: history, products, links }, state.settings, now);
+  const all = lives({ accounts: data.accounts, objects: data.objects, days: leadsOnly(history, data), products, links }, state.settings, now);
   const outlook = Object.fromEntries(predict(all, learn(all, state.settings), state.settings).map((x) => [x.ad.id, { label: x.label, p: shownPct(x.p), because: x.because }]));
   return (
     <Section

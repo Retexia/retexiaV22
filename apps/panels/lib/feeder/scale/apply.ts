@@ -101,21 +101,41 @@ export async function applyAction(userId: string, actionId: string, source: "rul
       if (a.kind === "duplicate") {
         const adsetId = String(a.before.adset_id ?? "");
         if (!/^\d{5,25}$/.test(adsetId)) throw new Error("The ad set of this ad is unknown. Sync again.");
-        // 1. A copy of the ad set without its ads, paused.
-        const c1 = await post(`${adsetId}/copies`, { deep_copy: false, status_option: "PAUSED", rename_options: { rename_strategy: "ONLY_TOP_LEVEL_RENAME", rename_suffix: " (Scale copy)" } });
-        const newSet = String((c1.body as { copied_adset_id?: string } | null)?.copied_adset_id ?? "");
-        if (!c1.ok || !newSet) throw new Error(c1.ok ? "Facebook didn't return the new ad set." : say(c1));
-        // 2. The winning ad into it.
-        const c2 = await post(`${a.object_id}/copies`, { adset_id: newSet, status_option: "ACTIVE", rename_options: { rename_strategy: "NO_RENAME" } });
-        const newAd = String((c2.body as { copied_ad_id?: string } | null)?.copied_ad_id ?? "");
-        if (!c2.ok || !newAd) {
-          await finish(userId, a.id, false, { result: { adset_id: newSet }, error: `The new ad set was made (paused) but the ad couldn't be copied: ${c2.ok ? "no ad id" : say(c2)}` });
-          return { ok: false, message: "The ad couldn't be copied. The new ad set stays paused." };
+        const want = Math.min(3, Math.max(1, Math.round(Number(a.after.copies) || 1)));
+        const sets: string[] = [];
+        const ads: string[] = [];
+        let allOn = true;
+        let problem: string | null = null;
+        for (let i = 0; i < want; i++) {
+          // 1. A copy of the ad set without its ads, paused.
+          const c1 = await post(`${adsetId}/copies`, { deep_copy: false, status_option: "PAUSED", rename_options: { rename_strategy: "ONLY_TOP_LEVEL_RENAME", rename_suffix: " (Scale copy)" } });
+          const newSet = String((c1.body as { copied_adset_id?: string } | null)?.copied_adset_id ?? "");
+          if (!c1.ok || !newSet) {
+            problem = c1.ok ? "Facebook didn't return the new ad set." : say(c1);
+            break;
+          }
+          // 2. The winning ad into it.
+          const c2 = await post(`${a.object_id}/copies`, { adset_id: newSet, status_option: "ACTIVE", rename_options: { rename_strategy: "NO_RENAME" } });
+          const newAd = String((c2.body as { copied_ad_id?: string } | null)?.copied_ad_id ?? "");
+          if (!c2.ok || !newAd) {
+            problem = `A new ad set was made (paused) but the ad couldn't be copied: ${c2.ok ? "no ad id" : say(c2)}`;
+            break;
+          }
+          // 3. Switch the new ad set on.
+          const on = await post(newSet, { status: "ACTIVE" });
+          if (!on.ok) allOn = false;
+          sets.push(newSet);
+          ads.push(newAd);
         }
-        // 3. Switch the new ad set on.
-        const on = await post(newSet, { status: "ACTIVE" });
-        await finish(userId, a.id, true, { result: { adset_id: newSet, ad_id: newAd, active: on.ok }, after: { ...a.after, new_adset_id: newSet, new_ad_id: newAd } });
-        return { ok: true, message: on.ok ? "Copied into a new ad set and switched on." : "Copied into a new ad set; switch it on in Ads Manager." };
+        if (!sets.length) {
+          await finish(userId, a.id, false, { error: problem ?? "The ad couldn't be copied." });
+          return { ok: false, message: problem ?? "The ad couldn't be copied." };
+        }
+        // adset_id / ad_id: the first copy (what Undo and older rows read); adset_ids: every copy.
+        await finish(userId, a.id, true, { result: { adset_id: sets[0], ad_id: ads[0], adset_ids: sets, ad_ids: ads, active: allOn, ...(problem ? { problem } : {}) }, after: { ...a.after, new_adset_id: sets[0], new_ad_id: ads[0] } });
+        const n = sets.length === 1 ? "a new ad set" : `${sets.length} new ad sets`;
+        if (problem) return { ok: true, message: `Copied into ${n} (of ${want}). ${problem}` };
+        return { ok: true, message: allOn ? `Copied into ${n} and switched on.` : `Copied into ${n}; switch them on in Ads Manager.` };
       }
       throw new Error("Unknown change.");
     } catch (e) {
@@ -153,9 +173,19 @@ export async function undoAction(userId: string, actionId: string): Promise<Appl
     const kind = a.kind === "pause" ? "resume" : "pause";
     id = await newAction(userId, { account_id: a.account_id, object_id: a.object_id, level: a.level, object_name: a.object_name, kind, rule: "seller", reason: `Undo: ${kind === "resume" ? "switched back on" : "paused again"}.`, before: { status: a.kind === "pause" ? "PAUSED" : "ACTIVE" }, after: { status: kind === "resume" ? "ACTIVE" : "PAUSED" }, source: "undo", undo_of: a.id });
   } else if (a.kind === "duplicate") {
-    const set = String(a.result.adset_id ?? a.after.new_adset_id ?? "");
-    if (!/^\d{5,25}$/.test(set)) return { ok: false, message: "The copy isn't known." };
-    id = await newAction(userId, { account_id: a.account_id, object_id: set, level: "adset", object_name: `${a.object_name ?? "Ad"} (Scale copy)`, kind: "pause", rule: "seller", reason: "Undo: the copied ad set is paused.", before: { status: "ACTIVE" }, after: { status: "PAUSED" }, source: "undo", undo_of: a.id });
+    const list = Array.isArray(a.result.adset_ids) ? (a.result.adset_ids as unknown[]).map(String) : [String(a.result.adset_id ?? a.after.new_adset_id ?? "")];
+    const sets = list.filter((x) => /^\d{5,25}$/.test(x));
+    if (!sets.length) return { ok: false, message: "The copy isn't known." };
+    // Every copy is paused (each its own logged change).
+    let failed: ApplyResult | null = null;
+    for (const set of sets) {
+      const one = await newAction(userId, { account_id: a.account_id, object_id: set, level: "adset", object_name: `${a.object_name ?? "Ad"} (Scale copy)`, kind: "pause", rule: "seller", reason: "Undo: the copied ad set is paused.", before: { status: "ACTIVE" }, after: { status: "PAUSED" }, source: "undo", undo_of: a.id });
+      const r = await applyAction(userId, one, "undo");
+      if (!r.ok) failed = r;
+    }
+    if (failed) return failed;
+    await db.from("scale_actions").update({ status: "undone" }).eq("user_id", userId).eq("id", a.id);
+    return { ok: true, message: sets.length > 1 ? `Undone. The ${sets.length} copied ad sets are paused.` : "Undone. Paused." };
   } else return { ok: false, message: "This can't be undone." };
   const r = await applyAction(userId, id, "undo");
   if (r.ok) await db.from("scale_actions").update({ status: "undone" }).eq("user_id", userId).eq("id", a.id);

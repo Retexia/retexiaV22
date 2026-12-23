@@ -5,7 +5,7 @@ import { getFeeder, requireFeederPage } from "../access";
 import { feederDb } from "../db";
 import { lfDb } from "../lingo-feeder/db";
 import type { Product } from "./learn";
-import { addDays, localDay, readSettings, type Account, type Day, type HourRow, type Obj, type PastAction, type ScaleSettings, type SegmentRow } from "./rules";
+import { addDays, channels, localDay, onlyChannel, readSettings, type Account, type Channel, type Day, type HourRow, type Obj, type PastAction, type ScaleSettings, type SegmentRow } from "./rules";
 
 export const SCALE_SLUG = "scale";
 
@@ -159,12 +159,20 @@ async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: un
   return out;
 }
 
-export type ScaleData = { accounts: Account[]; objects: Obj[]; days: Day[]; actions: ActionRow[] };
+/**
+ * objects / days: lead campaigns only, counting leads only (onlyChannel); WhatsApp chat campaigns are
+ * coming soon. allObjects: every campaign, ad set and ad (pauses that end by themselves resume on any).
+ * channels: each campaign's channel, for history read separately (leadsOnly).
+ */
+export type ScaleData = { accounts: Account[]; objects: Obj[]; days: Day[]; actions: ActionRow[]; allObjects: Obj[]; channels: Map<string, Channel> };
+
+/** History days (loadHistory) cut the same way as loadScaleData's: lead campaigns, leads only. */
+export const leadsOnly = (days: Day[], data: Pick<ScaleData, "channels">) => onlyChannel({ objects: [], days }, "leads", data.channels).days;
 
 /** What the rules and the pages need: the watched accounts' objects, the last 35 days, the last 14 days of actions. */
 export async function loadScaleData(userId: string, accountIds: string[], now = new Date()): Promise<ScaleData> {
   const db = feederDb();
-  if (!accountIds.length) return { accounts: [], objects: [], days: [], actions: [] };
+  if (!accountIds.length) return { accounts: [], objects: [], days: [], actions: [], allObjects: [], channels: new Map() };
   const { data: accs } = await db.from("scale_accounts").select("account_id, name, currency, timezone").eq("user_id", userId).in("account_id", accountIds);
   const accounts: Account[] = (accs ?? []).map((a) => ({ account_id: String(a.account_id), name: (a.name as string | null) ?? null, currency: String(a.currency), timezone: String(a.timezone) }));
   const since = addDays(localDay(now, accounts[0]?.timezone ?? "Asia/Colombo"), -36);
@@ -173,7 +181,11 @@ export async function loadScaleData(userId: string, accountIds: string[], now = 
     all<Record<string, unknown>>((f, t) => db.from("scale_daily").select("account_id, ad_id, adset_id, campaign_id, day, spend, impressions, reach, clicks, link_clicks, leads, msgs").eq("user_id", userId).in("account_id", accountIds).gte("day", since).order("day").order("ad_id").range(f, t)),
     all<ActionRow>((f, t) => db.from("scale_actions").select("*").eq("user_id", userId).gte("created_at", new Date(now.getTime() - 14 * 86_400_000).toISOString()).order("created_at", { ascending: false }).range(f, t), 5000),
   ]);
-  return { accounts, objects: objects.map(toObj), days: days.map(toDay), actions };
+  const allObjects = objects.map(toObj);
+  const allDays = days.map(toDay);
+  const map = channels(allObjects, allDays);
+  const leads = onlyChannel({ objects: allObjects, days: allDays }, "leads", map);
+  return { accounts, objects: leads.objects, days: leads.days, actions, allObjects, channels: map };
 }
 
 /** For learning: the watched accounts' stored days, up to `days` back (HISTORY_DAYS + a few). */
@@ -244,6 +256,17 @@ export async function lingoOrders(userId: string, sinceIso: string): Promise<Map
   } catch {
     // No Lingo Feeder (schema not exposed): no orders column.
   }
+  return out;
+}
+
+/** Lead quality: confirmed orders (Converted) per ad since a time; null when no order file was uploaded yet. */
+export async function leadOrders(userId: string, sinceIso: string): Promise<Map<string, number> | null> {
+  const db = feederDb();
+  const { count } = await db.from("lq_leads").select("lead_id", { count: "exact", head: true }).eq("user_id", userId);
+  if (!count) return null;
+  const rows = await all<{ ad_id: string | null }>((f, t) => db.from("lq_leads").select("ad_id").eq("user_id", userId).eq("status", "Converted").gte("lead_created_at", sinceIso).not("ad_id", "is", null).range(f, t));
+  const out = new Map<string, number>();
+  for (const r of rows) if (r.ad_id) out.set(String(r.ad_id), (out.get(String(r.ad_id)) ?? 0) + 1);
   return out;
 }
 

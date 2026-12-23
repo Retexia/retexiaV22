@@ -6,8 +6,8 @@ import type { TrendDay } from "@/lib/feeder/scale/view";
 
 type View = "cost" | "results" | "spend";
 const VIEWS: { id: View; label: string }[] = [
-  { id: "cost", label: "Cost per result" },
-  { id: "results", label: "Results" },
+  { id: "cost", label: "Cost per lead" },
+  { id: "results", label: "Leads" },
   { id: "spend", label: "Spend" },
 ];
 
@@ -22,13 +22,13 @@ function Tip({ active, payload, target }: { active?: boolean; payload?: { payloa
   return (
     <div className="rounded-md border border-line bg-surface-raised px-3 py-2 type-caption text-ink shadow-soft">
       <p className="type-label">{dayLabel(d.day)}</p>
-      <p>{money(d.spend)} spent · {d.results} result{d.results === 1 ? "" : "s"}</p>
-      <p className="text-ink-muted">{d.cost === null ? (d.spend ? "No results" : "No spend") : `${money(d.cost)} a result (target ${money(target)})`}</p>
+      <p>{money(d.spend)} spent · {d.results} lead{d.results === 1 ? "" : "s"}</p>
+      <p className="text-ink-muted">{d.cost === null ? (d.spend ? "No leads" : "No spend") : `${money(d.cost)} a lead (target ${money(target)})`}</p>
     </div>
   );
 }
 
-/** The last 30 days: one measure at a time (cost per result with the target line, results, or spend). */
+/** The last 30 days: one measure at a time (cost per lead with the target line, leads, or spend). */
 export function TrendChart({ days, target }: { days: TrendDay[]; target: number }) {
   const [view, setView] = useState<View>("cost");
   if (!days.some((d) => d.spend > 0)) return <p className="flex h-56 items-center justify-center type-body text-ink-muted">No spend in the last 30 days yet. Press Sync now after your ads run.</p>;
@@ -60,7 +60,8 @@ export function TrendChart({ days, target }: { days: TrendDay[]; target: number 
               <YAxis tickFormatter={tick} width={48} {...AXIS} domain={[0, (max: number) => Math.max(max, target * 1.3)]} />
               {tip}
               <ReferenceLine y={target} stroke="var(--rx-ink-muted)" strokeDasharray="0" label={{ value: `Target ${money(target)}`, position: "insideTopRight", fill: "var(--rx-ink-muted)", fontSize: 12 }} />
-              <Line type="monotone" dataKey="cost" stroke="var(--rx-brand)" strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: "var(--rx-surface-raised)", strokeWidth: 2 }} connectNulls={false} />
+              {/* Straight lines (a curve dips below what really happened) and a dot on every day, so a lone day shows. */}
+              <Line type="linear" dataKey="cost" stroke="var(--rx-brand)" strokeWidth={2} dot={{ r: 3, fill: "var(--rx-brand)", stroke: "var(--rx-surface-raised)", strokeWidth: 1 }} activeDot={{ r: 5, stroke: "var(--rx-surface-raised)", strokeWidth: 2 }} connectNulls={false} />
             </LineChart>
           ) : (
             <BarChart {...common}>

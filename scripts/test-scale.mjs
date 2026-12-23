@@ -67,12 +67,15 @@ let rows = [...days("A1", "S1", [600, 10]), ...days("A2", "S1", [400, 6])];
 let out = run(objs, rows);
 let up = out.find((x) => x.kind === "budget_up");
 ok(up && up.object_id === "S1" && up.after.daily_budget === 1200 && !up.auto, "an ad set under target for 3 days gets +20% (Rs 1,000 → Rs 1,200), as a suggestion");
-ok(/Rs 63 a result/.test(up.reason) && /Rs 1,000 → Rs 1,200/.test(up.reason), "the reason says why, in rupees");
+ok(/Rs 63 a lead/.test(up.reason) && /Rs 1,000 → Rs 1,200/.test(up.reason), "the reason says why, in rupees");
 ok(run(objs, rows, { mode: "auto" }).find((x) => x.kind === "budget_up").auto, "Auto mode applies it by itself");
 ok(!run(objs, rows, { max_budget: 1000 }).some((x) => x.kind === "budget_up"), "never above the highest budget");
 ok(run(objs, rows, { max_budget: 1100 }).find((x) => x.kind === "budget_up").after.daily_budget === 1100, "…and stops at it");
 ok(!run(objs, rows, {}, [{ object_id: "S1", kind: "budget_up", rule: "budget_up", status: "done", created_at: "2026-12-05T10:00:00Z", done_at: "2026-12-05T10:00:00Z", after: {} }]).some((x) => x.kind === "budget_up"), "not twice within 48 hours");
-ok(!run([o("C1", "campaign"), o("S1", "adset", { daily_budget: 1000, created_time: "2026-12-05T00:00:00+0530" }), o("A1", "ad"), o("A2", "ad")], rows).some((x) => x.kind === "budget_up"), "a new ad set is left to learn (72 hours)");
+const young = (created) => [o("C1", "campaign"), o("S1", "adset", { daily_budget: 1000, created_time: created }), o("A1", "ad"), o("A2", "ad")];
+ok(!run(young("2026-12-05T00:00:00+0530"), rows).some((x) => x.rule === "budget_up"), "a new ad set is left to learn (72 hours)…");
+ok(run(young("2026-12-05T00:00:00+0530"), rows).find((x) => x.rule === "budget_full")?.after.daily_budget === 1200, "…unless it already spends its whole budget at Rs 63 a lead (budget_full, after its first day)");
+ok(!run(young("2026-12-06T00:00:00+0530"), rows).some((x) => x.kind === "budget_up"), "nothing at all in its first day");
 ok(!run(objs.map((x) => (x.level === "ad" ? { ...x, frequency_7d: 4 } : x)), rows).some((x) => x.kind === "budget_up"), "not when people have seen the ads too often (frequency 3.5+)");
 ok(!run(objs, [...rows, { ...rows[0], day: TODAY, spend: 300, leads: 0 }]).some((x) => x.kind === "budget_up"), "not on a day that's going badly (Rs 300 spent today, nothing yet)");
 ok(!run(objs.map((x) => (x.id === "C1" ? { ...x, effective_status: "PAUSED" } : x)), rows).length, "nothing in a paused campaign");
@@ -107,6 +110,62 @@ const dup = out.find((x) => x.kind === "duplicate");
 ok(dup && dup.object_id === "A1" && dup.before.adset_id === "S1" && !dup.auto, "a winning ad (42 results at Rs 50) is suggested for a fresh ad set, not copied automatically");
 ok(!run(objs, rows, {}, [{ object_id: "A1", kind: "duplicate", rule: "duplicate", status: "done", created_at: "2026-12-03T00:00:00Z", done_at: "2026-12-03T00:00:00Z", after: {} }]).some((x) => x.kind === "duplicate"), "not again within 7 days");
 ok(!run([...objs.filter((x) => x.id !== "S1"), o("S1", "adset", { daily_budget: 1000, name: "Diabetic (Scale copy)" })], rows).some((x) => x.kind === "duplicate"), "a copy isn't copied again");
+
+// Off to a cheap start: 2 leads in the last 3 days at Rs 50 (half the target) → 2 copies, even while learning.
+const fresh = [o("C1", "campaign"), o("S1", "adset", { daily_budget: 550 }), o("A1", "ad", { created_time: "2026-12-04T12:00:00+0530" }), o("A2", "ad")];
+const startRows = (spend, leads) => [...days("A1", "S1", [spend, leads], 1), ...days("A2", "S1", [300, 0], 1)];
+let early = run(fresh, startRows(100, 2)).find((x) => x.kind === "duplicate" && x.object_id === "A1");
+ok(early && early.after.copies === 2 && /Two copies/.test(early.reason) && /2 leads in the last 3 days at Rs 50/.test(early.reason), "2 leads at Rs 50 each: duplicate into 2 fresh ad sets, even while the ad learns");
+early = run(fresh, startRows(120, 2)).find((x) => x.kind === "duplicate" && x.object_id === "A1");
+ok(early && early.after.copies === 1, "at Rs 60 a lead (under 60% of the target): 1 copy");
+ok(!run(fresh, startRows(140, 2)).some((x) => x.kind === "duplicate" && x.object_id === "A1"), "at Rs 70 a lead after 1 day: not yet");
+ok(!run(fresh, startRows(50, 1)).some((x) => x.kind === "duplicate" && x.object_id === "A1"), "1 lead is luck, not a winner");
+
+// Running out of money while cheap: Rs 550 budget, Rs 500 spent today with 6 leads (Rs 83) → +20%.
+const fullObjs = [o("C1", "campaign"), o("S1", "adset", { daily_budget: 550 }), o("A1", "ad"), o("A2", "ad")];
+const today = (spend, leads) => [{ account_id: "999999", ad_id: "A1", adset_id: "S1", campaign_id: "C1", day: TODAY, spend, impressions: 3000, reach: 2000, clicks: 40, link_clicks: 30, leads, msgs: 0 }];
+const past = [...days("A1", "S1", [200, 2], 3), ...days("A2", "S1", [200, 2], 3)]; // Rs 400 a day: under 90% of the budget
+let full = run(fullObjs, [...past, ...today(500, 6)]).find((x) => x.rule === "budget_full");
+ok(full && full.kind === "budget_up" && full.after.daily_budget === 660 && /Today this ad set spent Rs 500 of its Rs 550 budget at Rs 83 a lead/.test(full.reason), "Rs 500 of a Rs 550 budget spent at Rs 83 a lead: +20% (Rs 550 → Rs 660)");
+ok(!run(fullObjs, [...past, ...today(500, 4)]).some((x) => x.rule === "budget_full"), "not when today's leads cost more than the target (Rs 125)");
+ok(!run(fullObjs, [...past, ...today(400, 6)]).some((x) => x.rule === "budget_full"), "not when much of the budget is left (Rs 400 of Rs 550)");
+const raised = (h) => [{ object_id: "S1", kind: "budget_up", rule: "budget_full", status: "done", created_at: new Date(NOW.getTime() - h * 3_600_000).toISOString(), done_at: new Date(NOW.getTime() - h * 3_600_000).toISOString(), after: {} }];
+ok(!run(fullObjs, [...past, ...today(500, 6)], {}, raised(10)).some((x) => x.rule === "budget_full") && run(fullObjs, [...past, ...today(500, 6)], {}, raised(30)).some((x) => x.rule === "budget_full"), "at most once in 24 hours (raised 10 hours ago: no; 30 hours ago: yes)");
+ok(run(fullObjs, [...past, ...today(500, 6)], { mode: "auto" }).find((x) => x.rule === "budget_full").auto, "Auto mode raises it by itself (like any budget raise)");
+
+// Lead campaigns and chat campaigns.
+const { onlyChannel, channels } = await import("../apps/panels/lib/feeder/scale/rules.ts");
+const mix = {
+  objects: [o("CL", "campaign", { campaign_id: "CL", objective: "OUTCOME_LEADS" }), o("CW", "campaign", { campaign_id: "CW", objective: "OUTCOME_ENGAGEMENT" }), o("AL", "ad", { campaign_id: "CL" }), o("AW", "ad", { campaign_id: "CW" })],
+  days: [
+    { account_id: "999999", ad_id: "AL", adset_id: "S1", campaign_id: "CL", day: TODAY, spend: 1000, impressions: 1, reach: 1, clicks: 1, link_clicks: 1, leads: 10, msgs: 9 },
+    { account_id: "999999", ad_id: "AW", adset_id: "S2", campaign_id: "CW", day: TODAY, spend: 500, impressions: 1, reach: 1, clicks: 1, link_clicks: 1, leads: 0, msgs: 8 },
+    { account_id: "999999", ad_id: "AX", adset_id: "S3", campaign_id: "CX", day: TODAY, spend: 300, impressions: 1, reach: 1, clicks: 1, link_clicks: 1, leads: 0, msgs: 4 },
+  ],
+};
+const lo = onlyChannel(mix);
+ok(lo.days.length === 1 && lo.days[0].leads === 10 && lo.days[0].msgs === 0, "a lead campaign counts its leads only (its 9 WhatsApp chats aren't leads)");
+ok(!lo.objects.some((x) => x.campaign_id === "CW") && channels(mix.objects, mix.days).get("CX") === "chats", "WhatsApp campaigns (by objective, or by what they bring) stay out of the lead view");
+ok(onlyChannel(mix, "chats").days.every((d) => d.leads === 0) && onlyChannel(mix, "chats").days.length === 2, "the chat view (coming soon) counts chats only");
+ok(run(fullObjs, [...days("A1", "S1", [250, 3], 3), ...days("A2", "S1", [250, 3], 3)]).find((x) => x.rule === "budget_full" && /Yesterday this ad set spent Rs 500/.test(x.reason)), "yesterday's spend counts too (Rs 500 of Rs 550 at Rs 83)");
+
+// Every ad account on its own.
+{
+  const { accountBoard } = await import("../apps/panels/lib/feeder/scale/view.ts");
+  const accs = [{ account_id: "111111", name: "One", currency: "LKR", timezone: "Asia/Colombo" }, { account_id: "222222", name: "Two", currency: "LKR", timezone: "Asia/Colombo" }];
+  const ob = (id, level, acc, extra = {}) => ({ ...o(id, level, extra), account_id: acc });
+  const objects = [ob("C1", "campaign", "111111"), ob("S1", "adset", "111111", { daily_budget: 550 }), ob("A1", "ad", "111111"), ob("C2", "campaign", "222222", { campaign_id: "C2" }), ob("S2", "adset", "222222", { campaign_id: "C2", daily_budget: 1000 }), ob("A2", "ad", "222222", { campaign_id: "C2", adset_id: "S2" })];
+  const dd = [...days("A1", "S1", [500, 10], 7).map((d) => ({ ...d, account_id: "111111" })), ...days("A2", "S2", [900, 3], 7, "C2").map((d) => ({ ...d, account_id: "222222" }))];
+  const actions = [{ id: "x", account_id: "222222", object_id: "S2", level: "adset", object_name: "S2", kind: "budget_down", rule: "budget_down", reason: "r", status: "suggested", score: 50, before: {}, after: {}, result: {} }];
+  const watched = [{ id: "111111", name: "One", last_sync_at: NOW.toISOString(), sync_problem: null }, { id: "222222", name: "Two", last_sync_at: "2026-12-05T00:00:00Z", sync_problem: null }];
+  const b = accountBoard({ accounts: accs, objects, days: dd, actions }, readSettings({}), watched, NOW, new Map([["A1", 4]]));
+  const one = b.find((x) => x.id === "111111"), two = b.find((x) => x.id === "222222");
+  ok(one.periods.y.spend === 500 && one.periods.y.results === 10 && one.periods.y.cost === 50 && two.periods.y.cost === 300, "each account's own spend, leads and cost per lead (Rs 50 and Rs 300 yesterday)");
+  ok(one.budget === 550 && two.budget === 1000 && one.running === 1, "each account's daily budgets and running campaigns");
+  ok(one.orders === 4 && two.orders === 0 && two.suggestions.length === 1 && !one.suggestions.length, "orders from Lead quality and suggestions land on the right account");
+  ok(!one.stale && two.stale, "an account not read for 2 hours is marked");
+}
+ok(hourRow({ hourly_stats_aggregated_by_advertiser_time_zone: "09:00:00 - 09:59:59", spend: "40", actions: [{ action_type: "lead", value: "2" }, { action_type: "onsite_conversion.messaging_conversation_started_7d", value: "3" }], date_start: "2026-12-01" }, "9").results === 2, "best times count leads, not chats");
 
 // Campaign budget (CBO): the campaign's budget is the one that changes.
 objs = [o("C1", "campaign", { daily_budget: 2000 }), o("S1", "adset"), o("S2", "adset"), o("A1", "ad"), o("A2", "ad", { adset_id: "S2" })];

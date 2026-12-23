@@ -43,7 +43,9 @@ export function hourRow(r: Row, accountId: string): HourRow | null {
   const h = Number(String(r.hourly_stats_aggregated_by_advertiser_time_zone ?? "").slice(0, 2));
   if (!Number.isInteger(h) || h < 0 || h > 23 || !/^\d{4}-\d{2}-\d{2}$/.test(String(r.date_start))) return null;
   const { leads, msgs } = resultsOf(r.actions);
-  return { account_id: accountId, day: String(r.date_start), hour: h, spend: money(r.spend), impressions: int(r.impressions), link_clicks: int(r.inline_link_clicks), results: leads + msgs };
+  // Leads only: a lead campaign's chats aren't leads, and Scale works on lead campaigns (chats: coming soon).
+  void msgs;
+  return { account_id: accountId, day: String(r.date_start), hour: h, spend: money(r.spend), impressions: int(r.impressions), link_clicks: int(r.inline_link_clicks), results: leads };
 }
 
 /** One row of an age+gender / region / placement breakdown. */
@@ -51,8 +53,8 @@ export function segmentRow(r: Row, kind: SegmentRow["kind"], accountId: string):
   const key =
     kind === "age_gender" ? `${r.age ?? "?"}|${r.gender ?? "unknown"}` : kind === "region" ? String(r.region ?? "") : `${r.publisher_platform ?? "?"}|${r.platform_position ?? "?"}`;
   if (!key || key.length > 200) return null;
-  const { leads, msgs } = resultsOf(r.actions);
-  return { account_id: accountId, kind, key, spend: money(r.spend), impressions: int(r.impressions), link_clicks: int(r.inline_link_clicks), results: leads + msgs };
+  const { leads } = resultsOf(r.actions);
+  return { account_id: accountId, kind, key, spend: money(r.spend), impressions: int(r.impressions), link_clicks: int(r.inline_link_clicks), results: leads };
 }
 
 /** A campaign / ad set / ad from the Marketing API. */

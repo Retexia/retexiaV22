@@ -63,14 +63,13 @@ export function plainBrief(n: BriefNumbers): { summary: string; tips: string[] }
   const y = n.yesterday;
   const trend = n.last7.cost !== null && n.prev7.cost !== null ? (n.last7.cost < n.prev7.cost ? "cheaper than" : n.last7.cost > n.prev7.cost ? "dearer than" : "the same as") : null;
   const summary = [
-    y.results ? `Yesterday: ${y.results} results for ${rs(y.spend)}, ${rs(y.cost)} each (target ${rs(n.target)}).` : y.spend ? `Yesterday: ${rs(y.spend)} spent with no results.` : "No spend yesterday.",
-    n.last7.results ? `Last 7 days: ${rs(n.last7.cost)} a result${trend ? `, ${trend} the week before (${rs(n.prev7.cost)})` : ""}.` : "",
-    n.orders7 ? `${n.orders7} WhatsApp orders from your ads this week.` : "",
+    y.results ? `Yesterday: ${y.results} leads for ${rs(y.spend)}, ${rs(y.cost)} each (target ${rs(n.target)}).` : y.spend ? `Yesterday: ${rs(y.spend)} spent with no leads.` : "No spend yesterday.",
+    n.last7.results ? `Last 7 days: ${rs(n.last7.cost)} a lead${trend ? `, ${trend} the week before (${rs(n.prev7.cost)})` : ""}.` : "",
   ].filter(Boolean).join(" ");
   const tips = [
     ...n.todo.slice(0, 3),
-    ...(n.winners[0] ? [`Your best ad: ${n.winners[0].name} (${rs(n.winners[0].cost)} a result). Make more ads like it.`] : []),
-    ...(n.losers[0] ? [`${n.losers[0].name} spent ${rs(n.losers[0].spend)} this week at ${n.losers[0].cost ? rs(n.losers[0].cost) + " a result" : "no results"}.`] : []),
+    ...(n.winners[0] ? [`Your best ad: ${n.winners[0].name} (${rs(n.winners[0].cost)} a lead). Make more ads like it.`] : []),
+    ...(n.losers[0] ? [`${n.losers[0].name} spent ${rs(n.losers[0].spend)} this week at ${n.losers[0].cost ? rs(n.losers[0].cost) + " a lead" : "no leads"}.`] : []),
   ].slice(0, 5);
   return { summary, tips };
 }
@@ -82,9 +81,9 @@ const SCHEMA = {
   properties: { summary: { type: "string" }, tips: { type: "array", items: { type: "string" } } },
 } as const;
 
-const SYSTEM = `You are an ads coach for a small Sri Lankan business that sells with Facebook and Instagram lead and WhatsApp ads.
-Write this morning's brief from the numbers given. Simple English, short sentences, friendly, no jargon.
-- summary: 2-3 sentences: how yesterday and the last 7 days went against the target cost per result.
+const SYSTEM = `You are an ads coach for a small Sri Lankan business that sells with Facebook and Instagram lead ads (Instant Forms).
+Write this morning's brief from the numbers given. Results are leads. Simple English, short sentences, friendly, no jargon.
+- summary: 2-3 sentences: how yesterday and the last 7 days went against the target cost per lead.
 - tips: 3-5 tips, each ONE concrete action for today, at most 25 words, most important first. Use the "todo" list first.
 Use only the numbers given; never invent numbers, names or results. Money as "Rs 1,234". No health claims about products.`;
 

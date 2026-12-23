@@ -2,16 +2,21 @@
  * Scale's rules (feeder.retexia.com/scale). Pure: the clock, the buttons, the pages and the
  * tests (scripts/test-scale.mjs) all use this file. No "server-only" here.
  *
- * Everything is judged against the seller's target cost per result (LKR; default Rs 100).
- * A result = a lead (Instant Form / website) or a WhatsApp / Messenger chat started.
- * Days are the ad account's own days (its time zone); "today" is never judged for budgets.
+ * Everything is judged against the seller's target cost per lead (LKR; default Rs 100).
+ * Scale works on lead campaigns (Instant Forms / website leads): a result = a lead, and a lead
+ * campaign's WhatsApp chats don't count (onlyChannel). WhatsApp chat campaigns: coming soon.
+ * Days are the ad account's own days (its time zone); "today" only counts for budget_full.
  *
  *   budget_up     an ad set (or a campaign with its own budget) under target for 3 days, and yesterday too:
  *                 +20% (at most once in 48 hours, never above the cap)
+ *   budget_full   most of the daily budget spent (90% yesterday or 85% today) at or under target with
+ *                 2+ leads: +20% (at most once in 24 hours), it is running out of money while cheap
  *   budget_down   over target for 3 days: -20% (not below the minimum)
  *   pause_adset   7 days of spend at 4x target with no results, or at 2x target per result
  *   pause_ad      an ad that spent 3x target with no result (or far worse than its ad set), never the last ad
- *   duplicate     a winning ad (5+ results in 7 days at 70% of target) into a fresh ad set
+ *   duplicate     a winning ad (5+ leads in 7 days at 70% of target) into a fresh ad set; also an ad
+ *                 off to a cheap start (2+ leads in the last 3 days at 60% of target), even while
+ *                 learning; at half the target or less, 2 copies
  *   fatigue       an ad people have seen too often: clicks fall and the cost rises (make a new creative)
  *   stop_loss     (optional) today already spent 2x target with nothing: pause until tomorrow
  *   quiet         (optional) pause during the hours chosen in Settings, back on after
@@ -20,7 +25,7 @@
 
 export type Level = "campaign" | "adset" | "ad";
 export type Kind = "budget_up" | "budget_down" | "budget_set" | "pause" | "resume" | "duplicate" | "fatigue";
-export type Rule = "budget_up" | "budget_down" | "pause_adset" | "pause_ad" | "duplicate" | "fatigue" | "stop_loss" | "quiet" | "early_loser" | "seller";
+export type Rule = "budget_up" | "budget_full" | "budget_down" | "pause_adset" | "pause_ad" | "duplicate" | "fatigue" | "stop_loss" | "quiet" | "early_loser" | "seller";
 
 export type ScaleSettings = {
   /** Target cost per result, LKR. */
@@ -252,6 +257,47 @@ export function windows(rows: readonly Day[], today: string): Windows {
   };
 }
 
+// ---- lead campaigns and chat campaigns ----
+/** Lead campaigns (Instant Forms, website leads) or chat campaigns (WhatsApp / Messenger). */
+export type Channel = "leads" | "chats";
+const LEAD_OBJECTIVES = new Set(["OUTCOME_LEADS", "LEAD_GENERATION"]);
+const CHAT_OBJECTIVES = new Set(["OUTCOME_ENGAGEMENT", "MESSAGES"]);
+
+/** Each campaign's channel: by its objective; campaigns without one by what they brought (more chats than leads = chats). */
+export function channels(objects: readonly Obj[], days: readonly Day[]): Map<string, Channel> {
+  const out = new Map<string, Channel>();
+  for (const c of objects) {
+    if (c.level !== "campaign") continue;
+    const obj = String(c.objective ?? "").toUpperCase();
+    if (LEAD_OBJECTIVES.has(obj)) out.set(c.id, "leads");
+    else if (CHAT_OBJECTIVES.has(obj)) out.set(c.id, "chats");
+  }
+  const tally = new Map<string, { leads: number; msgs: number }>();
+  for (const d of days) {
+    if (!d.campaign_id || out.has(d.campaign_id)) continue;
+    const v = tally.get(d.campaign_id) ?? { leads: 0, msgs: 0 };
+    v.leads += Number(d.leads) || 0;
+    v.msgs += Number(d.msgs) || 0;
+    tally.set(d.campaign_id, v);
+  }
+  for (const [id, v] of tally) out.set(id, v.msgs > v.leads ? "chats" : "leads");
+  return out;
+}
+
+/**
+ * Only one channel's campaigns, each counting only its own results: a lead campaign's WhatsApp chats
+ * aren't leads (Facebook reports both on the same ads, which made a lead cost half what it does).
+ * `map` from channels() over all the objects, when the days are only part of them (history).
+ */
+export function onlyChannel<T extends { objects: Obj[]; days: Day[] }>(data: T, ch: Channel = "leads", map = channels(data.objects, data.days)): T {
+  const of = (campaignId: string | null) => (campaignId ? (map.get(campaignId) ?? "leads") : "leads");
+  const objects = data.objects.filter((o) => of(o.level === "campaign" ? o.id : o.campaign_id) === ch);
+  const days = data.days
+    .filter((d) => of(d.campaign_id) === ch)
+    .map((d) => (ch === "leads" ? (d.msgs ? { ...d, msgs: 0 } : d) : d.leads ? { ...d, leads: 0 } : d));
+  return { ...data, objects, days };
+}
+
 // ---- money ----
 /** LKR for 1 unit of this currency. */
 export const rateOf = (s: ScaleSettings, currency: string) => (currency === "LKR" ? 1 : s.fx);
@@ -347,7 +393,9 @@ export function evaluate(input: Input): Suggestion[] {
     const t = T(u.account_id);
     const w = nowOf(u);
     const age = hoursSince(now, u.created_time);
-    if (age !== null && age < s.learn_h) continue;
+    // New ones learn for learn_h hours: only budget_full (after their first day) touches them.
+    const young = age !== null && age < s.learn_h;
+    if (young && age < 24) continue;
     const changed = hoursSince(now, lastChange(u.id));
     const cooled = changed === null || changed >= s.cooldown_h;
     const b = Number(u.daily_budget);
@@ -355,7 +403,7 @@ export function evaluate(input: Input): Suggestion[] {
     const label = u.level === "campaign" ? "campaign" : "ad set";
 
     // Winner: under target for 3 days and yesterday, enough results, today not going badly, audience not worn out.
-    if (s.rules.budget_up && cooled && w.d3.results >= s.min_results && c3 <= (t * s.winner) / 100 && w.y.results >= 1 && (w.y.cost ?? Infinity) <= t) {
+    if (!young && s.rules.budget_up && cooled && w.d3.results >= s.min_results && c3 <= (t * s.winner) / 100 && w.y.results >= 1 && (w.y.cost ?? Infinity) <= t) {
       const todayBad = w.today.results === 0 && w.today.spend >= 1.5 * t;
       const tired = freqOf(u) >= 3.5;
       let next = Math.round(b * (1 + s.step / 100));
@@ -365,7 +413,7 @@ export function evaluate(input: Input): Suggestion[] {
         budgetTotal += (next - b) * rate(u.account_id);
         out.push({
           kind: "budget_up", rule: "budget_up", level: u.level, object_id: u.id, account_id: u.account_id, object_name: u.name,
-          reason: `${money(u.account_id, w.d3.cost)} a result over the last 3 days (${w.d3.results} results), ${money(u.account_id, w.y.cost)} yesterday. Under your ${rs(s.target)} target: +${fmtPct(((next - b) / b) * 100)} budget, ${money(u.account_id, b)} → ${money(u.account_id, next)} a day.`,
+          reason: `${money(u.account_id, w.d3.cost)} a lead over the last 3 days (${w.d3.results} leads), ${money(u.account_id, w.y.cost)} yesterday. Under your ${rs(s.target)} target: +${fmtPct(((next - b) / b) * 100)} budget, ${money(u.account_id, b)} → ${money(u.account_id, next)} a day.`,
           before: { daily_budget: b }, after: { daily_budget: next },
           score: 50 + ((t - c3) / t) * w.d3.results * 10,
           auto: s.mode === "auto" && s.auto.budget_up,
@@ -374,6 +422,31 @@ export function evaluate(input: Input): Suggestion[] {
       }
       // At the cap, the way to grow is a fresh ad set (the duplicate rule below).
     }
+
+    // Running out of money while cheap: most of the budget spent at or under target (today counts here).
+    const fullToday = w.today.spend >= 0.85 * b && w.today.results >= 2 && (w.today.cost ?? Infinity) <= t;
+    const fullY = w.y.spend >= 0.9 * b && w.y.results >= 2 && (w.y.cost ?? Infinity) <= t;
+    const cooledFull = changed === null || changed >= Math.min(s.cooldown_h, 24);
+    const losing3 = w.d3.spend >= 2 * t && c3 >= (t * s.loser) / 100;
+    const goingBadly = w.today.results === 0 && w.today.spend >= 1.5 * t;
+    if (s.rules.budget_up && cooledFull && (fullToday || fullY) && !losing3 && !goingBadly && freqOf(u) < 3.5) {
+      let next = Math.round(b * (1 + s.step / 100));
+      if (s.max_budget !== null) next = Math.min(next, Math.floor(s.max_budget / rate(u.account_id)));
+      if (s.daily_cap !== null) next = Math.min(next, Math.floor(b + (s.daily_cap - budgetTotal) / rate(u.account_id)));
+      if (next > b) {
+        budgetTotal += (next - b) * rate(u.account_id);
+        const day = fullToday ? w.today : w.y;
+        out.push({
+          kind: "budget_up", rule: "budget_full", level: u.level, object_id: u.id, account_id: u.account_id, object_name: u.name,
+          reason: `${fullToday ? "Today" : "Yesterday"} this ${label} spent ${money(u.account_id, day.spend)} of its ${money(u.account_id, b)} budget at ${money(u.account_id, day.cost)} a lead (${day.results} leads, target ${rs(s.target)}). It's running out of money while cheap: +${fmtPct(((next - b) / b) * 100)} budget, ${money(u.account_id, b)} → ${money(u.account_id, next)} a day.`,
+          before: { daily_budget: b }, after: { daily_budget: next },
+          score: 55 + ((t - (day.cost ?? t)) / t) * day.results * 5,
+          auto: s.mode === "auto" && s.auto.budget_up,
+        });
+        continue;
+      }
+    }
+    if (young) continue;
 
     // Losing for 7 days: pause (ad sets; a campaign budget is paused at its ad sets).
     if (u.level === "adset" && s.rules.pause_adset && pauseAdsetWhy(w, t, s)) {
@@ -388,7 +461,7 @@ export function evaluate(input: Input): Suggestion[] {
       if (next < b) {
         out.push({
           kind: "budget_down", rule: "budget_down", level: u.level, object_id: u.id, account_id: u.account_id, object_name: u.name,
-          reason: `${w.d3.results ? `${money(u.account_id, w.d3.cost)} a result` : "No results"} over the last 3 days (${money(u.account_id, w.d3.spend)} spent). Over your ${rs(s.target)} target: -${fmtPct(((b - next) / b) * 100)} budget on this ${label}, ${money(u.account_id, b)} → ${money(u.account_id, next)} a day.`,
+          reason: `${w.d3.results ? `${money(u.account_id, w.d3.cost)} a lead` : "No leads"} over the last 3 days (${money(u.account_id, w.d3.spend)} spent). Over your ${rs(s.target)} target: -${fmtPct(((b - next) / b) * 100)} budget on this ${label}, ${money(u.account_id, b)} → ${money(u.account_id, next)} a day.`,
           before: { daily_budget: b }, after: { daily_budget: next },
           score: 40 + Math.min(40, (w.d3.spend / t) * 5),
           auto: s.mode === "auto" && s.auto.budget_down,
@@ -431,8 +504,8 @@ export function evaluate(input: Input): Suggestion[] {
         out.push({
           kind: "pause", rule: "pause_ad", level: "ad", object_id: ad.id, account_id: ad.account_id, object_name: ad.name,
           reason: noResult
-            ? `Spent ${money(ad.account_id, w.life.spend)} with no result (${rs(s.target)} target). The other ads in this ad set keep running.`
-            : `${money(ad.account_id, w.d7.cost)} a result over 7 days, against ${money(ad.account_id, setW!.d7.cost)} for its ad set and your ${rs(s.target)} target. The other ads keep running.`,
+            ? `Spent ${money(ad.account_id, w.life.spend)} with no lead (${rs(s.target)} target). The other ads in this ad set keep running.`
+            : `${money(ad.account_id, w.d7.cost)} a lead over 7 days, against ${money(ad.account_id, setW!.d7.cost)} for its ad set and your ${rs(s.target)} target. The other ads keep running.`,
           before: { status: "ACTIVE" }, after: { status: "PAUSED" },
           score: 60 + Math.min(40, (w.d7.spend / t) * 5),
           auto: s.mode === "auto" && s.auto.pause,
@@ -440,22 +513,30 @@ export function evaluate(input: Input): Suggestion[] {
         continue;
       }
     }
-    if (learning) continue;
-
-    // Duplicate a clear winner into a fresh ad set (a new audience pool and learning, the same ad).
-    if (s.rules.duplicate && w.d7.results >= 5 && (w.d7.cost ?? Infinity) <= t * 0.7 && (w.d3.cost ?? Infinity) <= t) {
+    // Duplicate a winner into fresh ad sets (a new audience pool and learning, the same ad): a clear
+    // winner over 7 days, or an ad off to a cheap start (2+ leads in 3 days at 60% of target, even while learning).
+    const d3c = w.d3.cost ?? Infinity;
+    const strong = !learning && w.d7.results >= 5 && (w.d7.cost ?? Infinity) <= t * 0.7 && d3c <= t;
+    const early = w.d3.results >= 2 && d3c <= t * 0.6;
+    if (s.rules.duplicate && (strong || early)) {
       const recent = actions.some((a) => a.kind === "duplicate" && a.object_id === ad.id && (hoursSince(now, a.done_at ?? a.created_at) ?? 999) < 24 * 7 && a.status !== "dismissed" && a.status !== "expired");
       const isCopy = /\(Scale copy\)\s*$/.test(byId.get(ad.adset_id ?? "")?.name ?? "");
       if (!recent && !isCopy) {
+        // Half the target or less: two copies (two fresh audiences); otherwise one.
+        const copies = early && d3c <= t * 0.5 ? 2 : 1;
+        const two = copies === 2 ? "Two copies in fresh ad sets reach" : "A copy in a fresh ad set reaches";
         out.push({
           kind: "duplicate", rule: "duplicate", level: "ad", object_id: ad.id, account_id: ad.account_id, object_name: ad.name,
-          reason: `A winner: ${w.d7.results} results in 7 days at ${money(ad.account_id, w.d7.cost)} each (target ${rs(s.target)}). A copy in a fresh ad set reaches new people without disturbing this one.`,
-          before: { adset_id: ad.adset_id }, after: { adset_id: ad.adset_id, ad_id: ad.id },
-          score: 45 + w.d7.results,
+          reason: strong && copies === 1
+            ? `A winner: ${w.d7.results} leads in 7 days at ${money(ad.account_id, w.d7.cost)} each (target ${rs(s.target)}). ${two} new people without disturbing this one.`
+            : `Off to a cheap start: ${w.d3.results} leads in the last 3 days at ${money(ad.account_id, w.d3.cost)} each (target ${rs(s.target)}). ${two} new people while this one keeps running.`,
+          before: { adset_id: ad.adset_id }, after: { adset_id: ad.adset_id, ad_id: ad.id, copies },
+          score: 45 + Math.max(w.d7.results, w.d3.results * 2) + (copies - 1) * 5,
           auto: s.mode === "auto" && s.auto.duplicate,
         });
       }
     }
+    if (learning) continue;
 
     // Tired: people have seen it a lot; clicks fall and each result costs more.
     if (s.rules.fatigue && w.d7.impressions >= 3000 && w.p7.ctr && w.d3.ctr !== null && w.d3.ctr < 0.75 * w.p7.ctr && (Number(ad.frequency_7d) || 0) >= 2.5) {
@@ -463,7 +544,7 @@ export function evaluate(input: Input): Suggestion[] {
       if (worse) {
         out.push({
           kind: "fatigue", rule: "fatigue", level: "ad", object_id: ad.id, account_id: ad.account_id, object_name: ad.name,
-          reason: `People have seen this ad ${(Number(ad.frequency_7d) || 0).toFixed(1)} times this week. Clicks fell from ${ctrPct(w.p7.ctr ?? 0)} to ${ctrPct(w.d3.ctr ?? 0)}${w.d3.cost ? ` and a result now costs ${money(ad.account_id, w.d3.cost)}` : ""}. Make a new version: a new photo or video, or a new first line, same offer.`,
+          reason: `People have seen this ad ${(Number(ad.frequency_7d) || 0).toFixed(1)} times this week. Clicks fell from ${ctrPct(w.p7.ctr ?? 0)} to ${ctrPct(w.d3.ctr ?? 0)}${w.d3.cost ? ` and a lead now costs ${money(ad.account_id, w.d3.cost)}` : ""}. Make a new version: a new photo or video, or a new first line, same offer.`,
           before: {}, after: {},
           score: 30,
           auto: false,
@@ -484,7 +565,7 @@ export function evaluate(input: Input): Suggestion[] {
         if (out.some((x) => x.object_id === u.id && x.kind === "pause")) continue;
         out.push({
           kind: "pause", rule: "stop_loss", level: u.level, object_id: u.id, account_id: u.account_id, object_name: u.name,
-          reason: `Stop-loss: ${money(u.account_id, w.today.spend)} spent today with no result, and yesterday was over target. Paused until tomorrow morning.`,
+          reason: `Stop-loss: ${money(u.account_id, w.today.spend)} spent today with no lead, and yesterday was over target. Paused until tomorrow morning.`,
           before: { status: "ACTIVE" }, after: { status: "PAUSED", resume_at: nextLocal(now, tz, 0).toISOString() },
           score: 90,
           auto: true,
@@ -533,8 +614,8 @@ function pauseAdset(a: Obj, w: Windows, t: number, s: ScaleSettings, money: (acc
   return {
     kind: "pause", rule: "pause_adset", level: "adset", object_id: a.id, account_id: a.account_id, object_name: a.name,
     reason: w.d7.results
-      ? `${money(a.account_id, w.d7.cost)} a result over 7 days (${w.d7.results} results for ${money(a.account_id, w.d7.spend)}), and still over target in the last 3 days. Your target is ${rs(s.target)}.`
-      : `Spent ${money(a.account_id, w.d7.spend)} in 7 days with no result.`,
+      ? `${money(a.account_id, w.d7.cost)} a lead over 7 days (${w.d7.results} leads for ${money(a.account_id, w.d7.spend)}), and still over target in the last 3 days. Your target is ${rs(s.target)}.`
+      : `Spent ${money(a.account_id, w.d7.spend)} in 7 days with no lead.`,
     before: { status: "ACTIVE" }, after: { status: "PAUSED" },
     score: 70 + Math.min(30, (w.d7.spend / t) * 2),
     auto: s.mode === "auto" && s.auto.pause,

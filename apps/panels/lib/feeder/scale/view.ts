@@ -73,6 +73,7 @@ export type Row = {
   d3: Money;
   d7: Money;
   p7: Money;
+  d30: Money;
   freq: number | null;
   orders7: number;
   verdict: Verdict;
@@ -103,7 +104,7 @@ export function tree(data: Input, s: ScaleSettings, now = new Date(), orders: Ma
       id: o.id, level: o.level, name: o.name ?? (o.level === "ad" ? "Ad" : o.level === "adset" ? "Ad set" : "Campaign"), account_id: o.account_id,
       campaign_id: o.campaign_id, adset_id: o.adset_id, status: o.effective_status ?? o.status, on: (o.status ?? o.effective_status) === "ACTIVE", active: live(o),
       budget: units.has(o.id) ? Math.round(Number(o.daily_budget) * r) : null, lifetime: Number(o.lifetime_budget) > 0,
-      today: inLkr(w.today, r), y: inLkr(w.y, r), d3: inLkr(w.d3, r), d7: inLkr(w.d7, r), p7: inLkr(w.p7, r),
+      today: inLkr(w.today, r), y: inLkr(w.y, r), d3: inLkr(w.d3, r), d7: inLkr(w.d7, r), p7: inLkr(w.p7, r), d30: inLkr(w.d30, r),
       freq: f.length ? Math.max(...f) : null,
       orders7: ads.reduce((t, a) => t + (orders.get(a.id)?.orders ?? 0), 0),
       verdict: verdict(w, s.target / r, s, { active: live(o), ageH }),
@@ -146,6 +147,73 @@ export function winnersAndLeaks(t: CampaignNode[], s: ScaleSettings) {
   // Money spent on results above the target (or with none): what tightening could save in a week.
   const waste = ads.reduce((t, a) => t + (a.d7.cost === null ? a.d7.spend : Math.max(0, a.d7.spend - a.d7.results * s.target)), 0);
   return { winners, leaks, waste: Math.round(waste) };
+}
+
+export type Period = "today" | "y" | "d7" | "d30";
+export type BoardCampaign = { id: string; name: string; active: boolean; budget: number | null; verdict: Verdict; periods: Record<Period, Money> };
+export type BoardAccount = {
+  id: string;
+  name: string;
+  problem: string | null;
+  last_sync_at: string | null;
+  /** Not read in the last 2 hours. */
+  stale: boolean;
+  periods: Record<Period, Money>;
+  /** Daily budgets of what is running now (LKR). */
+  budget: number;
+  running: number;
+  /** Confirmed orders (Lead quality: Converted) from this account's leads, last 30 days; null = no order file uploaded yet. */
+  orders: number | null;
+  suggestions: { kind: string; object_name: string | null; reason: string | null }[];
+  campaigns: BoardCampaign[];
+};
+
+/** One card per ad account: spend, leads and cost per lead for each period, what runs, its suggestions. */
+export function accountBoard(
+  data: Input & { actions: ActionRow[] },
+  s: ScaleSettings,
+  watched: { id: string; name: string | null; last_sync_at: string | null; sync_problem: string | null }[],
+  now = new Date(),
+  orders: Map<string, number> | null = null,
+): BoardAccount[] {
+  const t = tree(data, s, now);
+  const open = data.actions.filter((a) => a.status === "suggested").sort((a, b) => b.score - a.score);
+  const adAccount = new Map(data.objects.filter((o) => o.level === "ad").map((o) => [o.id, o.account_id]));
+  const ordersBy = new Map<string, number>();
+  for (const [ad, n] of orders ?? []) {
+    const acc = adAccount.get(ad);
+    if (acc) ordersBy.set(acc, (ordersBy.get(acc) ?? 0) + n);
+  }
+  return watched.map((w) => {
+    const sub = { accounts: data.accounts, objects: data.objects.filter((o) => o.account_id === w.id), days: data.days.filter((d) => d.account_id === w.id) };
+    const tot = totals(sub, s, now);
+    const camps = t.filter((c) => c.row.account_id === w.id);
+    let budget = 0;
+    for (const c of camps) {
+      if (c.row.active && c.row.budget) budget += c.row.budget;
+      for (const a of c.adsets) if (a.row.active && a.row.budget) budget += a.row.budget;
+    }
+    return {
+      id: w.id,
+      name: w.name ?? `act_${w.id}`,
+      problem: w.sync_problem,
+      last_sync_at: w.last_sync_at,
+      stale: !w.last_sync_at || now.getTime() - new Date(w.last_sync_at).getTime() > 2 * 3_600_000,
+      periods: { today: tot.today, y: tot.y, d7: tot.d7, d30: tot.d30 },
+      budget: Math.round(budget),
+      running: camps.filter((c) => c.row.active).length,
+      orders: orders ? (ordersBy.get(w.id) ?? 0) : null,
+      suggestions: open.filter((a) => a.account_id === w.id).map((a) => ({ kind: a.kind, object_name: a.object_name, reason: a.reason })),
+      campaigns: camps
+        .filter((c) => c.row.active || c.row.d30.spend > 0)
+        .sort((a, b) => Number(b.row.active) - Number(a.row.active) || b.row.d7.spend - a.row.d7.spend)
+        .slice(0, 12)
+        .map((c) => {
+          const budgets = c.row.budget ?? c.adsets.reduce((sum, a) => sum + (a.row.active && a.row.budget ? a.row.budget : 0), 0);
+          return { id: c.row.id, name: c.row.name, active: c.row.active, budget: budgets || null, verdict: c.row.verdict, periods: { today: c.row.today, y: c.row.y, d7: c.row.d7, d30: c.row.d30 } };
+        }),
+    };
+  });
 }
 
 export const VERDICT: Record<Verdict, { label: string; tone: "success" | "neutral" | "warning" | "danger" | "brand" }> = {

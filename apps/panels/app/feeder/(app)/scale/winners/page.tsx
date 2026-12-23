@@ -3,7 +3,7 @@ import { StatCard } from "@retexia/ui/admin";
 import { Section } from "@/components/feeder/auto-comment/shared";
 import { n, rs } from "@/components/feeder/scale/labels";
 import { TopTable, type TopRow } from "@/components/feeder/scale/winners";
-import { getScaleState, lingoOrders, loadHistory, loadProducts, loadScaleData, requireScalePage } from "@/lib/feeder/scale/data";
+import { getScaleState, leadsOnly, lingoOrders, loadHistory, loadProducts, loadScaleData, requireScalePage } from "@/lib/feeder/scale/data";
 import { advice, learn, lives, MIN_JUDGED, predict, products, shownPct, top, traits, trusted, TRUST, type ProductOutlook } from "@/lib/feeder/scale/learn";
 
 export const metadata = { title: "Scale winners" };
@@ -37,7 +37,7 @@ export default async function ScaleWinners({ searchParams }: { searchParams: Pro
     loadProducts(user.id),
     lingoOrders(user.id, new Date(now.getTime() - days * 86_400_000).toISOString()),
   ]);
-  const all = lives({ accounts: data.accounts, objects: data.objects, days: history, products: list, links, orders }, s, now, days);
+  const all = lives({ accounts: data.accounts, objects: data.objects, days: leadsOnly(history, data), products: list, links, orders }, s, now, days);
   const best = top(all, s, 10);
   const prods = products(all, s);
   const model = learn(all, s);
