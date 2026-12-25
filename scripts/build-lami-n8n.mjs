@@ -1,10 +1,11 @@
-// Makes the website copies of the two Lami workflows from the form versions.
+// Gives the two Lami form workflows kie's thinking (lami-kie-thinking.mjs) and makes the website copies from them.
 //   node scripts/build-lami-n8n.mjs "<Lami 1.json>" "<Lami 2.json>" <out folder>
 // The boxes in the middle stay exactly as they are. Only the start (form -> secret webhook that takes one
 // job from Supabase), the end (page -> save in Supabase) and small "Tell" boxes for the real step change.
 // The webhook address is a secret: it is made here at random and written only to the out folder.
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { ASKS, thinkWithKie } from "./lami-kie-thinking.mjs";
 
 const [, , file1, file2, out] = process.argv;
 const SB = (process.env.LAMI_SUPABASE_URL || "https://axommwxevnfpljroejmc.supabase.co").replace(/\/+$/, "");
@@ -18,7 +19,10 @@ const kept = existsSync(`${out}/website-webhooks.json`) ? JSON.parse(readFileSyn
 const auth = (c) => ({ httpHeaderAuth: CRED[c] });
 
 function build(file, kind) {
-  const w = JSON.parse(readFileSync(file, "utf8"));
+  const w = thinkWithKie(JSON.parse(readFileSync(file, "utf8")), kind, CRED.kie);
+  const original = `${out}/${w.name} - v4 kie thinking.json`;
+  writeFileSync(original, JSON.stringify(w, null, 1)); // the form version, for people
+
   const start = w.nodes.find((n) => n.type.endsWith("formTrigger"));
   const end = w.nodes.find((n) => n.type === "n8n-nodes-base.form");
   const [sx, sy] = start.position;
@@ -38,7 +42,7 @@ function build(file, kind) {
   };
 
   for (const n of w.nodes) {
-    if (n.type.endsWith("httpRequest") && n.parameters.genericAuthType === "httpHeaderAuth" && !n.disabled) n.credentials = auth(n.name.startsWith("kie:") ? "kie" : "google");
+    if (n.type.endsWith("httpRequest") && n.parameters.genericAuthType === "httpHeaderAuth" && !n.disabled) n.credentials = auth(n.parameters.url.includes("googleapis") ? "google" : "kie");
     if (n.name === "Settings") for (const a of n.parameters.assignments.assignments) if (a.name === "max_tries") a.value = 2;
   }
 
@@ -88,27 +92,6 @@ return [{ json: job.form, binary }];`,
   tell("Tell: drawing", "drawing", "kie: make the order");
   tell("Tell: checking", "checking", kind === "post" ? "Get the picture" : "Get the video ready");
 
-  // ---- Google's helper model is often busy for a minute ("503 high demand"): wait 20 s and ask the same
-  // question again, up to 6 times a run, before giving up. The box that asks and the box that reads stay the same.
-  const patient = (asks) => {
-    const at = w.nodes.find((n) => n.name === asks).position;
-    const before = Object.keys(w.connections).filter((k) => w.connections[k].main.some((o) => o?.some((x) => x.node === asks)));
-    if (before.length !== 1) throw new Error(`${asks}: expected one box before it, found ${before.join(", ")}`);
-    const [busy, wait, again] = [`Busy? ${asks}`, `Wait: ${asks}`, `Again: ${asks}`];
-    w.nodes.push(
-      node(busy, "if", 2.2, [at[0] + 60, at[1] + 700], {
-        conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "loose", version: 2 }, combinator: "and", conditions: [{ id: randomUUID(), leftValue: "={{ !!$json.error && $runIndex < 6 && /\\b(429|500|502|503|504)\\b|high demand|overloaded|timeout|ECONN|socket/i.test(JSON.stringify($json.error)) }}", rightValue: "", operator: { type: "boolean", operation: "true", singleValue: true } }] }, options: {},
-      }),
-      node(wait, "wait", 1.1, [at[0] + 60, at[1] + 860], { amount: 20 }, { webhookId: randomUUID() }),
-      node(again, "code", 2, [at[0] - 160, at[1] + 860], { jsCode: `const x = $('${before[0]}').last();\nreturn [{ json: x.json, ...(x.binary ? { binary: x.binary } : {}) }];` }),
-    );
-    const next = w.connections[asks].main;
-    w.connections[asks] = { main: [[{ node: busy, type: "main", index: 0 }]] };
-    w.connections[busy] = { main: [[{ node: wait, type: "main", index: 0 }], next[0]] };
-    link(wait, again); link(again, asks);
-  };
-  for (const n of kind === "post" ? ["Choose the best idea", "Check the picture"] : ["Write the plan", "Watch the video"]) patient(n);
-
   // ---- the end
   for (const c of Object.values(w.connections)) for (const o of c.main) if (o) for (let i = o.length - 1; i >= 0; i--) if (o[i].node === end.name) o.splice(i, 1);
   const what = kind === "post" ? "picture" : "video";
@@ -128,7 +111,9 @@ const one = n => { try { return $(n).last().json; } catch (e) { return null; } }
 const plain = h => String(h || '').replace(/<br>/g, '\\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
 const note = plain((String(page.html).match(/<div class="n bad">([\\s\\S]*?)<\\/div>/) || [])[1]);
 const set = one('Settings') || {};
-const credits = all('kie: read answer').filter(x => x.done).reduce((a, x) => a + (Number(x.credits) || 0), 0);
+// What kie really took: every picture or video, and every time Lami thought or checked.
+const sum = l => l.reduce((a, x) => a + (Number(x.credits) || 0), 0);
+const credits = Math.round((sum(all('kie: read answer').filter(x => x.done)) + ${ASKS[kind].map((a) => `sum(all('Answer: ${a}'))`).join(" + ")}) * 100) / 100;
 const cost_lkr = Math.round(credits * 0.005 * Number(set.rupees_per_usd || 333) * 100) / 100;
 const path = String(saved.Key || saved.key || '').replace(/^lami-files\\//, '');
 const ok = page.ok === true && !!path;
@@ -154,9 +139,9 @@ return [{ json: { ok, path, problem, good: page.good === true, score: page.score
   delete w.id; delete w.versionId; w.active = false; w.pinData = {};
   const target = `${out}/${w.name}.json`;
   writeFileSync(target, JSON.stringify(w, null, 1));
-  return { name: w.name, target, path };
+  return { name: w.name, target, path, original };
 }
 
 const made = [build(file1, "post"), build(file2, "video")];
 writeFileSync(`${out}/website-webhooks.json`, JSON.stringify({ post: made[0].path, video: made[1].path }, null, 1));
-for (const m of made) console.log(m.name, "->", m.target);
+for (const m of made) console.log(m.name, "->", m.target, "\n  form version ->", m.original);

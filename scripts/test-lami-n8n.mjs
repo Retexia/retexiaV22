@@ -1,0 +1,149 @@
+// Runs the built Lami workflows from start to end on this computer, with pretend answers from kie and Supabase.
+// No network, no credits. The code inside the boxes is the real code.
+//   node scripts/test-lami-n8n.mjs <folder with the built files> <a jpg, 9:16 for the video test>
+import { readFileSync } from "node:fs";
+
+const [, , dir, photo] = process.argv;
+const jpg = readFileSync(photo);
+const load = (f) => JSON.parse(readFileSync(`${dir}/${f}`, "utf8"));
+const AsyncFunction = (async () => {}).constructor;
+
+/** A tiny n8n: enough for these boxes (code, if, set, http, wait), one item stream, runs counted per box. */
+async function play(w, start, http, statics = {}) {
+  const runs = {}, order = [], sent = [];
+  const nodes = Object.fromEntries(w.nodes.map((n) => [n.name, n]));
+  const $ = (name) => {
+    if (!nodes[name]) throw new Error(`a box asks for "${name}", which does not exist`);
+    const pick = (branch, run) => { const r = runs[name]; if (!r) throw new Error(`"${name}" has not run`); const x = r[run ?? r.length - 1]; if (!x) throw new Error("no such run"); return x[branch ?? 0] ?? []; };
+    return { isExecuted: !!runs[name], first: (b, r) => pick(b, r)[0], last: (b, r) => pick(b, r).at(-1), all: (b, r) => pick(b, r) };
+  };
+  const value = (v, item, run) => {
+    if (typeof v !== "string" || v[0] !== "=") return v;
+    const go = (code) => new Function("$", "$json", "$binary", "$runIndex", `return (${code})`)($, item.json, item.binary ?? {}, run);
+    const whole = v.match(/^=\{\{([\s\S]*)\}\}$/);
+    if (whole && !whole[1].includes("{{")) return go(whole[1]);
+    return v.slice(1).replace(/\{\{([\s\S]*?)\}\}/g, (_, c) => go(c));
+  };
+  const helpers = { getBinaryDataBuffer: async (i, k) => Buffer.from(helpers.items[i].binary[k].data, "base64"), prepareBinaryData: async (b, fileName, mimeType) => ({ data: b.toString("base64"), fileName, mimeType, fileExtension: fileName.split(".").pop() }) };
+  const stack = [[start.name, start.items]];
+  for (let steps = 0; stack.length; steps++) {
+    if (steps > 400) throw new Error("it never stops");
+    const [name, items] = stack.pop(), n = nodes[name], type = n.type.split(".").pop(), run = (runs[name] ??= []).length, p = n.parameters;
+    let out;
+    if (name === start.name) out = [items];
+    else if (n.disabled || type === "wait") out = [items];
+    else if (type === "code") {
+      helpers.items = items;
+      out = [await new AsyncFunction("$", "$input", "$json", "$runIndex", "$getWorkflowStaticData", p.jsCode).call({ helpers }, $, { first: () => items[0], last: () => items.at(-1), all: () => items }, items[0]?.json, run, () => statics)];
+    } else if (type === "if") {
+      out = [[], []];
+      for (const it of items) out[value(p.conditions.conditions[0].leftValue, it, run) ? 0 : 1].push(it);
+    } else if (type === "set") out = [items.map((it) => ({ json: Object.fromEntries(p.assignments.assignments.map((a) => [a.name, value(a.value, it, run)])) }))];
+    else if (type === "httpRequest") {
+      out = [[]];
+      for (const it of items) {
+        const body = p.jsonBody ? JSON.parse(value(p.jsonBody, it, run)) : undefined, url = value(p.url, it, run);
+        sent.push({ name, url, body });
+        out[0].push(http(name, { url, body, run, times: sent.filter((s) => s.name === name).length }));
+      }
+    } else if (type === "form") out = [items];
+    else throw new Error(`unknown box type ${type}`);
+    runs[name].push(out); order.push(name);
+    const next = [];
+    (w.connections[name]?.main ?? []).forEach((o, i) => { if (out[i]?.length) for (const c of o ?? []) next.push([c.node, out[i]]); });
+    stack.push(...next.reverse());
+  }
+  return { $, runs, order, sent };
+}
+
+let good = 0, bad = 0;
+const ok = (what, yes, more = "") => { yes ? good++ : bad++; console.log(`${yes ? "ok  " : "FAIL"} ${what}${yes ? "" : `  ${more}`}`); };
+const said = (o, credits) => ({ json: { data: JSON.stringify({ choices: [{ message: { content: "```json\n" + JSON.stringify(o) + "\n```" } }], credits_consumed: credits }) } });
+const pieces = (o, credits) => { const t = JSON.stringify(o); return { json: { data: [t.slice(0, 30), t.slice(30)].map((c) => `data: ${JSON.stringify({ choices: [{ delta: { content: c } }] })}`).join("\n\n") + `\n\ndata: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }], usage: {}, credits_consumed: credits })}\n\ndata: [DONE]\n` } }; };
+const saysNo = (code, msg) => ({ json: { data: JSON.stringify({ code, msg, data: null }) } });
+const file = () => ({ json: {}, binary: { data: { data: jpg.toString("base64"), mimeType: "image/jpeg" } } });
+const LINK = "https://tempfile.example.co/made/";
+
+const idea = { insight: "x", ideas: [{ way: "true_moment", look: "calm_space", headline: "අම්මේ!", picture: "a" }], best: { way: "true_moment", look: "calm_space", headline: "අම්මේ! ජූස්?", product_line: "අතේ ගෙනියන බ්ලෙන්ඩර් එක", cta: "දැන්ම ඕඩර් කරන්න", picture: "A blender.", feeling: "calm", lettering: "big", colours: ["#ffffff", "#000000", "#ff0000"] }, caption: "c", hashtags: ["#a"] };
+const words = ["අම්මේ! ජූස්?", "අතේ ගෙනියන බ්ලෙන්ඩර් එක", "රු. 1,650", "දැන්ම ඕඩර් කරන්න", "0770570109", "Feeder"];
+const judge = (more = {}) => ({ text_seen: words, product_same: true, overlap: false, fake_look: false, strange_use: false, score: 8, stop: 7, problems: [], ...more });
+const motion = { poster_words: words, first_picture: "A table.", action: "It spins.", sound: "A beat.", caption: "බලන්න" };
+const watch = { product_same: true, words_ok: true, strange_words: false, glitch: false, score: 8, stop: 8, voice: false, problems: [] };
+
+// kie's and Supabase's pretend answers. `think` says what the two asking boxes get.
+const world = (think, pictureCredits = 6, order) => (name, q) => {
+  if (name in think) return think[name](q);
+  if (name === "Take the job") return { json: order };
+  if (name === "Get the photos") return file();
+  if (/upload/i.test(name)) return { json: { success: true, code: 200, data: { downloadUrl: `https://tempfile.example.co/up/${q.body.fileName}` } } };
+  if (name === "kie: start") return { json: { code: 200, data: { taskId: `t${q.times}` } } };
+  if (name === "kie: ask") return { json: { code: 200, data: { state: "success", creditsConsumed: typeof pictureCredits === "function" ? pictureCredits(q) : pictureCredits, resultJson: JSON.stringify({ resultUrls: [`${LINK}${q.url.split("=").pop()}.jpg`] }) } } };
+  if (/download/i.test(name)) return file();
+  if (name === "Save the file") return { json: { Key: "lami-files/shop/post/job.jpg" } };
+  return { json: {} };
+};
+const postForm = { "Business name": "Feeder", "Product or service": "Bottle type juice blender", Price: "1,650", "Phone number": "0770570109", "True facts about it": "USB", Language: "Sinhala", Size: "Post (4:5)", "Design style": "Clean and minimal" };
+const post = { ok: true, job: "j1", kind: "post", form: postForm, files: [{ name: "Product_photo", path: "s/p.jpg" }], save_to: "shop/post/job", memory: [] };
+const video = { ok: true, job: "j2", kind: "video", form: { Motion: "Paper cut", Length: "5 seconds", Quality: "Test (cheap, not sharp)", Energy: "Crazy", Music: "Party beat" }, files: [{ name: "Product_photo", path: "s/p.jpg" }, { name: "Finished_Lami_picture", path: "s/f.jpg" }], save_to: "shop/post/job2", memory: [] };
+const web1 = load("Lami 1 - Website.json"), web2 = load("Lami 2 - Website.json");
+const go = (w, order, think, credits) => play(w, { name: "Website", items: [{ json: { body: { job: order.job } } }] }, world(think, credits, order));
+const result = (r) => r.sent.find((s) => s.name === "Tell: finished")?.body.p_result ?? {};
+const [IDEA, CHECK] = ["Choose the best idea", "Check the picture"], [PLAN, WATCH] = ["Write the plan", "Watch the video"];
+
+{
+  const r = await go(web1, post, { [IDEA]: () => said(idea, 1.3), [CHECK]: () => said(judge(), 0.45) }), x = result(r);
+  ok("post: finished and good", x.ok && x.good && x.tries === 1, JSON.stringify(x));
+  ok("post: cost = picture + thinking", x.credits === 7.75 && x.cost_lkr === 12.9, JSON.stringify([x.credits, x.cost_lkr]));
+  const [a] = r.sent.filter((s) => s.name === IDEA), [b] = r.sent.filter((s) => s.name === CHECK), pics = (s) => s.body.messages[0].content.filter((c) => c.type === "image_url").map((c) => c.image_url.url);
+  ok("post: asks kie, in one piece", a.url === "https://api.kie.ai/gemini-3-6-flash-openai/v1/chat/completions" && a.body.stream === false && a.body.model === "gemini-3-6-flash-openai");
+  ok("post: the idea sees the product photo as a link", pics(a).length === 1 && pics(a)[0].includes("/up/"), pics(a).join().slice(0, 200));
+  ok("post: the check sees kie's own picture link, then the product link", pics(b)[0] === `${LINK}t1.jpg` && pics(b)[1] === pics(a)[0], pics(b).join().slice(0, 200));
+  ok("post: nothing goes to Google", !r.sent.some((s) => /google/.test(s.url)));
+}
+{
+  const r = await go(web1, post, { [IDEA]: () => pieces(idea, 1), [CHECK]: (q) => (q.times === 1 ? said(judge({ text_seen: words.slice(1) }), 0.5) : pieces(judge(), 0.5)) }), x = result(r);
+  ok("post: small pieces are joined, a wrong word is repaired on try 2", x.ok && x.good && x.tries === 2 && x.credits === 14, JSON.stringify(x));
+  ok("post: try 2 is checked with the new picture", r.sent.filter((s) => s.name === CHECK)[1].body.messages[0].content[1].image_url.url === `${LINK}t2.jpg`);
+}
+{
+  const r = await go(web1, post, { [IDEA]: (q) => (q.times < 3 ? saysNo(429, "rate limited") : q.times === 3 ? { json: { error: { message: "timeout of 240000ms exceeded" } } } : said(idea, 1)), [CHECK]: () => said(judge(), 0.5) }), x = result(r);
+  ok("post: busy three times, then it works", x.ok && r.order.filter((n) => n === `Wait: ${IDEA}`).length === 3, JSON.stringify(x));
+}
+{
+  const r = await go(web1, post, { [IDEA]: () => saysNo(402, "Insufficient credits") }), x = result(r);
+  ok("post: no credits = stops at once, kind words, no picture", !x.ok && /^kie says your credit/.test(x.problem) && x.credits === 0 && r.order.filter((n) => n === IDEA).length === 1 && !r.order.includes("kie: start"), JSON.stringify(x));
+}
+{
+  const r = await go(web1, post, { [IDEA]: () => saysNo(500, "server error") }), x = result(r);
+  ok("post: always busy = gives up after 7 questions", !x.ok && r.order.filter((n) => n === IDEA).length === 7 && x.credits === 0, `${r.order.filter((n) => n === IDEA).length} ${JSON.stringify(x)}`);
+}
+{
+  const r = await go(web1, post, { [IDEA]: () => said(idea, 1), [CHECK]: () => saysNo(402, "Insufficient credits") }), x = result(r);
+  ok("post: the check has no credits = the picture is kept and marked", x.ok && !x.good && x.tries === 1 && x.credits === 7, JSON.stringify(x));
+}
+{
+  const r = await go(web1, post, { [IDEA]: () => said(idea, 1), [CHECK]: () => said(judge({ score: 4 }), 0.5), "kie: start": (q) => ({ json: q.times === 1 ? { code: 200, data: { taskId: "t1" } } : { code: 402, msg: "Insufficient credits" } }) }), x = result(r);
+  ok("post: credits run out before try 2 = the first picture is kept", x.ok && !x.good && x.credits === 7.5, JSON.stringify(x));
+}
+{
+  const r = await go(web2, video, { [PLAN]: () => said(motion, 0.9), [WATCH]: () => pieces(watch, 0.4) }, (q) => (q.url.endsWith("t1") ? 4 : 20)), x = result(r);
+  ok("video: finished and good, all costs in", x.ok && x.good && x.credits === 25.3, JSON.stringify(x));
+  const c = r.sent.find((s) => s.name === WATCH).body.messages[0].content;
+  ok("video: watched by kie's own link, with the product link", c[0].image_url.url === `${LINK}t2.jpg` && /-t1\.jpg$/.test(c[1].image_url.url) && c.at(-1).type === "text", JSON.stringify(c).slice(0, 300));
+}
+{
+  const r = await go(web2, video, { [PLAN]: () => said(motion, 0.9), [WATCH]: () => saysNo(422, "bad file") }, (q) => (q.url.endsWith("t1") ? 4 : 20)), x = result(r);
+  ok("video: a refused check keeps the video and says so", x.ok && !x.good && x.credits === 24.9, JSON.stringify(x));
+}
+// The two form versions, up to the page they show.
+for (const [f, start, form, files, think, credits] of [
+  ["Lami 1 - Create post picture - v4 kie thinking.json", "Create a post", postForm, { Product_photo: 1 }, { [IDEA]: () => said(idea, 1.3), [CHECK]: () => said(judge(), 0.45) }, 6],
+  ["Lami 2 - Make it move - v4 kie thinking.json", "Make it move", video.form, { Product_photo: 1, Finished_Lami_picture: 1 }, { [PLAN]: () => said(motion, 0.9), [WATCH]: () => said(watch, 0.4) }, 6],
+]) {
+  const binary = Object.fromEntries(Object.keys(files).map((k) => [k, file().binary.data]));
+  const r = await play(load(f), { name: start, items: [{ json: form, binary }] }, world(think, credits, {})), page = r.$("Build the page").first().json;
+  ok(`${start} (form): makes its page`, page.ok && page.good, JSON.stringify(page).slice(0, 300));
+  console.log("     ", page.html.match(/<p>(?:This post used|\d+ seconds)[^<]*/)?.[0]);
+}
+console.log(`\n${good} passed, ${bad} failed`);
+process.exit(bad ? 1 : 0);
