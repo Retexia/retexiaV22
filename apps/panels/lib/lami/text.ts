@@ -9,7 +9,7 @@ const en = {
   },
   hello: {
     title: "Hi, I'm Lami.", line: "I make the posts and videos for your shop. You just say yes.", button: "Sign in with Retexia", note: "Lami is in private testing. Only invited shops can come in.",
-    chat1: "I need a post for this juice blender", chat2: "On it! Give me two minutes.",
+    chat1: "I need a post for this juice blender", chat2: "On it! Give me a few minutes.",
   },
   closed: { title: "We're not open for this account yet.", line: "Lami is in private testing. When your shop is invited, this page opens by itself.", button: "Go to Retexia", other: "Sign in with another account" },
   setup: {
@@ -78,7 +78,7 @@ const si: Text = {
   },
   hello: {
     title: "හායි, මම ලාමි.", line: "ඔයාගේ කඩේට පෝස්ට් සහ වීඩියෝ හදන්නේ මම. ඔයා හා කිව්වම ඇති.", button: "Retexia එකෙන් ඇතුල් වෙන්න", note: "ලාමි තාම පරීක්ෂා කරන ගමන්. ආරාධනා කරපු කඩවලට විතරයි.",
-    chat1: "මේ ජූස් බ්ලෙන්ඩර් එකට පෝස්ට් එකක් ඕන", chat2: "හරි! විනාඩි දෙකක් දෙන්න.",
+    chat1: "මේ ජූස් බ්ලෙන්ඩර් එකට පෝස්ට් එකක් ඕන", chat2: "හරි! විනාඩි කීපයක් දෙන්න.",
   },
   closed: { title: "මේ ගිණුමට තාම විවෘත නැහැ.", line: "ලාමි තාම පරීක්ෂා කරන ගමන්. ඔයාගේ කඩේට ආරාධනා කළාම මේ පිටුව ඉබේම ඇරෙයි.", button: "Retexia එකට යන්න", other: "වෙන ගිණුමකින් ඇතුල් වෙන්න" },
   setup: {

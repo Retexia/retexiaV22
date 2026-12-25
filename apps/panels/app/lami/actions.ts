@@ -2,9 +2,12 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { lamiDb } from "@/lib/lami/db";
+import { todayInSriLanka } from "@/lib/lami/day";
 import { cleanPhoto, saveFile } from "@/lib/lami/files";
+import { LANG_COOKIE } from "@/lib/lami/lang";
 import { ENERGIES, LANGUAGES, MOODS, MOTIONS, MUSIC, SIZES, STYLES } from "@/lib/lami/options";
 import { sendToN8n } from "@/lib/lami/send";
 import { getLami } from "@/lib/lami/session";
@@ -113,7 +116,7 @@ export async function saveLogo(form: FormData): Promise<Done> {
 const productSchema = z.object({ name: line(80).pipe(z.string().min(1, "name")), price: line(20), facts: long(400) });
 
 export async function addProduct(form: FormData): Promise<Done<{ id: string }>> {
-  return safely(async () => {
+  return safely<{ id: string }>(async () => {
     const { shop, mine } = await myShop();
     const v = productSchema.parse({ name: form.get("name") ?? "", price: form.get("price") ?? "", facts: form.get("facts") ?? "" });
     const file = form.get("file");
@@ -205,19 +208,18 @@ export async function makeVideo(input: unknown): Promise<Done<{ post: string }>>
 /* ------------------------------------------------------------------ approval --- */
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const today = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
 
 /** Yes from the owner. Without a day: the next day with nothing planned. */
 export async function approvePost(id: string, day?: string): Promise<Done<{ day: string }>> {
-  return safely(async () => {
+  return safely<{ day: string }>(async () => {
     const { shop, mine } = await myShop();
     const post = z.uuid().parse(id);
     let on = day && DAY.test(day) && !Number.isNaN(Date.parse(day)) ? day : "";
-    if (on && on < today()) on = today();
+    if (on && on < todayInSriLanka()) on = todayInSriLanka();
     if (!on) {
-      const { data } = await mine.from("lami_posts").select("day").gte("day", today()).neq("id", post);
+      const { data } = await mine.from("lami_posts").select("day").gte("day", todayInSriLanka()).neq("id", post);
       const taken = new Set((data ?? []).map((x: { day: string }) => x.day));
-      const d = new Date(`${today()}T00:00:00Z`);
+      const d = new Date(`${todayInSriLanka()}T00:00:00Z`);
       while (taken.has(d.toISOString().slice(0, 10))) d.setUTCDate(d.getUTCDate() + 1);
       on = d.toISOString().slice(0, 10);
     }
@@ -236,6 +238,20 @@ export async function unapprovePost(id: string): Promise<Done> {
     const { shop } = await myShop();
     const { error } = await lamiDb().from("lami_posts").update({ status: "ready", day: null, approved_at: null, updated_at: new Date().toISOString() }).eq("id", z.uuid().parse(id)).eq("shop_id", shop.id).eq("status", "approved");
     if (error) throw error;
+    revalidatePath("/lami", "layout");
+    return { ok: true };
+  });
+}
+
+/* ------------------------------------------------------------------ language --- */
+
+/** Works before sign-in too (cookie); with a shop it is saved on the shop. */
+export async function setLanguage(lang: string): Promise<Done> {
+  return safely(async () => {
+    const v = z.enum(["en", "si"]).parse(lang);
+    (await cookies()).set(LANG_COOKIE, v, { path: "/", maxAge: 31536000, sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
+    const { userId, allowed, shop } = await getLami();
+    if (userId && allowed && shop) await lamiDb().from("lami_shops").update({ ui_language: v }).eq("id", shop.id).eq("owner_id", userId);
     revalidatePath("/lami", "layout");
     return { ok: true };
   });

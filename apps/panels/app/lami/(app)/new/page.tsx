@@ -1,0 +1,21 @@
+import type { Metadata } from "next";
+import { NewPost } from "@/components/lami/new-post";
+import { SIZES } from "@/lib/lami/options";
+import { left, products, requireShop, samples } from "@/lib/lami/session";
+
+export const metadata: Metadata = { title: "New post" };
+
+export default async function NewPage({ searchParams }: { searchParams: Promise<{ product?: string; size?: string }> }) {
+  const { shop, mine } = await requireShop("/new");
+  const [items, month, looks, q] = await Promise.all([products(mine), left(shop.id), samples(), searchParams]);
+  return (
+    <NewPost
+      items={items.map((p) => ({ id: p.id, name: p.name, price: p.price }))}
+      first={items.some((p) => p.id === q.product) ? q.product! : items.length === 1 ? items[0]!.id : ""}
+      size={SIZES.find((s) => s.key === q.size)?.value ?? SIZES[0].value}
+      shop={{ style: shop.style, language: shop.post_language }}
+      left={month.posts.left}
+      samples={Object.keys(looks)}
+    />
+  );
+}
