@@ -51,6 +51,13 @@ export async function proxy(request: NextRequest) {
   // Sign-in hand-off pages and the setup check work without a session and are not per-panel.
   if (OWN_PATHS.test(pathname) || /^\/support\/end\/?$/.test(pathname)) return response;
 
+  // Lami says hello first (its own welcome page, nothing private on it); "Sign in" there starts the hand-off.
+  if (panel === "lami" && !claims?.sub && pathname === "/") {
+    const hello = request.nextUrl.clone();
+    hello.pathname = "/lami/hello";
+    return withSessionCookies(response, NextResponse.rewrite(hello, { request: { headers: request.headers } }));
+  }
+
   // Not signed in here: ask retexia.com (it hands the sign-in over, see app/auth).
   if (!claims?.sub) {
     const start = request.nextUrl.clone();
