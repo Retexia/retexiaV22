@@ -717,6 +717,14 @@ async function storage(req, url, raw, claims) {
     const token = sign({ url: `${bucket}/${name}`, exp: Math.floor(Date.now() / 1000) + Number(body.expiresIn ?? 60) });
     return { status: 200, body: { signedURL: `/object/sign/${bucket}/${encodeURI(name)}?token=${token}` } };
   }
+  // A private file, read directly: the service role reads anything, others only what their policies show.
+  const direct = path.match(/^\/object\/(?:authenticated\/)?(?!sign\/|public\/|list\/)([^/]+)\/(.+)$/);
+  if (direct && req.method === "GET") {
+    const look = (tx) => tx.query(`select 1 from storage.objects where bucket_id = $1 and name = $2`, [direct[1], direct[2]]);
+    const visible = claims.role === "service_role" ? await serial(() => look(db)) : await asRole(claims, req.headers, look);
+    const f = files.get(`${direct[1]}/${direct[2]}`);
+    return visible.rows.length && f ? { status: 200, raw: f.bytes, type: f.type } : { status: 400, body: { statusCode: "404", error: "not_found", message: "Object not found" } };
+  }
   const obj = path.match(/^\/object\/([^/]+)\/(.+)$/);
   if (obj && (req.method === "POST" || req.method === "PUT")) {
     const [bucketId, name] = [obj[1], obj[2]];

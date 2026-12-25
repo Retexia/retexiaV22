@@ -65,7 +65,7 @@ export function NewPost({ items, first, size: size0, shop, left, samples }: { it
               </span>
               <span className="l-tick"><Check size={20} strokeWidth={3} aria-hidden /></span>
               <span className="mt-2 line-clamp-2 block px-2 leading-snug font-semibold">{p.name}</span>
-              {p.price ? <span className="l-note block px-2">Rs {p.price}</span> : null}
+              {p.price ? <span className="l-note block px-2">{fill(t.product.rs, { n: p.price })}</span> : null}
             </label>
           ))}
           <button type="button" className="l-pick grid min-h-[150px] content-center justify-items-center gap-2 !bg-[var(--l-sky)] font-semibold" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>

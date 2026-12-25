@@ -20,6 +20,7 @@ const en = {
     styleSay: "Which look feels like you?", styleSub: "You can change it any time.", finish: "Start with Lami",
   },
   product: {
+    rs: "Rs {n}",
     add: "Add a product", photo: "Photo", photoPick: "Take or choose a photo", name: "Product name", price: "Price (Rs)", facts: "True facts", factsHint: "Size, colour, what it does, delivery price…", factsNote: "I only write what you tell me here. No made-up claims.",
     save: "Save product", remove: "Hide", removed: "Hidden. Your old posts stay.", empty: "No products yet.", photoFirst: "Please add a photo first.",
   },
@@ -89,6 +90,7 @@ const si: Text = {
     styleSay: "ඔයාට ගැළපෙන්නේ මොන පෙනුමද?", styleSub: "ඕන වෙලාවක වෙනස් කරන්න පුළුවන්.", finish: "ලාමි එක්ක පටන් ගමු",
   },
   product: {
+    rs: "රු. {n}",
     add: "බඩුවක් එකතු කරන්න", photo: "ෆොටෝ එක", photoPick: "ෆොටෝ එකක් ගන්න හරි තෝරන්න", name: "බඩුවේ නම", price: "මිල (රු.)", facts: "ඇත්ත විස්තර", factsHint: "සයිස් එක, පාට, වැඩ කරන විදිය, ඩිලිවරි ගාණ…", factsNote: "මෙතන තියෙන දේ විතරයි මම ලියන්නේ. බොරු දාන්නේ නැහැ.",
     save: "බඩුව සේව් කරන්න", remove: "හංගන්න", removed: "හැංගුවා. පරණ පෝස්ට් එහෙමම තියෙනවා.", empty: "තාම බඩු නැහැ.", photoFirst: "මුලින්ම ෆොටෝ එකක් දාන්න.",
   },

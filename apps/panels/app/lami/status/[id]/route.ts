@@ -9,5 +9,6 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if (!allowed || !shop || !/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ step: null }, { status: 404, ...none });
   await sweep(shop.id);
   const job = await lastJob(mine, id);
-  return NextResponse.json({ job: job?.id ?? null, kind: job?.kind ?? null, step: job?.step ?? null }, none);
+  if (!job) return NextResponse.json({ step: null }, { status: 404, ...none });
+  return NextResponse.json({ job: job.id, kind: job.kind, step: job.step }, none);
 }

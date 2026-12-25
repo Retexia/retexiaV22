@@ -92,12 +92,12 @@ export function Result({ post, failed, redos, children }: { post: P; failed: { k
         <div className="max-md:hidden"><Talk /></div>
         {failed ? <p className="l-problem">{failed.kind === "video" ? `${t.result.videoFailed} ${problemText(t, failed.problem)}` : t.result.failedKeep} {t.result.free}</p> : null}
         {!post.sure && !approved ? (
-          <div className="rounded-3xl bg-[#fbebc8] p-5 text-[#5c3c00]">
+          <div className="rounded-[24px] bg-[#fbebc8] p-5 text-[#5c3c00]">
             <p className="font-semibold">{t.result.notSure}</p>
             {words.length ? <p className="mt-1">{t.result.notSureWords} <strong>{words.join(", ")}</strong></p> : null}
           </div>
         ) : null}
-        {post.video && !post.videoSure ? <p className="rounded-3xl bg-[#fbebc8] p-5 text-[#5c3c00]">{t.result.videoNotSure}</p> : null}
+        {post.video && !post.videoSure ? <p className="rounded-[24px] bg-[#fbebc8] p-5 text-[#5c3c00]">{t.result.videoNotSure}</p> : null}
         {problem ? <p className="l-problem" role="alert">{problem}</p> : null}
         {approved ? (
           <div className="l-card grid gap-4">

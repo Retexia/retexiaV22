@@ -46,7 +46,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
             const first = mineToday[0];
             const label = <span className="absolute top-1 left-1 z-10 grid h-6 min-w-6 place-items-center rounded-full px-1 text-[13px] font-semibold tabular-nums md:top-1.5 md:left-1.5" style={day === today ? { background: "var(--l-blue)", color: "#fff" } : first ? { background: "#fff" } : { color: "var(--l-soft)" }}>{i + 1}</span>;
             return (
-              <li key={day} className="relative overflow-hidden rounded-xl md:rounded-2xl" style={{ aspectRatio: "4 / 5", background: "var(--l-mist)", gridColumnStart: i === 0 ? lead + 1 : undefined }} aria-current={day === today ? "date" : undefined}>
+              <li key={day} className="relative overflow-hidden rounded-[12px] md:rounded-[16px]" style={{ aspectRatio: "4 / 5", background: "var(--l-mist)", gridColumnStart: i === 0 ? lead + 1 : undefined }} aria-current={day === today ? "date" : undefined}>
                 {label}
                 {first ? (
                   <Link href={`/posts/${first.id}`} aria-label={`${i + 1} ${t.month[m]}: ${first.product_name}`} className="block h-full">
@@ -64,9 +64,9 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
         <ul className="grid gap-2.5 sm:grid-cols-2">
           {list.map((p) => (
             <li key={p.id}>
-              <Link href={`/posts/${p.id}`} className="flex items-center gap-4 rounded-3xl bg-white p-2.5 hover:bg-[var(--l-sky)]">
+              <Link href={`/posts/${p.id}`} className="flex items-center gap-4 rounded-[24px] bg-white p-2.5 hover:bg-[var(--l-sky)]">
                 {/* eslint-disable-next-line @next/next/no-img-element -- private picture from our own /media route */}
-                <img src={pic(p, 160)} alt="" loading="lazy" className="size-16 flex-none rounded-2xl object-cover object-top" />
+                <img src={pic(p, 160)} alt="" loading="lazy" className="size-16 flex-none rounded-[16px] object-cover object-top" />
                 <span className="min-w-0"><span className="block truncate font-semibold">{p.product_name}</span><span className="l-note">{p.day === today ? t.calendar.today : `${t.month[m]} ${Number(p.day!.slice(8))}`}</span></span>
               </Link>
             </li>

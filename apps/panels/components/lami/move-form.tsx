@@ -46,7 +46,7 @@ export function MoveForm({ post, name, picture, left }: { post: string; name: st
       <div className="grid min-w-0 gap-6">
         <div className="flex items-end gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element -- private picture from our own /media route */}
-          <img src={picture} alt="" className="w-[76px] flex-none rounded-2xl md:hidden" style={{ aspectRatio: "9 / 16", objectFit: "cover" }} />
+          <img src={picture} alt="" className="w-[76px] flex-none rounded-[16px] md:hidden" style={{ aspectRatio: "9 / 16", objectFit: "cover" }} />
           <Say title={t.move.say} size={44}>{t.move.sub}</Say>
         </div>
         <fieldset>
@@ -55,7 +55,7 @@ export function MoveForm({ post, name, picture, left }: { post: string; name: st
             {MOTIONS.map((m) => (
               <label key={m.value} className="l-pick">
                 <input className="l-hide" type="radio" name="motion" value={m.value} checked={motion === m.value} onChange={() => setMotion(m.value)} />
-                <span className={`l-stage block m-${m.key}`} aria-hidden="true"><i hidden={!["shapes", "splash"].includes(m.key)} /><i hidden={!["shapes", "splash"].includes(m.key)} /><i hidden={!["shapes", "splash"].includes(m.key)} /><b /></span>
+                <span className={`l-stage block m-${m.key}`} aria-hidden="true"><i hidden={!["shapes", "splash"].includes(m.key)} /><i hidden={!["shapes", "splash"].includes(m.key)} /><i hidden={!["shapes", "splash"].includes(m.key)} /><b style={{ backgroundImage: `url("${picture.replace("w=800", "w=160")}")` }} /></span>
                 <span className="l-tick"><Check size={20} strokeWidth={3} aria-hidden /></span>
                 <span className="mt-2 block px-2 leading-snug font-semibold">{t.motion[m.key]}</span>
               </label>

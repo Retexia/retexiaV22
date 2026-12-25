@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { hideProduct, saveSettings } from "@/app/lami/actions";
 import type { Shop } from "@/lib/lami/db";
 import { LANGUAGES } from "@/lib/lami/options";
-import { problemText } from "@/lib/lami/text";
+import { fill, problemText } from "@/lib/lami/text";
 import { Say } from "./face";
 import { Chips, StyleCards } from "./fields";
 import { useText } from "./lang";
@@ -22,7 +22,7 @@ export function SettingsForm({ shop, items, samples, signOut }: { shop: Shop; it
   const [saved, setSaved] = useState(pick(shop));
   const [v, setV] = useState(saved);
   const [problem, setProblem] = useState("");
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState<"" | "saved" | "removed">("");
   const [adding, setAdding] = useState(false);
   const [busy, begin] = useTransition();
   const set = (k: keyof typeof v) => (value: string) => { setNote(""); setV((x) => ({ ...x, [k]: value })); };
@@ -36,7 +36,7 @@ export function SettingsForm({ shop, items, samples, signOut }: { shop: Shop; it
         const r = await saveSettings(v);
         if (!r.ok) return setProblem(problemText(t, r.problem));
         setSaved(v);
-        setNote(t.common.saved);
+        setNote("saved");
         router.refresh();
       } catch {
         setProblem(t.common.offline);
@@ -75,11 +75,11 @@ export function SettingsForm({ shop, items, samples, signOut }: { shop: Shop; it
         {items.length ? (
           <ul className="grid gap-2 sm:grid-cols-2">
             {items.map((p) => (
-              <li key={p.id} className="flex items-center gap-3 rounded-2xl bg-[var(--l-mist)] p-2">
+              <li key={p.id} className="flex items-center gap-3 rounded-[16px] bg-[var(--l-mist)] p-2">
                 {/* eslint-disable-next-line @next/next/no-img-element -- private picture from our own /media route */}
-                <img src={`/media/product/${p.id}?w=160`} alt="" loading="lazy" className="size-14 flex-none rounded-xl bg-white object-contain" />
-                <span className="min-w-0 flex-1"><span className="line-clamp-2 leading-snug font-semibold">{p.name}</span>{p.price ? <span className="l-note">Rs {p.price}</span> : null}</span>
-                <button type="button" className="l-link px-3" disabled={busy} aria-label={`${t.product.remove}: ${p.name}`} onClick={() => begin(async () => { try { const r = await hideProduct(p.id); if (r.ok) setNote(t.product.removed); else setProblem(problemText(t, r.problem)); } catch { setProblem(t.common.offline); } })}>{t.product.remove}</button>
+                <img src={`/media/product/${p.id}?w=160`} alt="" loading="lazy" className="size-14 flex-none rounded-[12px] bg-white object-contain" />
+                <span className="min-w-0 flex-1"><span className="line-clamp-2 leading-snug font-semibold">{p.name}</span>{p.price ? <span className="l-note">{fill(t.product.rs, { n: p.price })}</span> : null}</span>
+                <button type="button" className="l-link px-3" disabled={busy} aria-label={`${t.product.remove}: ${p.name}`} onClick={() => begin(async () => { try { const r = await hideProduct(p.id); if (r.ok) setNote("removed"); else setProblem(problemText(t, r.problem)); } catch { setProblem(t.common.offline); } })}>{t.product.remove}</button>
               </li>
             ))}
           </ul>
@@ -88,7 +88,7 @@ export function SettingsForm({ shop, items, samples, signOut }: { shop: Shop; it
       </section>
       <section className="l-card grid gap-2"><h2 className="l-h2">{t.settings.connect}</h2><p className="l-tag w-fit">{t.common.waitingMeta}</p><p className="text-[var(--l-soft)]">{t.settings.connectNote}</p></section>
       {problem ? <p className="l-problem" role="alert">{problem}</p> : null}
-      <p role="status" className="text-center font-semibold empty:hidden lg:text-start">{note}</p>
+      <p role="status" className="text-center font-semibold empty:hidden lg:text-start">{note === "saved" ? t.common.saved : note ? t.product.removed : null}</p>
       {changed ? <div className="l-dock"><button form="lami-settings" className="l-main" disabled={busy}>{t.settings.save}</button></div> : null}
       <a href={signOut} className="l-link max-lg:mx-auto">{t.common.signOut}</a>
     </div>

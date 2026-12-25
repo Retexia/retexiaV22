@@ -10,7 +10,7 @@ export default async function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="l-shell">
       <header className="l-side max-lg:flex max-lg:items-center max-lg:justify-between max-lg:px-4 max-lg:pt-3">
-        <Link href="/" className="flex w-fit items-center gap-2.5 rounded-2xl">
+        <Link href="/" className="flex w-fit items-center gap-2.5 rounded-[16px]">
           <Face size={38} />
           <span className="leading-tight">
             <span className="block text-[21px] font-semibold [font-family:var(--l-head)]">Lami</span>

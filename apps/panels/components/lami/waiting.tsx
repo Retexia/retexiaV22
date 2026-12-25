@@ -64,7 +64,7 @@ export function Waiting({ post, job, kind, step: first, since, you, ratio, pictu
         </div>
         <ol className="grid grid-cols-3 gap-2">
           {names.map((name, i) => (
-            <li key={name} aria-current={i === at ? "step" : undefined} className="grid justify-items-center gap-2 rounded-3xl px-1 py-3 text-center text-[15px] font-semibold" style={i <= at ? { background: "#fff" } : { color: "var(--l-soft)" }}>
+            <li key={name} aria-current={i === at ? "step" : undefined} className="grid justify-items-center gap-2 rounded-[24px] px-1 py-3 text-center text-[15px] font-semibold" style={i <= at ? { background: "#fff" } : { color: "var(--l-soft)" }}>
               <span className="grid size-9 place-items-center rounded-full" style={{ background: i < at ? "var(--l-ink)" : i === at ? "var(--l-blue)" : "var(--l-sky)", color: i <= at ? "#fff" : "var(--l-soft)" }}>
                 {i < at ? <Check size={20} strokeWidth={3} aria-hidden /> : i + 1}
               </span>

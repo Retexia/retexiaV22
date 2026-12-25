@@ -20,11 +20,13 @@
   min-height: 100dvh;
   -webkit-tap-highlight-color: transparent;
 }
-.lami :where(h1, h2, h3, legend) { font-family: var(--l-head); letter-spacing: -0.02em; text-wrap: balance; }
+.lami :where(h1, h2, h3, legend) { font-family: var(--l-head); letter-spacing: -0.01em; text-wrap: balance; }
 .lami[lang="si"] { line-height: 1.65; }
 .lami[lang="si"] :where(h1, h2, h3, legend) { letter-spacing: 0; }
 .lami :where(button, a, input, textarea, select, label):focus-visible,
 .lami label:has(input:focus-visible) { outline: 3px solid var(--l-blue); outline-offset: 3px; }
+/* A long row inside a card scrolls by itself; it must never make the page wider than the phone. */
+.lami :where(fieldset, section, form, .grid > *) { min-width: 0; }
 .lami input[type="radio"].l-hide, .lami input[type="file"].l-hide { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 
 /* ------------------------------------------------------------- the talk --- */
@@ -109,9 +111,9 @@ textarea.l-input { min-height: 108px; resize: vertical; }
 @keyframes l-shine { to { transform: translateX(100%); } }
 
 /* ------------------------------------------------------ the move cards --- */
-.l-stage { position: relative; height: 74px; border-radius: 18px; overflow: hidden; background: var(--l-sky); }
-.l-stage b { position: absolute; left: 50%; top: 50%; width: 26px; height: 34px; margin: -17px 0 0 -13px; border-radius: 8px; background: var(--l-blue); animation: 2.4s cubic-bezier(0.5, 0, 0.2, 1) infinite; }
-.l-stage i { position: absolute; width: 14px; height: 14px; background: var(--l-ink); }
+.l-stage { position: relative; height: 112px; perspective: 300px; border-radius: 18px; overflow: hidden; background: var(--l-sky); }
+.l-stage b { position: absolute; left: 50%; top: 50%; width: 46px; height: 82px; margin: -41px 0 0 -23px; border-radius: 8px; background: var(--l-blue) center / cover; animation-duration: 2.4s; animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); animation-iteration-count: infinite; }
+.l-stage i { position: absolute; width: 18px; height: 18px; background: var(--l-ink); }
 .m-surprise b { animation-name: m-surprise; } @keyframes m-surprise { 0%, 100% { transform: none; } 25% { transform: rotate(-14deg) scale(1.15); } 50% { transform: rotate(14deg) scale(0.85); } 75% { transform: translateY(-9px); } }
 .m-mix b { animation-name: m-mix; } @keyframes m-mix { 0% { transform: scale(3) rotate(-30deg); } 30% { transform: rotateY(180deg); } 60% { transform: rotateY(360deg) scale(0.8); } 75%, 100% { transform: rotateY(360deg); } }
 .m-shapes b { animation-name: m-pop; } .m-shapes i { animation: m-fly 2.4s infinite; } .m-shapes i:nth-of-type(1) { left: 6%; top: 14%; border-radius: 99px; } .m-shapes i:nth-of-type(2) { right: 8%; top: 20%; animation-delay: 0.15s; } .m-shapes i:nth-of-type(3) { left: 22%; bottom: 8%; border-radius: 99px 99px 0 0; animation-delay: 0.3s; }
@@ -120,7 +122,7 @@ textarea.l-input { min-height: 108px; resize: vertical; }
 @keyframes m-splash { 0%, 15% { transform: scale(0); } 45% { transform: translate(var(--x), -34px) scale(1.2); } 80%, 100% { transform: translate(var(--x), 40px) scale(0.6); } }
 .m-burst b { animation-name: m-burst; } @keyframes m-burst { 0% { transform: scale(0); } 25% { transform: scale(2.4); } 45%, 100% { transform: none; } }
 .m-zoom b { animation-name: m-zoom; } @keyframes m-zoom { 0% { transform: scale(6); } 55%, 100% { transform: scale(0.8); } }
-.m-drop b { animation-name: m-drop; } @keyframes m-drop { 0% { transform: translateY(-70px); } 40% { transform: none; } 48% { transform: scaleY(0.75) translateY(6px); } 60%, 100% { transform: none; } }
+.m-drop b { animation-name: m-drop; } @keyframes m-drop { 0% { transform: translateY(-110px); } 40% { transform: none; } 48% { transform: scaleY(0.75) translateY(6px); } 60%, 100% { transform: none; } }
 .m-cut b { animation-name: m-cut; } @keyframes m-cut { 0%, 25% { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); } 55%, 100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } }
 .m-fly b { animation-name: m-through; } @keyframes m-through { 0% { transform: scale(0.1); opacity: 0; } 50%, 70% { transform: none; opacity: 1; } 100% { transform: scale(7); opacity: 0; } }
 .m-spin b { animation-name: m-spin; animation-timing-function: linear; } @keyframes m-spin { to { transform: rotateY(360deg); } }
@@ -153,9 +155,11 @@ textarea.l-input { min-height: 108px; resize: vertical; }
 .lami-in ~ footer, .lami ~ footer { background: var(--rx-surface); }
 
 /* one button that stays in reach on phones */
-.l-dock { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 20; padding: 10px 0 6px; }
-.l-dock.bare { bottom: env(safe-area-inset-bottom); }
-@media (width >= 64rem) { .l-dock { position: static; max-width: 420px; } }
+.l-dock { position: sticky; bottom: 0; z-index: 20; margin: 0 -16px; padding: 22px 16px calc(92px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--l-mist) calc(100% - 34px), transparent); }
+.l-dock + * { margin-top: -84px; margin-bottom: 64px; }
+.l-dock.bare { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+.l-dock.bare + * { margin-block: 0; }
+@media (width >= 64rem) { .l-dock, .l-dock.bare { position: static; max-width: 420px; margin: 0; padding: 0; background: none; } .l-dock + * { margin-block: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .lami *, .lami *::before, .lami *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

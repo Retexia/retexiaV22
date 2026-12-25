@@ -14,7 +14,7 @@ export function LogoForm({ has, version }: { has: boolean; version: string }) {
   return (
     <div className="grid gap-3">
       <div className="flex items-center gap-5">
-        <span className="grid size-28 flex-none place-items-center overflow-hidden rounded-3xl bg-[var(--l-mist)] p-3">
+        <span className="grid size-28 flex-none place-items-center overflow-hidden rounded-[24px] bg-[var(--l-mist)] p-3">
           {has ? (
             // eslint-disable-next-line @next/next/no-img-element -- private picture from our own /media route
             <img src={`/media/logo/me?w=400&v=${version}`} alt={t.settings.logo} className="max-h-full max-w-full object-contain" />
