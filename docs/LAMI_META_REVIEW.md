@@ -8,12 +8,13 @@ Status on 25 December 2026: business verification of RETEXIA (PVT) LTD is **In r
 |---|---|---|
 | 1 | You | Turn on two-factor for the second person in the Retexia portfolio (1 of 2 is still missing). |
 | 2 | Meta | Business verification (in review). |
-| 3 | You | Tech Provider access verification (App Dashboard → the Retexia app). Needed because Lami works with other shops' Pages. |
-| 4 | Claude | Connect Facebook and Instagram in Lami, publish an approved post on its day, and an alert the same day if publishing fails. |
-| 5 | You | Say yes to adding the testers, and connect our own test Page. |
-| 6 | Claude + you | One screen recording for each permission, on our own Page. You sign in; Claude prepares the script and the test login. |
-| 7 | You | Send App Review, then switch the app to Live. |
-| 8 | Both | Open one published post in a private window: everybody must be able to see it. |
+| 3 | Claude | Connect Facebook and Instagram in Lami, publish an approved post on its day, and an alert the same day if publishing fails. |
+| 4 | You | Say yes to adding the testers, and connect our own test Page. |
+| 5 | Claude + you | One screen recording for each permission, on our own Page. You sign in; Claude prepares the script and the test login. |
+| 6 | You | Send App Review, then switch the app to Live. |
+| 7 | Both | Open one published post in a private window: everybody must be able to see it. |
+
+Meta ended the separate "access verification" step on 9 October 2026 (checked 25 December 2026), so it isn't in this list. WhatsApp has its own Tech Provider sign-up; Lami doesn't need it for posts.
 
 ## What Lami asks for
 
