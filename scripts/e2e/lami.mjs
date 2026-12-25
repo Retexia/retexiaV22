@@ -61,7 +61,8 @@ let entry = null;
 const hook = createServer(async (req, res) => {
   if (req.method === "GET") { // practice mode: sign in as the practice shop (cookies don't care about the port)
     if (!entry || !String(req.headers.host).startsWith("lami.localhost")) return void res.writeHead(404).end();
-    return void res.writeHead(302, { "set-cookie": entry.cookies.map((c) => `${c.name}=${c.value}; Path=/; SameSite=Lax`), location: `${APP}/` }).end();
+    const who = /\?new$/.test(req.url) ? ben : entry; // /enter?new = somebody without a shop yet (the setup pages)
+    return void res.writeHead(302, { "set-cookie": who.cookies.map((c) => `${c.name}=${c.value}; Path=/; SameSite=Lax`), location: `${APP}/` }).end();
   }
   let body = ""; for await (const c of req) body += c;
   const { job } = JSON.parse(body || "{}");
@@ -108,7 +109,7 @@ if (process.env.PLAY) {
     await sql("insert into public.lami_products (id, shop_id, name, price, facts, photo_path) values ($1, $2, $3, $4, $5, $6)", [id, shop.id, x.name, x.price, x.facts ?? "", await put(`${shop.id}/products/${id}.jpg`, x.photo, "image/jpeg")]);
     if (!x.picture) continue;
     const picture = await put(`${shop.id}/${post}/${randomUUID()}.jpg`, x.picture, "image/jpeg"), video = x.video ? await put(`${shop.id}/${post}/${randomUUID()}.mp4`, x.video, "video/mp4") : null;
-    await sql("insert into public.lami_posts (id, shop_id, product_id, product_name, status, size, style, picture_path, headline, caption, sure, video_path, video_sure, day, approved_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true, $11, true, $12, case when $5 = 'approved' then now() end)", [post, shop.id, id, x.name, x.day ? "approved" : "ready", x.size, x.style, picture, x.headline ?? "", x.caption ?? "", video, x.day ?? null]);
+    await sql("insert into public.lami_posts (id, shop_id, product_id, product_name, status, size, style, picture_path, headline, caption, sure, video_path, video_sure, day, approved_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $13, $11, true, $12, case when $5 = 'approved' then now() end)", [post, shop.id, id, x.name, x.day ? "approved" : "ready", x.size, x.style, picture, x.headline ?? "", x.caption ?? "", video, x.day ?? null, x.sure ?? true]);
     await sql("insert into public.lami_jobs (shop_id, post_id, kind, click, step, request, finished_at) values ($1, $2, 'post', gen_random_uuid(), 'done', $3, now())", [shop.id, post, JSON.stringify({ wish: "", style: x.style, mood: "Casual and funny", language: "Sinhala", headline: "", buyers: "", size: x.size })]);
     if (x.sample) await sql("insert into public.lami_settings (key, value) values ('samples', $1) on conflict (key) do update set value = lami_settings.value || excluded.value", [JSON.stringify({ [x.style]: picture })]);
   }
