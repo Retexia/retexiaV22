@@ -47,7 +47,7 @@ if (process.env.BUILD !== "0") {
   if (code) { console.log(k.log().slice(-3000)); process.exit(1); }
 }
 const db = run("node", ["scripts/e2e/mock-supabase.mjs"], { cwd: ROOT });
-const app = run("npx", ["next", "start", "-p", String(PORT)], { cwd: join(ROOT, "apps/panels"), env });
+const app = run("npx", ["next", "start", "-p", String(PORT), "-H", "localhost"], { cwd: join(ROOT, "apps/panels"), env });
 await until("practice database", async () => (await fetch(`${DB}/auth/v1/settings`)).ok, 90_000).catch((e) => { console.log(db.log().slice(-2000)); throw e; });
 await until("app", async () => (await fetch(`http://localhost:${PORT}/robots.txt`)).ok).catch((e) => { console.log(app.log().slice(-2000)); throw e; });
 
@@ -81,7 +81,7 @@ const hook = createServer(async (req, res) => {
   if (up.error) console.log("upload:", up.error.message);
   await root.rpc("lami_finish", { p_job: job, p_result: { ok: true, path, good: how !== "unsure", wrong: how === "unsure" ? ["පටිගත", "ශ්‍රී"] : [], headline: "ඔයා කියන එකම කියවනවා!", caption: LONG_CAPTION, tries: 1, credits: 6, cost_lkr: 10, notes: [], memory: { headline: "x" } } });
 });
-await new Promise((r) => hook.listen(N8N, r));
+await new Promise((r) => hook.listen(N8N, "127.0.0.1", r));
 
 /* ---------------------------------------------------------------- people --- */
 const PASS = "e2e-Password-2026";
@@ -95,7 +95,7 @@ const person = async (email, name, listed) => {
   await new Promise((r) => setTimeout(r, 50));
   return { id: u.id, client, cookies: [...jar].map(([n, value]) => ({ name: n, value, url: APP })) };
 };
-await sql("insert into public.lami_settings (key, value) values ('webhooks', $1) on conflict (key) do update set value = excluded.value", [JSON.stringify({ post: `http://localhost:${N8N}/post`, video: `http://localhost:${N8N}/video` })]);
+await sql("insert into public.lami_settings (key, value) values ('webhooks', $1) on conflict (key) do update set value = excluded.value", [JSON.stringify({ post: `http://127.0.0.1:${N8N}/post`, video: `http://127.0.0.1:${N8N}/video` })]);
 const [ann, ben, guest] = [await person("ann@lami.test", "Ann", true), await person("ben@lami.test", "Ben", true), await person("guest@lami.test", "Guest", false)];
 
 if (process.env.PLAY) {
@@ -119,7 +119,7 @@ if (process.env.PLAY) {
 }
 
 const browser = await chromium.launch({ channel: "chromium" });
-const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, DESK = { viewport: { width: 1360, height: 860 }, deviceScaleFactor: 1 };
+const PHONE = { viewport: { width: Number(process.env.WIDTH ?? 390), height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, DESK = { viewport: { width: 1360, height: 860 }, deviceScaleFactor: 1 };
 const errors = [];
 const open = async (who, size) => {
   const c = await browser.newContext({ ...size, permissions: ["clipboard-read", "clipboard-write"] });
@@ -382,7 +382,7 @@ try {
   await b2.context().setOffline(true); await b2.getByRole("button", { name: "Add a product" }).click(); await b2.getByLabel("Product name").fill("Pen"); await b2.locator("input[type=file]").setInputFiles(photo()); await press(b2, "Save product"); await b2.getByText("No internet just now").waitFor(); check("no internet: a clear message", true); await b2.context().setOffline(false);
   const html = await (await b2.request.get(`${APP}/new`)).text();
   const scripts = await b2.evaluate(async () => (await Promise.all([...document.scripts].filter((x) => x.src).map((x) => fetch(x.src).then((r) => r.text())))).join("\n"));
-  check("no secret key, n8n address or file path in the pages", ![env.SUPABASE_SERVICE_ROLE_KEY, `localhost:${N8N}`, "SERVICE_ROLE"].some((x) => (html + scripts).includes(x)) && !/lami-files/.test(html + scripts));
+  check("no secret key, n8n address or file path in the pages", ![env.SUPABASE_SERVICE_ROLE_KEY, `:${N8N}/`, "SERVICE_ROLE"].some((x) => (html + scripts).includes(x)) && !/lami-files/.test(html + scripts));
 
   await go(d, `/posts/${post}`); await d.keyboard.press("Tab"); check("the keyboard can reach the page", await d.evaluate(() => document.activeElement !== document.body));
 } catch (e) {
