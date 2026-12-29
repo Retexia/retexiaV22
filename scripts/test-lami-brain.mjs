@@ -42,6 +42,10 @@ ok(!G.healthAsked("facebook", brain, products, "joint pain oil price?") && !G.he
 ok(!G.healthAsked("whatsapp", { ...brain, health_block: false }, products, "joint pain oil"), "the owner's setting can turn it off");
 for (const l of ["si", "sg", "en", "ta"]) ok(G.healthReply(l, shop).includes("077 000 0001") && !/2,?500|oil|pain/i.test(G.healthReply(l, shop)), `the ${l} answer has the phone number and sells nothing`);
 const wa = P.replyPrompt({ shop, brain, products, faqs, offers: [], channel: "whatsapp", chat: [{ who: "customer", text: "hi" }], customer: { name: "", phone: "", address: "" }, memo: "", product_id: null });
+const inWords = (...said) => JSON.parse(P.replyPrompt({ shop, brain, products, faqs, offers: [], channel: "whatsapp", chat: said.map(([who, text]) => ({ who, text })), customer: { name: "", phone: "", address: "" }, memo: "", product_id: null }).user).ANSWER_IN;
+ok(inWords(["customer", "Dancing cactus toy keeyada?"]).startsWith("Singlish"), "a Singlish question gets a Singlish answer");
+ok(inWords(["customer", "මේක කීයද?"], ["lami", "Rs 1,700 යි"], ["customer", "I want 2. Name Nimal, 12 Temple Road, Kandy"]).startsWith("simple English"), "the customer changes to English: so does Lami");
+ok(inWords(["customer", "මේක කීයද?"], ["lami", "Rs 1,700 යි"], ["customer", "ok"], ["customer", "0771234567"]).startsWith("Sinhala"), "a phone number or ok doesn't change the language");
 ok(!JSON.parse(wa.user).PRODUCTS.some((p) => p.id === C) && JSON.parse(wa.user).PHONE_ONLY_PRODUCTS[0] === "Joint pain oil", "the AI never gets the oil's price or facts on WhatsApp");
 
 console.log("Hand over and orders");

@@ -24,7 +24,7 @@ export function hasWord(text: string, word: string) {
   return t.includes(w);
 }
 
-const SINGLISH = /\b(kiyada|keeyada|kiyda|ganan|mila|mage|mata|oya|oyata|eka|ekak|meka|ona|oney|puluwan|puluwanda|thiyenawa|thiyenawada|tiyenawada|tiyenawa|nadda|naha|nehe|ewanna|evanna|kohomada|karanna|karanawada|danna|dennam|wadda|hari|ada|heta|dawas|gedarata|salli|ganna|balanna|ayye|akke|machan|malli|nangi)\b/i;
+const SINGLISH = /\b(kiyada|keeyada|kiyda|ganan|mila|mage|mata|oya|oyata|eka|ekak|meka|ona|oney|puluwan|puluwanda|thiyenawa|thiyenawada|tiyenawada|tiyenawa|nadda|naha|nehe|ewanna|evanna|kohomada|karanna|karanawada|danna|dennam|wadda|hari|ada|heta|dawas|gedarata|salli|ganna|balanna|ayye|akke|machan|malli|nangi|kiyak|keeyak|keeyakda|kiyannako|kiyanna|ewannako|evannako|ewanawada|tiyeda|thiyeda|tiyenwda|kawada|kawadda|mokakda|mokada|monawada|kohenda|koheda|gannawa|ganne|gannam|nane|epa|mewa|eke|wage|lokuda|podi|baduwa|badu|ikmanata|ekada|wenne|wenawada|awe|aawe|kadila|kedila)\b/i;
 export function langOf(text: string): ChatLang {
   if (/\p{Script=Sinhala}/u.test(text)) return "si";
   if (/\p{Script=Tamil}/u.test(text)) return "ta";

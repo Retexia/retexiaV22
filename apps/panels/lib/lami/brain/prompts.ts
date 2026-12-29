@@ -1,6 +1,6 @@
 /** What Lami is told before he thinks. Pure text building; the answers are read in read.ts and checked in guard.ts. */
-import { isHealth } from "./guard";
-import type { Brain, BrainProduct, BrainShop, Channel, Faq, Line, Topic } from "./types";
+import { isHealth, langOf } from "./guard";
+import type { Brain, BrainProduct, BrainShop, Channel, ChatLang, Faq, Line, Topic } from "./types";
 
 export type Ask = { system: string; user: string; effort: "low" | "high" };
 const cut = (s: string | null | undefined, n: number) => (s ?? "").replace(/[ \t]+/g, " ").trim().slice(0, n);
@@ -13,8 +13,21 @@ const TONE: Record<Brain["tone"], string> = {
 };
 
 const LANGUAGE = `LANGUAGE
-- Answer in the customer's own language and script. Sinhala script: natural spoken Sinhala (ඔයා, පුළුවන්, ඕන, නෑ, එවන්නම්), never formal written Sinhala, never a word-for-word translation. Singlish (Sinhala in English letters): Singlish (ow, puluwan, ona, ewannam, thiyenawa). Tamil: simple spoken Tamil. English: simple English.
+- Write every reply in the language and letters given in ANSWER_IN, even when your earlier messages in CHAT used another one. Sinhala script: natural spoken Sinhala (ඔයා, පුළුවන්, ඕන, නෑ, එවන්නම්), never formal written Sinhala, never a word-for-word translation. Singlish (Sinhala in English letters): Singlish (ow, puluwan, ona, ewannam, thiyenawa). Tamil: simple spoken Tamil. English: simple English.
 - Everyday English words inside Sinhala are normal: order, delivery, call, size, colour, cash on delivery. Never mix two scripts inside one word.`;
+
+/** The code decides the language, so the AI can't drift into Sinhala letters when the customer writes in English ones. */
+const ANSWER_IN: Record<ChatLang, string> = {
+  si: "Sinhala, in Sinhala letters, the way people talk",
+  sg: "Singlish: Sinhala words written ONLY in English letters, like the customer. Example: 'Eka Rs 1,700 yi. Kandy walata ewannam 😊'. Not one Sinhala letter",
+  en: "simple English. Not one Sinhala letter",
+  ta: "simple spoken Tamil",
+};
+/** "ok" or a phone number says nothing about the language: then the customer's message before it decides. */
+export function chatLang(chat: Line[]): ChatLang {
+  const said = chat.filter((l) => l.who === "customer").map((l) => l.text).reverse();
+  return langOf(said.find((t) => /[\u0D80-\u0DFF\u0B80-\u0BFF]/.test(t) || (t.match(/\p{L}{2,}/gu) ?? []).length > 1) ?? said[0] ?? "");
+}
 
 const HONEST = `FACTS
 - Use only SHOP, PRODUCTS, OFFERS and TAUGHT. Never invent a price, discount, stock, colour, size, gift, delivery time, branch, link or phone number.
@@ -49,7 +62,7 @@ export function replyPrompt(x: { shop: BrainShop; brain: Brain; products: BrainP
     x.channel === "whatsapp" ? "PHONE_ONLY_PRODUCTS are never described or sold here. If they ask about one, only say the shop will tell them by phone and give the shop's number." : "",
     `Answer with only this JSON:\n{"reply": "text, or empty when nothing needs saying", "intent": "question|price|order|delivery|complaint|greeting|thanks|not_interested|other", "product_id": "id from PRODUCTS or null", "heat": 0-100 how close they are to buying, "needs_you": true|false, "why": "human|no_answer|", "lang": "si|sg|en|ta", "memo": "max 25 English words about this customer so far", "order": null or {"ready": false, "product_id": "id or null", "qty": 1, "name": "", "phone": "", "address": ""}}`,
   ].filter(Boolean).join("\n\n");
-  const user = JSON.stringify({ ...shopFacts(x.shop, b, x.products, x.faqs, x.offers, x.channel), CUSTOMER: { name: x.customer.name || undefined, phone: x.customer.phone || undefined, address: x.customer.address || undefined }, SO_FAR: x.memo || undefined, TALKING_ABOUT: x.product_id || undefined, CHAT: x.chat.slice(-16).map((l) => ({ [l.who]: cut(l.text, 700) })) });
+  const user = JSON.stringify({ ...shopFacts(x.shop, b, x.products, x.faqs, x.offers, x.channel), CUSTOMER: { name: x.customer.name || undefined, phone: x.customer.phone || undefined, address: x.customer.address || undefined }, SO_FAR: x.memo || undefined, TALKING_ABOUT: x.product_id || undefined, CHAT: x.chat.slice(-16).map((l) => ({ [l.who]: cut(l.text, 700) })), ANSWER_IN: ANSWER_IN[chatLang(x.chat)] });
   return { system, user, effort: "low" };
 }
 
@@ -63,7 +76,7 @@ export function commentPrompt(x: { shop: BrainShop; brain: Brain; products: Brai
     `MOOD\n- good: kind words. question: asks or wants to buy. neutral: tags a friend, a sticker, one word. bad: unhappy, says something is wrong. spam: ads, other shops, scams, bad language, hate.\n- hide true only for spam, scams, bad language or hate. NEVER hide an honest complaint: set needs_you true and write one kind, calm reply that asks them to message the shop.\n- neutral needs no reply (empty).`,
     'Answer with only this JSON:\n{"mood": "good|question|neutral|bad|spam", "hide": false, "reply": "", "private_text": "", "needs_you": false, "reason": "a few English words"}',
   ].join("\n\n");
-  return { system, user: JSON.stringify({ ...shopFacts(x.shop, x.brain, x.products, x.faqs, x.offers), POST: cut(x.post, 600) || undefined, COMMENT: { from: x.author || undefined, text: cut(x.text, 1000) } }), effort: "low" };
+  return { system, user: JSON.stringify({ ...shopFacts(x.shop, x.brain, x.products, x.faqs, x.offers), POST: cut(x.post, 600) || undefined, COMMENT: { from: x.author || undefined, text: cut(x.text, 1000) }, ANSWER_IN: ANSWER_IN[langOf(x.text)] }), effort: "low" };
 }
 
 export type Occasion = { day: string; name: string };
