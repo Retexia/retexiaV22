@@ -31,6 +31,16 @@ export function langOf(text: string): ChatLang {
   return SINGLISH.test(text) ? "sg" : "en";
 }
 
+/** A Singlish answer keeps to English letters: the small Sinhala endings that slip in after a number or an English word are written out. */
+const ENDINGS: [string, string][] = [["ක්", "k"], ["කට", "kata"], ["යි", " yi"], ["ට", "ta"], ["ක", "ka"], ["ත්", "th"], ["ද", "da"], ["න්", "n"]];
+export function englishLetters(text: string, lang: ChatLang) {
+  if (lang !== "sg" && lang !== "en") return text;
+  return text.replace(/([A-Za-z0-9])([\u0D80-\u0DFF\u200D]{1,4})(?![\u0D80-\u0DFF\u200D])/g, (all, before: string, end: string) => {
+    const hit = ENDINGS.find(([si]) => si === end);
+    return hit ? before + hit[1] : all;
+  });
+}
+
 /** Medicine, pain, slimming, vitamins: these are never sold on WhatsApp (Meta's rules), only by phone. */
 const HEALTH = /\b(pain(?!t)|joint|arthrit|medicin|tablet|capsule|ayurved|herbal|supplement|vitamin|slimming|weight ?loss|fat ?burn|diabet|cholesterol|pressure relief|piles|gastri|detox|immunity|balm|ointment|syrup|remedy|sexual|libido|hair ?(loss|growth)|beard growth)\w*|වේදනා|බෙහෙත්|ඖෂධ|ආයුර්වේද|දියවැඩියා|කොලෙස්|හන්දි|අර්ශස්|කෙට්ටු|කැප්සියුල්|மருந்து|வலி/iu;
 /** An LCD writing tablet or a tablet cover is not medicine. */

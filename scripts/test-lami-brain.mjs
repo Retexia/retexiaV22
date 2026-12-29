@@ -43,6 +43,7 @@ ok(!G.healthAsked("whatsapp", { ...brain, health_block: false }, products, "join
 for (const l of ["si", "sg", "en", "ta"]) ok(G.healthReply(l, shop).includes("077 000 0001") && !/2,?500|oil|pain/i.test(G.healthReply(l, shop)), `the ${l} answer has the phone number and sells nothing`);
 const wa = P.replyPrompt({ shop, brain, products, faqs, offers: [], channel: "whatsapp", chat: [{ who: "customer", text: "hi" }], customer: { name: "", phone: "", address: "" }, memo: "", product_id: null });
 const inWords = (...said) => JSON.parse(P.replyPrompt({ shop, brain, products, faqs, offers: [], channel: "whatsapp", chat: said.map(([who, text]) => ({ who, text })), customer: { name: "", phone: "", address: "" }, memo: "", product_id: null }).user).ANSWER_IN;
+ok(G.englishLetters("Delivery ekata Rs 450ක් ekathu wenawa 😊", "sg") === "Delivery ekata Rs 450k ekathu wenawa 😊" && G.englishLetters("Rs 1,700යි", "si") === "Rs 1,700යි", "a Sinhala ending that slips into Singlish is written in English letters");
 ok(inWords(["customer", "Dancing cactus toy keeyada?"]).startsWith("Singlish"), "a Singlish question gets a Singlish answer");
 ok(inWords(["customer", "මේක කීයද?"], ["lami", "Rs 1,700 යි"], ["customer", "I want 2. Name Nimal, 12 Temple Road, Kandy"]).startsWith("simple English"), "the customer changes to English: so does Lami");
 ok(inWords(["customer", "මේක කීයද?"], ["lami", "Rs 1,700 යි"], ["customer", "ok"], ["customer", "0771234567"]).startsWith("Sinhala"), "a phone number or ok doesn't change the language");

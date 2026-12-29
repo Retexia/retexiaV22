@@ -1,7 +1,7 @@
 import "server-only";
 
-import { checkAnswer, checkComment, commentRule, healthAsked, healthReply, langOf } from "./brain/guard";
-import { commentPrompt, replyPrompt } from "./brain/prompts";
+import { checkAnswer, checkComment, commentRule, englishLetters, healthAsked, healthReply, langOf } from "./brain/guard";
+import { chatLang, commentPrompt, replyPrompt } from "./brain/prompts";
 import { quickAnswer } from "./brain/quick";
 import { readAnswer, readComment } from "./brain/read";
 import type { Answer } from "./brain/types";
@@ -113,6 +113,7 @@ async function think(shopId: string, chat: Chat, person: Person, f: Awaited<Retu
   if (!t.ok) return { answer: null, problem: t.problem as string };
   const heard = lines.filter((l) => l.who === "customer").at(-1)?.text ?? "";
   const answer = readAnswer(t.text, heard);
+  if (answer) answer.reply = englishLetters(answer.reply, chatLang(lines));
   return { answer, problem: answer ? undefined : "no_thinking" };
 }
 
