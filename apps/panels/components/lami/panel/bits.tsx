@@ -94,7 +94,7 @@ export function Heat({ value }: { value: number }) {
 /** Three modes, one choice: off / suggest / by himself. */
 export function Modes({ value, onChange, options, label, disabled }: { value: string; onChange: (v: string) => void; options: { value: string; label: ReactNode }[]; label: string; disabled?: boolean }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-grid w-full auto-cols-fr grid-flow-col gap-1 rounded-full bg-surface-sunk p-1">
+    <div role="radiogroup" aria-label={label} className={cn("inline-grid w-full auto-cols-fr grid-flow-col gap-1 rounded-full bg-surface-sunk p-1", options.length > 3 && "max-[380px]:grid-flow-row max-[380px]:grid-cols-2 max-[380px]:rounded-xl")}>
       {options.map((o) => (
         <button
           key={o.value} type="button" role="radio" aria-checked={value === o.value} disabled={disabled} onClick={() => { if (value !== o.value) onChange(o.value); }}
