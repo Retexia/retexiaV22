@@ -18,11 +18,49 @@ const CRED = {
 const kept = existsSync(`${out}/website-webhooks.json`) ? JSON.parse(readFileSync(`${out}/website-webhooks.json`, "utf8")) : {};
 const auth = (c) => ({ httpHeaderAuth: CRED[c] });
 
+// The website copy is stricter than the form: the two test posts of 25 December had a WhatsApp sign, words on the
+// box and a button that nobody gave, and the check read correct Sinhala wrongly once.
+const STRICT = {
+  "Think of 6 ideas": [
+    ["- Do not make fun of anyone's body", "- People order by the phone number only, exactly as given. Never mention WhatsApp, Messenger, a website, a shop, delivery or payment unless the true facts say so.\n- Do not make fun of anyone's body"],
+  ],
+  "Plan the poster": [
+    ["Never redraw, clean up or rename the label.`", "Never redraw, clean up or rename the label. Keep every button, icon and part as in the photo. If a side of the product or its box is not in the photo, do not show that side and do not make up words for it.`"],
+    ["with one small phone icon next to the number", "with one small plain telephone receiver icon next to the number, never the WhatsApp sign or any app logo"],
+    ["Random wavy template shapes,", "App logos, QR codes, badges, awards, stars, ratings, random wavy template shapes,"],
+  ],
+  "Get the picture": [
+    ["2. product_same:", "   text_again: now read the ad once more with fresh eyes, from the last line to the first, and copy every line again in the same way.\n2. product_same:"],
+    ["8. problems:", "8. invented: list everything on the ad that is not real information: an app sign such as WhatsApp or Messenger, a QR code, badge, award or stars, and words, buttons or icons on the product or its box that are not on it in image 2. Empty if there is nothing.\n9. problems:"],
+    ['{"text_seen":[""],', '{"text_seen":[""],"text_again":[""],"invented":[""],'],
+  ],
+  "Judge the picture": [
+    ["  wrong = plan.lines.filter(l => !all.includes(norm(l.text))).map(l => l.text);", "  // A small vowel sign is easy to misread, so a line is wrong only when both readings say so.\n  const again = (c.text_again || []).map(norm).join('');\n  wrong = plan.lines.filter(l => !all.includes(norm(l.text)) && !again.includes(norm(l.text))).map(l => l.text);\n  const misread = plan.lines.some(l => !all.includes(norm(l.text)) && again.includes(norm(l.text)));"],
+    ["  if (!wrong.length) extra =", "  if (!wrong.length && !misread) extra ="],
+    ["let wrong = [], extra = [],", "let wrong = [], extra = [], invented = [],"],
+    ["  score = Number(c.score) || 0;", "  invented = (c.invented || []).map(String).map(x => x.trim()).filter(x => x && !/^(none|nothing|no)\\b/i.test(x)).slice(0, 4);\n  score = Number(c.score) || 0;"],
+    ["    ...(c.overlap ? ['Some words are covered", "    ...invented.map(t => `Remove this, nobody gave it: ${t}`),\n    ...(c.overlap ? ['Some words are covered"],
+    ["const good = checked && !wrong.length && !extra.length &&", "const why = !checked ? ['unchecked'] : [wrong.length && 'words', (extra.length || invented.length) && 'invented', c.product_same === false && 'product', c.overlap && 'covered', c.strange_use && 'strange', c.fake_look && 'look', (score < Number(set.min_score) || stop < Number(set.min_stop)) && 'weak'].filter(Boolean);\nconst good = checked && !wrong.length && !extra.length && !invented.length &&"],
+    ["attempt, good, checked,", "attempt, good, checked, why,"],
+    ["- (extra.length ? 30 : 0)", "- (extra.length ? 30 : 0) - (invented.length ? 40 : 0)"],
+  ],
+};
+function strict(w) {
+  for (const [name, edits] of Object.entries(STRICT)) {
+    const n = w.nodes.find((x) => x.name === name);
+    for (const [from, to] of edits) {
+      if (n.parameters.jsCode.split(from).length !== 2) throw new Error(`"${name}" changed: cannot find "${from.slice(0, 50)}" exactly once`);
+      n.parameters.jsCode = n.parameters.jsCode.replace(from, () => to);
+    }
+  }
+}
+
 function build(file, kind) {
   const w = thinkWithKie(JSON.parse(readFileSync(file, "utf8")), kind, CRED.kie);
   const original = `${out}/${w.name} - v4 kie thinking.json`;
   writeFileSync(original, JSON.stringify(w, null, 1)); // the form version, for people
 
+  if (kind === "post") strict(w);
   const start = w.nodes.find((n) => n.type.endsWith("formTrigger"));
   const end = w.nodes.find((n) => n.type === "n8n-nodes-base.form");
   const [sx, sy] = start.position;
@@ -123,7 +161,7 @@ const problem = ok ? null : page.ok === true ? 'not_saved' : note || 'Something 
     jsCode: common + (kind === "post"
       ? `const plan = one('Plan the poster') || {}, judge = one('Judge the picture'), best = judge ? judge.best : {};
 return [{ json: { ok, path, problem, good: page.good === true, score: best.score, stop: best.stop, tries: page.tries || 0, credits, cost_lkr, headline: plan.headline || '', caption: page.caption || '',
-  wrong: best.wrong || [], notes: judge ? judge.problems : [], ideas: (plan.ideas || []).map(x => x.headline), memory: plan.way || plan.headline ? { way: plan.way, shot: plan.shot, headline: plan.headline } : null } }];`
+  wrong: best.wrong || [], why: best.why || [], notes: judge ? judge.problems : [], ideas: (plan.ideas || []).map(x => x.headline), memory: plan.way || plan.headline ? { way: plan.way, shot: plan.shot, headline: plan.headline } : null } }];`
       : `const first = one('Plan the first picture') || {};
 return [{ json: { ok, path, problem, good: page.good === true, score: page.score, stop: page.stop, tries: 1, credits, cost_lkr, caption: first.caption || '',
   notes: note.split('\\n').slice(1).filter(Boolean), move: page.move, memory: page.move ? { move: page.move } : null } }];`),
@@ -143,5 +181,5 @@ return [{ json: { ok, path, problem, good: page.good === true, score: page.score
 }
 
 const made = [build(file1, "post"), build(file2, "video")];
-writeFileSync(`${out}/website-webhooks.json`, JSON.stringify({ post: made[0].path, video: made[1].path }, null, 1));
+writeFileSync(`${out}/website-webhooks.json`, JSON.stringify({ ...kept, post: made[0].path, video: made[1].path }, null, 1));
 for (const m of made) console.log(m.name, "->", m.target, "\n  form version ->", m.original);

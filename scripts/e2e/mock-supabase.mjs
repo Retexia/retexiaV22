@@ -199,7 +199,8 @@ function rowExpr(table, alias, items, embedFilters, values, schema = "public") {
       }
       const [name, colRaw] = it.col.includes(":") ? it.col.split(":") : [it.col, it.col];
       const col = colRaw.split("::")[0];
-      parts.push(`'${name}', ${alias}.${ident(col)}`);
+      const [, json, arrow, key] = col.match(/^(\w+)(->>?)(\w+)$/) ?? []; // one step into a json column, like PostgREST
+      parts.push(json ? `'${name === col ? key : name}', ${alias}.${ident(json)}${arrow}'${key}'` : `'${name}', ${alias}.${ident(col)}`);
       continue;
     }
     const [name, relRaw] = it.embed.includes(":") ? it.embed.split(":") : [it.embed, it.embed];

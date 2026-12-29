@@ -8,42 +8,11 @@ import { lamiDb } from "@/lib/lami/db";
 import { todayInSriLanka } from "@/lib/lami/day";
 import { cleanPhoto, saveFile } from "@/lib/lami/files";
 import { LANG_COOKIE } from "@/lib/lami/lang";
-import { ENERGIES, LANGUAGES, MOODS, MOTIONS, MUSIC, SIZES, STYLES } from "@/lib/lami/options";
-import { sendToN8n } from "@/lib/lami/send";
+import { line, long, me, myShop, safely, values, type Done } from "@/lib/lami/act";
+import { brainOf, event } from "@/lib/lami/manager";
+import { ENERGIES, LANGUAGES, MOODS, MOTIONS, MUSIC, SIZES, STYLES, TALL } from "@/lib/lami/options";
+import { startJob } from "@/lib/lami/orders";
 import { getLami } from "@/lib/lami/session";
-
-/** Every answer is a short word the page turns into a friendly sentence (lib/lami/text.ts → problem). */
-type Done<T = object> = ({ ok: true } & T) | { ok: false; problem: string };
-
-const values = <T extends { value: string }>(list: readonly T[]) => list.map((x) => x.value) as [string, ...string[]];
-const line = (max: number) => z.string().trim().transform((s) => s.replace(/\s+/g, " ").slice(0, max));
-const long = (max: number) => z.string().trim().transform((s) => s.slice(0, max));
-
-class Stop extends Error {}
-
-/** Signed in and on Lami's list, or stop. Every action starts here. */
-async function me() {
-  const who = await getLami();
-  if (!who.userId || !who.allowed) throw new Stop("no_shop");
-  return { ...who, userId: who.userId };
-}
-async function myShop() {
-  const who = await me();
-  if (!who.shop) throw new Stop("no_shop");
-  return { ...who, shop: who.shop };
-}
-
-async function safely<T extends object>(work: () => Promise<Done<T>>): Promise<Done<T>> {
-  try {
-    return await work();
-  } catch (error) {
-    if (error instanceof Stop) return { ok: false, problem: error.message };
-    if (error instanceof z.ZodError) return { ok: false, problem: error.issues[0]?.message?.match(/^[a-zA-Z_]+$/)?.[0] ?? "bad_order" };
-    if (error && typeof error === "object" && "digest" in error) throw error;
-    console.error("[lami action]", error);
-    return { ok: false, problem: "" };
-  }
-}
 
 /* ------------------------------------------------------------------ the shop --- */
 
@@ -135,6 +104,29 @@ export async function addProduct(form: FormData): Promise<Done<{ id: string }>> 
   });
 }
 
+export async function saveProduct(input: unknown): Promise<Done> {
+  return safely(async () => {
+    const { shop } = await myShop();
+    const { id, ...v } = productSchema.extend({ id: z.uuid() }).parse(input);
+    const { error } = await lamiDb().from("lami_products").update(v).eq("id", id).eq("shop_id", shop.id);
+    if (error) throw error;
+    revalidatePath("/lami", "layout");
+    return { ok: true };
+  });
+}
+
+/** The owner's own words under a post. */
+export async function saveCaption(input: unknown): Promise<Done> {
+  return safely(async () => {
+    const { shop } = await myShop();
+    const v = z.object({ id: z.uuid(), caption: long(2200) }).parse(input);
+    const { error } = await lamiDb().from("lami_posts").update({ caption: v.caption, updated_at: new Date().toISOString() }).eq("id", v.id).eq("shop_id", shop.id);
+    if (error) throw error;
+    revalidatePath("/lami", "layout");
+    return { ok: true };
+  });
+}
+
 /** Hidden, not deleted: old posts keep their product. */
 export async function hideProduct(id: string): Promise<Done> {
   return safely(async () => {
@@ -149,14 +141,10 @@ export async function hideProduct(id: string): Promise<Done> {
 /* -------------------------------------------------------------------- orders --- */
 
 async function start(userId: string, order: Record<string, unknown>): Promise<Done<{ post: string }>> {
-  const { data, error } = await lamiDb().rpc("lami_start", { p_user: userId, p_order: order });
-  if (error) throw error;
-  const r = data as { ok: boolean; new?: boolean; job_id?: string; post_id?: string; reason?: string };
-  if (!r.ok || !r.job_id || !r.post_id) return { ok: false, problem: r.reason ?? "bad_order" };
-  // The same click again (double tap, slow internet): the order is already with n8n.
-  if (r.new) await sendToN8n(r.job_id, order.kind === "video" ? "video" : "post");
+  const r = await startJob(userId, order);
+  if (!r.ok) return r;
   revalidatePath("/lami", "layout");
-  return { ok: true, post: r.post_id };
+  return { ok: true, post: r.post };
 }
 
 const postSchema = z.object({
@@ -187,13 +175,14 @@ const CHANGES = {
 export async function redoPost(input: unknown): Promise<Done<{ post: string }>> {
   return safely(async () => {
     const { userId, mine } = await myShop();
-    const v = z.object({ click: z.uuid(), post: z.uuid(), how: z.enum(["redo", "simple", "detailed"]) }).parse(input);
+    const v = z.object({ click: z.uuid(), post: z.uuid(), how: z.enum(["redo", "simple", "detailed"]), tell: long(200).default("") }).parse(input);
     // Same wish, feeling and language as the first time.
     const { data } = await mine.from("lami_jobs").select("request").eq("post_id", v.post).in("kind", ["post", "redo"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
     const before = { ...((data?.request as Record<string, unknown> | undefined) ?? {}) };
     delete before.change;
     delete before.product_id;
-    return start(userId, { ...before, ...CHANGES[v.how], kind: "redo", click: v.click, post_id: v.post });
+    const how: { style?: string; change?: string } = CHANGES[v.how];
+    return start(userId, { ...before, ...how, change: [v.tell, how.change].filter(Boolean).join(" ").slice(0, 480), kind: "redo", click: v.click, post_id: v.post });
   });
 }
 
@@ -206,6 +195,16 @@ export async function makeVideo(input: unknown): Promise<Done<{ post: string }>>
 }
 
 /* ------------------------------------------------------------------ approval --- */
+
+/** An approved post always has its place in the playlist: its planned one, or a new one. */
+async function intoPlaylist(shopId: string, p: { id: string; size: string; headline: string; product_id: string | null; product_name: string; video_path: string | null }, day: string) {
+  const db = lamiDb(), now = new Date().toISOString();
+  const { data } = await db.from("lami_slots").update({ status: "approved", day, problem: null, updated_at: now }).eq("post_id", p.id).eq("shop_id", shopId).select("id");
+  if (data?.length) return;
+  const format = p.size !== TALL ? "post" : p.video_path ? "reel" : "story", b = await brainOf(shopId);
+  const { error } = await db.from("lami_slots").insert({ shop_id: shopId, day, time: (format === "story" ? b.story_times : b.post_times)[0] ?? "18:30", format, title: (p.headline || p.product_name).slice(0, 120), product_id: p.product_id, post_id: p.id, status: "approved", made_by: "owner" });
+  if (error) throw error;
+}
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -225,9 +224,11 @@ export async function approvePost(id: string, day?: string): Promise<Done<{ day:
     }
     const { data, error } = await lamiDb()
       .from("lami_posts").update({ status: "approved", day: on, approved_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-      .eq("id", post).eq("shop_id", shop.id).in("status", ["ready", "approved"]).not("picture_path", "is", null).select("id");
+      .eq("id", post).eq("shop_id", shop.id).in("status", ["ready", "approved"]).not("picture_path", "is", null).select("id, size, headline, product_id, product_name, video_path");
     if (error) throw error;
     if (!data?.length) return { ok: false, problem: "no_post" };
+    await intoPlaylist(shop.id, data[0]!, on);
+    await event(shop.id, "approved", { post, name: data[0]!.product_name, day: on });
     revalidatePath("/lami", "layout");
     return { ok: true, day: on };
   });
@@ -238,6 +239,7 @@ export async function unapprovePost(id: string): Promise<Done> {
     const { shop } = await myShop();
     const { error } = await lamiDb().from("lami_posts").update({ status: "ready", day: null, approved_at: null, updated_at: new Date().toISOString() }).eq("id", z.uuid().parse(id)).eq("shop_id", shop.id).eq("status", "approved");
     if (error) throw error;
+    await lamiDb().from("lami_slots").update({ status: "planned", updated_at: new Date().toISOString() }).eq("post_id", id).eq("shop_id", shop.id).eq("status", "approved");
     revalidatePath("/lami", "layout");
     return { ok: true };
   });

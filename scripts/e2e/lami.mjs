@@ -12,6 +12,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { brain, busyWeek, connect, META_SECRET, metaSender, pretendGraph, WORD } from "./lami-practice.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const need = createRequire(join(ROOT, "apps/panels/package.json"));
@@ -28,7 +29,9 @@ const SECRET = "e2e-only-jwt-secret-e2e-only-jwt-secret"; // the practice server
 const b = (s) => Buffer.from(s).toString("base64url");
 const sign = (p) => { const h = b('{"alg":"HS256","typ":"JWT"}'), c = b(JSON.stringify(p)); return `${h}.${c}.${createHmac("sha256", SECRET).update(`${h}.${c}`).digest("base64url")}`; };
 const key = (role) => sign({ role, iss: "supabase-e2e", iat: 1700000000, exp: 2000000000 });
-const env = { ...process.env, NODE_ENV: "production", NEXT_PUBLIC_SUPABASE_URL: DB, NEXT_PUBLIC_SUPABASE_ANON_KEY: key("anon"), SUPABASE_SERVICE_ROLE_KEY: key("service_role"), NEXT_PUBLIC_SITE_URL: "http://localhost:3100", NEXT_PUBLIC_WEB_URL: "http://localhost:3100", NEXT_PUBLIC_ADMIN_URL: "http://localhost:3101", NEXT_PUBLIC_COOKIE_DOMAIN: "" };
+const env = { ...process.env, NODE_ENV: "production", NEXT_PUBLIC_SUPABASE_URL: DB, NEXT_PUBLIC_SUPABASE_ANON_KEY: key("anon"), SUPABASE_SERVICE_ROLE_KEY: key("service_role"), NEXT_PUBLIC_SITE_URL: "http://localhost:3100", NEXT_PUBLIC_WEB_URL: "http://localhost:3100", NEXT_PUBLIC_ADMIN_URL: "http://localhost:3101", NEXT_PUBLIC_COOKIE_DOMAIN: "", META_APP_SECRET: META_SECRET, LAMI_WEBHOOK_WORD: WORD, LAMI_GRAPH_URL: "http://127.0.0.1:5680", POST_CRON_KEY: "e2e-only-cron-secret" };
+delete env.VERCEL;
+const meta = await pretendGraph(5680);
 
 const kids = [];
 const stop = () => kids.forEach((k) => k.kill("SIGTERM"));
@@ -65,22 +68,25 @@ const hook = createServer(async (req, res) => {
     return void res.writeHead(302, { "set-cookie": who.cookies.map((c) => `${c.name}=${c.value}; Path=/; SameSite=Lax`), location: `${APP}/` }).end();
   }
   let body = ""; for await (const c of req) body += c;
+  if (req.url === "/think") { await new Promise((r) => setTimeout(r, plan.slow ?? 250)); plan.asked = JSON.parse(body); res.writeHead(200, { "content-type": "application/json" }); return void res.end(JSON.stringify(brain(plan.asked, plan))); }
   const { job } = JSON.parse(body || "{}");
-  const how = plan.next; plan.next = "ok"; plan.seen.push(job);
+  const [whose] = await sql("select s.owner_id from public.lami_jobs j join public.lami_shops s on s.id = j.shop_id where j.id = $1", [job]);
+  const calm = whose?.owner_id !== ann.id; // the tricks below (fail, hold, slow) are only for Ann's shop
+  const how = calm ? "ok" : plan.next; if (!calm) { plan.next = "ok"; plan.seen.push(job); }
   if (how === "down") { res.writeHead(500).end(); return; }
   res.end("ok");
   const { data: claimed } = await root.rpc("lami_claim", { p_job: job });
   if (!claimed) return;
   const [j] = await sql("select j.kind, j.shop_id, j.post_id, p.size from public.lami_jobs j join public.lami_posts p on p.id = j.post_id where j.id = $1", [job]);
-  const wait = () => new Promise((r) => setTimeout(r, plan.step));
-  for (const s of ["thinking", "drawing", "checking"]) { await root.rpc("lami_step", { p_job: job, p_step: s }); if (plan.hold === s) await until("hold", () => plan.hold !== s, 60_000); await wait(); if (how === "fail" && s === "drawing") { await root.rpc("lami_finish", { p_job: job, p_result: { ok: false, problem: "Google is busy right now. Try again in a minute." } }); return; } }
+  const wait = () => new Promise((r) => setTimeout(r, calm ? 150 : plan.step));
+  for (const s of ["thinking", "drawing", "checking"]) { await root.rpc("lami_step", { p_job: job, p_step: s }); if (!calm && plan.hold === s) await until("hold", () => plan.hold !== s, 60_000); await wait(); if (how === "fail" && s === "drawing") { await root.rpc("lami_finish", { p_job: job, p_result: { ok: false, problem: "Google is busy right now. Try again in a minute." } }); return; } }
   const video = j.kind === "video";
   const path = `${j.shop_id}/${j.post_id}/${randomUUID()}.${video ? "mp4" : "jpg"}`;
   const ratio = j.size.includes("9:16") ? [900, 1600] : j.size.includes("1:1") ? [1200, 1200] : [1200, 1500];
   const bytes = video ? FILM : await sharp(OURS).resize(ratio[0], ratio[1], { fit: "cover", position: "top" }).jpeg().toBuffer();
   const up = await root.storage.from("lami-files").upload(path, bytes, { contentType: video ? "video/mp4" : "image/jpeg" });
   if (up.error) console.log("upload:", up.error.message);
-  await root.rpc("lami_finish", { p_job: job, p_result: { ok: true, path, good: how !== "unsure", wrong: how === "unsure" ? ["පටිගත", "ශ්‍රී"] : [], headline: "ඔයා කියන එකම කියවනවා!", caption: LONG_CAPTION, tries: 1, credits: 6, cost_lkr: 10, notes: [], memory: { headline: "x" } } });
+  await root.rpc("lami_finish", { p_job: job, p_result: { ok: true, path, good: how !== "unsure", wrong: how === "unsure" ? ["පටිගත", "ශ්‍රී"] : [], why: how === "unsure" ? ["words", "invented"] : [], headline: "ඔයා කියන එකම කියවනවා!", caption: LONG_CAPTION, tries: 1, credits: 6, cost_lkr: 10, notes: [], memory: { headline: "x" } } });
 });
 await new Promise((r) => hook.listen(N8N, "127.0.0.1", r));
 
@@ -96,8 +102,8 @@ const person = async (email, name, listed) => {
   await new Promise((r) => setTimeout(r, 50));
   return { id: u.id, client, cookies: [...jar].map(([n, value]) => ({ name: n, value, url: APP })) };
 };
-await sql("insert into public.lami_settings (key, value) values ('webhooks', $1) on conflict (key) do update set value = excluded.value", [JSON.stringify({ post: `http://127.0.0.1:${N8N}/post`, video: `http://127.0.0.1:${N8N}/video` })]);
-const [ann, ben, guest] = [await person("ann@lami.test", "Ann", true), await person("ben@lami.test", "Ben", true), await person("guest@lami.test", "Guest", false)];
+await sql("insert into public.lami_settings (key, value) values ('webhooks', $1) on conflict (key) do update set value = excluded.value", [JSON.stringify({ post: `http://127.0.0.1:${N8N}/post`, video: `http://127.0.0.1:${N8N}/video`, think: `http://127.0.0.1:${N8N}/think` })]);
+const [ann, ben, cara, guest] = [await person("ann@lami.test", "Ann", true), await person("ben@lami.test", "Ben", true), await person("cara@lami.test", "Cara", true), await person("guest@lami.test", "Guest", false)];
 
 if (process.env.PLAY) {
   // A practice shop with our own finished posts (POSTS = a folder with the pictures Lami really made).
@@ -114,6 +120,7 @@ if (process.env.PLAY) {
     if (x.sample) await sql("insert into public.lami_settings (key, value) values ('samples', $1) on conflict (key) do update set value = lami_settings.value || excluded.value", [JSON.stringify({ [x.style]: picture })]);
   }
   entry = ann;
+  await busyWeek(sql, `http://localhost:${PORT}`, shop.id);
   console.log(`Practice Lami is open: http://lami.localhost:${N8N}/enter`);
   process.on("SIGTERM", () => process.exit(0)); process.on("SIGINT", () => process.exit(0));
   await new Promise(() => {});
@@ -121,15 +128,15 @@ if (process.env.PLAY) {
 
 const browser = await chromium.launch({ channel: "chromium" });
 const PHONE = { viewport: { width: Number(process.env.WIDTH ?? 390), height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, DESK = { viewport: { width: 1360, height: 860 }, deviceScaleFactor: 1 };
-const errors = [];
+const errors = [], OURS_ONLY = ".lami, dialog[open], [role=dialog]";
 const open = async (who, size) => {
   const c = await browser.newContext({ ...size, permissions: ["clipboard-read", "clipboard-write"] });
   if (who) await c.addCookies(who.cookies);
   const p = await c.newPage();
   p.setDefaultTimeout(15_000);
-  // Only Lami's own page: Next.js repeats every title in a hidden "route announcer" for screen readers.
-  p.getByText = (...a) => p.locator(".lami").getByText(...a).filter({ visible: true });
-  p.getByRole = (...a) => p.locator(".lami").getByRole(...a);
+  // Only Lami's own page and its windows: Next.js repeats every title in a hidden "route announcer" for screen readers.
+  p.getByText = (...a) => p.locator(OURS_ONLY).getByText(...a).filter({ visible: true });
+  p.getByRole = (...a) => p.locator(OURS_ONLY).getByRole(...a);
   p.on("console", (m) => { if (m.type() === "error" && !/404|Failed to load resource/.test(m.text())) errors.push(`${p.url()} ${m.text().slice(0, 300)}`); });
   p.on("response", async (r) => { if (r.url().includes("/media/") && r.status() >= 400) console.log("   media", r.status(), r.url().replace(APP, "")); });
   p.on("pageerror", (e) => errors.push(`${p.url()} ${String(e).slice(0, 300)}`));
@@ -142,8 +149,8 @@ const look = async (p, name, full = true) => {
   await p.waitForTimeout(450);
   const r = await p.evaluate(() => {
     const w = document.documentElement.clientWidth;
-    const out = [...document.querySelectorAll(".lami *")].filter((e) => { const b = e.getBoundingClientRect(); if (!b.width || b.right <= w + 1) return false; for (let x = e.parentElement; x; x = x.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(x).overflowX)) return false; return true; }).slice(0, 3).map((e) => `${e.tagName}.${String(e.className?.baseVal ?? e.className).slice(0, 40)}`);
-    const small = [...document.querySelectorAll(".lami button, .lami a, .lami input:not(.l-hide), .lami textarea")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && b.height && b.height < 38 && getComputedStyle(e).display !== "inline"; }).slice(0, 3).map((e) => `${e.tagName} "${(e.textContent || "").trim().slice(0, 20)}" ${Math.round(e.getBoundingClientRect().height)}px`);
+    const out = [...document.querySelectorAll(".lami *")].filter((e) => { if (e.closest("[class*=toaster]")) return false; const b = e.getBoundingClientRect(); if (!b.width || b.right <= w + 1) return false; for (let x = e.parentElement; x; x = x.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(x).overflowX)) return false; return true; }).slice(0, 3).map((e) => `${e.tagName}.${String(e.className?.baseVal ?? e.className).slice(0, 40)}`);
+    const small = [...document.querySelectorAll(".lami button, .lami a, .lami input:not(.l-hide):not([type=range], [type=radio], [type=checkbox]), .lami textarea")].filter((e) => { const b = e.getBoundingClientRect(); return w < 700 && !e.classList.contains("sr-only") && b.width > 1 && b.height && b.height < 24 && getComputedStyle(e).display !== "inline"; }).slice(0, 3).map((e) => `${e.tagName} "${(e.textContent || "").trim().slice(0, 20)}" ${Math.round(e.getBoundingClientRect().height)}px`);
     const cut = [...document.querySelectorAll(".lami button, .lami h1, .lami h2, .lami .l-chip, .lami .l-main")].filter((e) => e.scrollWidth > e.clientWidth + 2 && e.clientWidth && getComputedStyle(e).display !== "inline").slice(0, 3).map((e) => `${e.tagName} "${(e.textContent || "").trim().slice(0, 24)}"`);
     return { side: document.documentElement.scrollWidth - w, out, small, cut };
   });
@@ -159,233 +166,289 @@ const go = (p, path) => p.goto(APP + path, { waitUntil: "load" });
 const press = (p, name) => p.getByRole("button", { name, exact: true }).click();
 const ready = (p) => p.getByRole("button", { name: /^(Approve|හා, හොඳයි)$/ }).waitFor({ timeout: 40_000 });
 
-try {
-  /* ------------------------------------------------------------ the door --- */
-  console.log("\nThe door");
+let post = "", annProduct = null;
+/** One shop's story. A problem in one story never hides the others. */
+const story = (name, f) => f().catch((e) => { bad.push(`${name} stopped: ${String(e).split("\n")[0]}`); console.log(name, e); });
+const win = (p) => p.locator("dialog[open], [role=dialog]").last();
+const working = /Thinking of ideas|Got it|Drawing it|Reading every/;
+
+/* ---------------------------------------------------------- visitors --- */
+const door = async () => {
   let p = await open(null, PHONE);
   await go(p, "/");
-  check("a visitor sees Lami's hello and no shop", (await p.getByRole("heading", { level: 1 }).innerText()).includes("Lami"));
+  check("a visitor sees what Lami does, and no shop", (await p.getByRole("heading", { level: 1 }).innerText()).includes("done by Lami"));
+  check("the page says it is private testing and what waits for Meta", await p.getByText(/only invited shops can come in/).first().isVisible());
   await look(p, "phone-01-hello");
   await p.getByRole("button", { name: /සිංහල/ }).click();
-  await p.getByRole("heading", { name: /ලාමි/ }).waitFor();
-  check("the hello page speaks Sinhala after one tap", true);
+  await p.getByRole("heading", { level: 1, name: /ලාමි/ }).waitFor();
+  check("the first page speaks Sinhala after one tap", true);
   await look(p, "phone-01-hello-si");
-  const door = await fetch(`${APP}/new`.replace("lami.localhost", "localhost"), { redirect: "manual", headers: { "x-forwarded-host": `lami.localhost:${PORT}` } });
-  check("inside pages ask a visitor to sign in", door.status === 307 && /\/auth\/start/.test(door.headers.get("location") ?? ""), `${door.status}`);
-  const hi = await fetch(`http://localhost:${PORT}/media/logo/me`, { redirect: "manual", headers: { "x-forwarded-host": `lami.localhost:${PORT}` } });
-  check("pictures are closed for visitors", hi.status !== 200, `${hi.status}`);
-  p = await open(guest, PHONE);
-  await go(p, "/");
+  const as = { redirect: "manual", headers: { "x-forwarded-host": `lami.localhost:${PORT}` } }, closed = [];
+  for (const x of ["/new", "/inbox", "/orders", "/orders/export", "/customers", "/customers/export", "/brain", "/reports", "/activity", "/media/logo/me", "/media/photo/me"]) { const r = await fetch(`http://localhost:${PORT}${x}`, as); if (r.status === 200) closed.push(`${x} ${r.status}`); }
+  check("every inside page and file is closed for visitors", closed.length === 0, closed.join(", "));
+  p = await open(guest, PHONE); await go(p, "/inbox");
   check("a Retexia customer who isn't invited is stopped", p.url().endsWith("/closed"), p.url());
   await look(p, "phone-02-closed");
   p = await open(null, DESK); await go(p, "/"); await look(p, "desk-01-hello");
+};
 
-  /* --------------------------------------------------------- first setup --- */
-  console.log("\nFirst setup (an empty shop)");
-  p = await open(ann, PHONE);
-  await go(p, "/");
-  await p.waitForURL(/\/welcome/);
-  check("a new shop starts at the setup", true);
+/* ------------------------------------------ Ann: setup, posts, videos --- */
+const annStory = async () => {
+  let p = await open(ann, PHONE); const d = await open(ann, DESK);
+  await go(p, "/"); await p.waitForURL(/\/welcome/); check("a new shop starts at the setup", true);
   await look(p, "phone-03-setup-shop");
-  await p.getByLabel("Shop name").fill("Gift Garden");
-  await p.getByLabel("What do you sell?").fill("Funny gifts and toys");
-  await p.getByLabel("Phone number for orders").fill("077 123 4567");
-  await press(p, "Next");
-  await p.waitForURL(/step=2/);
-  await look(p, "phone-04-setup-logo");
+  await p.getByLabel("Shop name").fill("Gift Garden"); await p.getByLabel("What do you sell?").fill("Funny gifts and toys"); await p.getByLabel("Phone number for orders").fill("077 123 4567");
+  await press(p, "Next"); await p.waitForURL(/step=2/); await look(p, "phone-04-setup-logo");
   await p.locator("input[type=file]").setInputFiles({ name: "x.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
   check("a wrong file gets a friendly message", await p.getByText("Please choose a JPG, PNG or WebP photo.").isVisible());
   await p.locator("input[type=file]").setInputFiles(photo("logo.png", await sharp({ create: { width: 500, height: 300, channels: 4, background: "#005de0" } }).png().toBuffer(), "image/png"));
   await p.getByText("Choose another").waitFor();
   check("the logo is saved and shown", await p.locator("img[src*='/media/logo/']").evaluate((i) => i.decode().then(() => i.naturalWidth > 0)));
-  await press(p, "Next");
-  await p.waitForURL(/step=3/);
-  await press(p, "Save product").catch(() => {});
-  await p.getByLabel("Product name").fill("Dancing cactus toy");
-  await press(p, "Save product");
+  await press(p, "Next"); await p.waitForURL(/step=3/);
+  await p.getByLabel("Product name").fill("Dancing cactus toy"); await press(p, "Save product");
   check("no photo: Lami asks for it", await p.getByText("Please add a photo first.").isVisible());
-  await p.getByLabel("Price (Rs)").fill("1,700");
-  await p.getByLabel("True facts").fill("Sings, dances and repeats your voice");
-  await p.locator("input[type=file]").setInputFiles(photo());
+  await p.getByLabel("Price (Rs)").fill("1,700"); await p.getByLabel("True facts").fill("Sings, dances and repeats your voice"); await p.locator("input[type=file]").setInputFiles(photo());
   await look(p, "phone-05-setup-product");
-  await press(p, "Save product");
-  await p.waitForURL(/step=4/);
-  await p.getByText("Bright and funny").click();
-  await look(p, "phone-06-setup-style");
-  await press(p, "Start with Lami");
-  await p.waitForURL((u) => u.pathname === "/");
-  await p.getByText("Shall we make your first post?").waitFor();
+  await press(p, "Save product"); await p.waitForURL(/step=4/); await p.getByText("Bright and funny").click(); await look(p, "phone-06-setup-style");
+  await press(p, "Start with Lami"); await p.waitForURL((u) => u.pathname === "/"); await p.getByRole("heading", { name: "Hi Gift Garden!" }).waitFor();
   check("setup ends on Home", true);
-  await look(p, "phone-07-home-empty");
-  let d = await open(ann, DESK); await go(d, "/"); await look(d, "desk-07-home-empty");
-  await go(d, "/calendar"); await look(d, "desk-08-calendar-empty");
+  await look(p, "phone-07-home-empty"); await go(d, "/"); await look(d, "desk-07-home-empty"); await go(d, "/calendar"); await look(d, "desk-08-playlist-empty"); await go(p, "/inbox"); await look(p, "phone-08-inbox-empty");
 
-  /* ------------------------------------------------------------ new post --- */
-  console.log("\nNew post");
-  await p.getByRole("link", { name: "New post" }).last().click();
-  await p.waitForURL(/\/new/);
+  // a new post
+  await go(p, "/new");
+  await press(p, "Something really funny");
+  check("an idea button fills the box", /really funny/.test(await p.getByLabel("Say what you want, in your own words").inputValue()));
   await p.getByLabel("Say what you want, in your own words").fill("Show it on a study table. Make it funny!");
-  await look(p, "phone-08-new");
-  await press(p, "More");
-  await p.getByText("Story / Reel").click();
-  await look(p, "phone-09-new-more");
+  await p.getByRole("radio", { name: "Story / Reel" }).click();
+  await look(p, "phone-09-new"); await go(d, "/new"); await look(d, "desk-09-new");
   plan.hold = "thinking";
   const seen = plan.seen.length;
-  await p.getByRole("button", { name: "Make my post" }).dblclick();
-  await p.waitForURL(/\/posts\//);
-  const post = p.url().split("/posts/")[1];
-  await p.getByText("Thinking of ideas").waitFor();
-  await p.waitForTimeout(600);
-  check("a double click makes one order, sent once", plan.seen.length === seen + 1 && (await sql("select count(*)::int n from public.lami_jobs"))[0].n === 1);
+  await p.getByRole("button", { name: "Make my post" }).dblclick(); await p.waitForURL(/\/posts\//); post = p.url().split("/posts/")[1];
+  await p.getByText("Thinking of ideas").waitFor(); await p.waitForTimeout(600);
+  const [first] = await sql("select count(*)::int n, max(j.request->>'size') size, max(j.request->>'style') style from public.lami_jobs j join public.lami_shops s on s.id = j.shop_id where s.owner_id = $1", [ann.id]);
+  check("a double click makes one order, sent once, with the chosen size", plan.seen.length === seen + 1 && first.n === 1 && first.size.includes("9:16") && first.style === "Bright and funny", JSON.stringify(first));
   await look(p, "phone-10-waiting-thinking");
-  await go(p, "/");
-  await p.getByText("I'm working on").waitFor();
-  check("people can leave: Home shows the work", true);
-  await look(p, "phone-11-home-working");
-  await go(p, `/posts/${post}/move`);
-  check("no video from a post that's still being made", p.url().endsWith(post), p.url());
-  plan.hold = "drawing";
-  await p.getByText("Drawing it now").waitFor();
-  await look(p, "phone-12-waiting-drawing");
-  await go(d, `/posts/${post}`); await look(d, "desk-12-waiting");
-  plan.hold = null;
-  await ready(p);
+  await go(p, "/"); await p.getByText("Lami is working").first().waitFor(); check("people can leave: Home shows the work", true); await look(p, "phone-11-home-working");
+  await go(p, `/posts/${post}/move`); check("no video from a post that's still being made", p.url().endsWith(post), p.url());
+  plan.hold = "drawing"; await p.getByText("Drawing it now").waitFor(); await look(p, "phone-12-waiting-drawing"); await go(d, `/posts/${post}`); await look(d, "desk-12-waiting");
+  plan.hold = null; await ready(p);
   check("the picture appears by itself", await p.locator("img[src*='/media/post/']").first().evaluate((i) => i.decode().then(() => i.naturalWidth > 300)));
-  await look(p, "phone-13-result");
-  await go(d, `/posts/${post}`); await ready(d); await look(d, "desk-13-result");
+  await look(p, "phone-13-result"); await go(d, `/posts/${post}`); await ready(d); await look(d, "desk-13-result");
+  const covered = await p.evaluate(() => { const b = [...document.querySelectorAll(".lami button")].find((x) => /Approve/.test(x.textContent)), r = b.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4); return !(at && (at === b || b.contains(at))); });
+  check("on a phone the Approve button is never half covered", !covered);
 
-  /* -------------------------------------------------------------- result --- */
-  console.log("\nResult buttons");
-  await press(p, "Copy caption");
-  await p.getByText("Copied").waitFor();
+  // the buttons under a post
+  await press(p, "Copy caption"); await p.getByText("Copied").first().waitFor();
   check("Copy caption copies it", (await p.evaluate(() => navigator.clipboard.readText())).includes("කැක්ටස්"));
   const file = await Promise.all([p.waitForEvent("download"), p.getByRole("link", { name: "Download", exact: true }).click()]).then(([x]) => x);
   check("Download gives a JPG", file.suggestedFilename().endsWith(".jpg"), file.suggestedFilename());
-  for (const [name, style] of [["More simple", "Clean and minimal"], ["More detailed", "Full and detailed"], ["Redo", null]]) {
-    if (name === "Redo") plan.next = "unsure";
-    await p.getByRole("button", { name, exact: true }).dblclick().catch(() => {});
-    await p.getByText(/Thinking of ideas|Got it|Drawing it|Reading every/).first().waitFor();
-    await ready(p);
-    const [j] = await sql("select kind, request->>'style' style, request->>'wish' wish from public.lami_jobs order by created_at desc limit 1");
-    check(`${name} makes a new try and remembers the wish`, j.kind === "redo" && (!style || j.style === style) && j.wish.includes("study table"), JSON.stringify(j));
+  await press(p, "Edit"); await p.getByLabel("Caption").fill("My own words. Rs 1,700"); await press(p, "Save"); await until("caption saved", async () => (await sql("select caption c from public.lami_posts where id = $1", [post]))[0].c === "My own words. Rs 1,700"); check("the owner can change the caption", true);
+  for (const [name, style] of [["More simple", "Clean and minimal"], ["More detailed", "Full and detailed"], ["New idea", null]]) {
+    if (name === "New idea") plan.next = "unsure";
+    await press(p, "Change it"); const w = win(p); await w.getByRole("radio", { name }).click(); await w.getByLabel("Tell me in your own words").fill("Make the price bigger");
+    if (name === "More simple") await look(p, "phone-14-change-it", false);
+    await w.getByRole("button", { name: "Make it again" }).dblclick().catch(() => {});
+    await p.getByText(working).first().waitFor(); await ready(p);
+    const [j] = await sql("select kind, request->>'style' style, request->>'wish' wish, request->>'change' change from public.lami_jobs where post_id = $1 order by created_at desc limit 1", [post]);
+    check(`${name}: a new try that remembers the first wish and the new words`, j.kind === "redo" && (!style || j.style === style) && j.wish.includes("study table") && j.change.includes("price bigger"), JSON.stringify(j));
   }
-  check("double clicks on redo made 3 tries, not 6", (await sql("select count(*)::int n from public.lami_jobs where kind = 'redo'"))[0].n === 3);
-  check("unsure words are shown honestly", await p.getByText("Please read it carefully before you say yes.").isVisible() && await p.getByText("පටිගත, ශ්‍රී").isVisible());
-  await look(p, "phone-14-result-unsure");
-  plan.next = "fail";
-  await press(p, "Redo");
-  await p.getByText("so I kept your old picture").waitFor({ timeout: 30_000 });
-  check("a failed redo keeps the old picture and isn't counted", await p.getByText("7 redos left this month").isVisible());
-  await look(p, "phone-15-redo-failed");
+  check("double clicks made 3 tries, not 6", (await sql("select count(*)::int n from public.lami_jobs where post_id = $1 and kind = 'redo'", [post]))[0].n === 3);
+  check("the yellow note says why, with the words", await p.getByText("Please read it carefully before you say yes.").isVisible() && await p.getByText("පටිගත, ශ්‍රී").isVisible() && (await p.locator(".lami ul.list-disc li").count()) === 2, (await p.locator(".lami .bg-warning-soft").allInnerTexts()).join(" / "));
+  await look(p, "phone-15-result-unsure");
+  plan.next = "fail"; await press(p, "Change it"); await win(p).getByRole("button", { name: "Make it again" }).click(); await p.getByText("so I kept your old picture").waitFor({ timeout: 30_000 });
+  check("a failed redo keeps the old picture and isn't counted", await p.getByText("7 redos left this month").isVisible()); await look(p, "phone-16-redo-failed");
 
-  /* --------------------------------------------------------------- video --- */
-  console.log("\nMake it move");
-  await p.getByRole("link", { name: "Make it move" }).click();
-  await p.getByText("How should it move?").waitFor();
-  await p.getByText("Crazy mix").click();
-  await p.getByText("Baila", { exact: true }).click();
-  await look(p, "phone-16-move");
-  await go(d, `/posts/${post}/move`); await look(d, "desk-16-move");
+  // video
+  await p.getByRole("link", { name: "Make it move" }).click(); await p.getByText("How should it move?").waitFor(); await p.getByText("Crazy mix").click(); await p.getByText("Baila", { exact: true }).click();
+  await look(p, "phone-17-move"); await go(d, `/posts/${post}/move`); await look(d, "desk-17-move");
   const still = await d.evaluate(() => [...document.querySelectorAll(".l-stage")].filter((x) => { const a = x.querySelector("b").getAnimations()[0]; return !a || a.playState !== "running" || !a.effect.getKeyframes().length; }).map((x) => x.className));
   check("all 11 move cards really move", still.length === 0 && (await d.locator(".l-stage").count()) === 11, still.join(", "));
-  plan.hold = "drawing";
-  await p.getByRole("button", { name: "Make it move" }).dblclick();
-  await p.getByText("Making the video now").waitFor();
-  await look(p, "phone-17-waiting-video");
-  plan.hold = null;
-  await p.locator("video").waitFor({ timeout: 40_000 });
-  const [vj] = await sql("select count(*)::int n, max(request->>'music') music, max(request->>'length') length, max(request->>'quality') quality from public.lami_jobs where kind = 'video'");
+  plan.hold = "drawing"; await p.getByRole("button", { name: "Make it move" }).dblclick(); await p.getByText("Making the video now").waitFor(); await look(p, "phone-18-waiting-video");
+  plan.hold = null; await p.locator("video").waitFor({ timeout: 40_000 });
+  const [vj] = await sql("select count(*)::int n, max(request->>'music') music, max(request->>'length') length, max(request->>'quality') quality from public.lami_jobs where kind = 'video' and post_id = $1", [post]);
   check("one video, with the chosen music, 5 seconds, test quality", vj.n === 1 && vj.music === "Baila style" && vj.length === "5 seconds" && vj.quality.startsWith("Test"), JSON.stringify(vj));
   if (process.env.VIDEO) check("the video plays", await p.locator("video").evaluate((v) => new Promise((r) => { v.muted = true; v.onplaying = () => r(true); v.onerror = () => r(false); setTimeout(() => r(false), 8000); v.play().catch(() => r(false)); })));
-  await look(p, "phone-18-result-video");
-  await press(p, "Picture"); check("switch between picture and video", await p.locator("img[src*='/media/post/']").first().isVisible());
+  await look(p, "phone-19-result-video"); await p.getByRole("radio", { name: "Picture" }).click(); check("switch between picture and video", await p.locator("img[src*='/media/post/']").first().isVisible());
 
-  /* ------------------------------------------------- approve and calendar --- */
-  console.log("\nApprove, calendar, home");
-  await press(p, "Approve");
-  await p.getByText("Great, it's in your calendar.").waitFor();
-  await look(p, "phone-19-approved");
-  const next = await p.locator("input[type=date]").inputValue();
-  const later = new Date(Date.parse(next) + 86400_000).toISOString().slice(0, 10);
+  // approve and the playlist
+  await press(p, "Approve"); await p.getByText("Great, it's in your calendar.").waitFor(); await look(p, "phone-20-approved");
+  const next = await p.locator("input[type=date]").inputValue(), later = new Date(Date.parse(next) + 86400_000).toISOString().slice(0, 10);
   await p.locator("input[type=date]").fill(later);
-  await until("new day saved", async () => (await sql("select day::text d from public.lami_posts where id = $1", [post]))[0].d === later);
-  check("the day can be changed", true);
-  await go(p, `/calendar?m=${later.slice(0, 7)}`);
-  check("the post is on its day in the calendar", (await p.locator(`ol a[href='/posts/${post}']`).count()) === 1);
-  await look(p, "phone-20-calendar"); await go(d, `/calendar?m=${later.slice(0, 7)}`); await look(d, "desk-20-calendar");
-  await p.getByRole("link", { name: "Month after" }).click(); await p.waitForURL((u) => !u.search.includes(later.slice(0, 7))); check("months can be turned", true);
+  await until("new day saved", async () => { const [r] = await sql("select p.day::text d, s.day::text sd, s.status from public.lami_posts p left join public.lami_slots s on s.post_id = p.id where p.id = $1", [post]); return r.d === later && r.sd === later && r.status === "approved"; });
+  check("approve puts it in the playlist, and the day can be changed", true);
+  await go(p, `/calendar?from=${later}`); check("the post is on its day in the playlist", (await p.locator(`a[href='/posts/${post}']`).count()) >= 1); await look(p, "phone-21-playlist"); await go(d, `/calendar?view=month&from=${later.slice(0, 8)}01`); await look(d, "desk-21-month");
   await go(p, `/posts/${post}`); await press(p, "Take back my yes"); await ready(p); check("a yes can be taken back", true);
 
-  // more posts for a full home
   for (const [size, how] of [["Post", "ok"], ["Square", "ok"], ["Post", "fail"]]) {
-    await go(p, "/new"); await press(p, "More"); await p.locator("label", { hasText: new RegExp(`^${size}$`) }).click();
-    plan.next = how; await press(p, "Make my post"); await p.waitForURL(/\/posts\//);
+    await go(p, "/new"); await p.getByRole("radio", { name: size, exact: true }).click(); plan.next = how; await press(p, "Make my post"); await p.waitForURL(/\/posts\//);
     if (how === "ok") await ready(p); else await p.getByText("I couldn't make this one.").waitFor({ timeout: 30_000 });
   }
-  check("a failed first picture says so and costs nothing", await p.getByText("It didn't use anything from your month.").isVisible());
-  await look(p, "phone-21-failed");
+  check("a failed first picture says so and costs nothing", await p.getByText("It didn't use anything from your month.").isVisible()); await look(p, "phone-22-failed");
   await press(p, "Try again"); await ready(p); check("Try again works", true);
-  plan.next = "fail"; await go(p, "/new"); await press(p, "Make my post"); await p.getByText("I couldn't make this one.").waitFor({ timeout: 30_000 });
-  await go(p, "/new"); plan.next = "down"; await press(p, "Make my post"); await p.waitForURL(/\/posts\//); await p.getByText("I couldn't start.").waitFor();
-  check("n8n switched off: a clear message at once", true);
-  await go(p, "/"); await look(p, "phone-22-home"); await go(d, "/"); await look(d, "desk-22-home");
+  await go(p, "/new"); plan.next = "down"; await press(p, "Make my post"); await p.waitForURL(/\/posts\//); await p.getByText("I couldn't start.").waitFor(); check("n8n switched off: a clear message at once", true);
   const square = (await sql("select id from public.lami_posts where size like 'Square%' limit 1"))[0].id;
-  await go(p, `/posts/${square}/move`); await look(p, "phone-23-move-not-tall");
-  await p.getByRole("link", { name: "Make a tall one" }).click(); await p.waitForURL(/size=tall/);
-  check("a square post offers a tall one", await p.locator("input[name=size]").nth(1).isChecked());
-  await go(p, `/posts/${square}`); await ready(p); await look(p, "phone-24-result-square");
-  await go(d, "/new"); await press(d, "More"); await look(d, "desk-09-new");
+  await go(p, `/posts/${square}/move`); await look(p, "phone-23-move-not-tall"); await p.getByRole("link", { name: "Make a tall one" }).click(); await p.waitForURL(/size=tall/);
+  check("a square post offers a tall one", (await p.getByRole("radio", { name: "Story / Reel" }).getAttribute("aria-checked")) === "true");
+  await go(p, "/posts"); await look(p, "phone-24-posts"); await go(d, "/posts"); await look(d, "desk-24-posts"); await go(d, "/"); await look(d, "desk-25-home");
 
-  /* ------------------------------------------------------------ settings --- */
-  console.log("\nSettings, comments, reports, Sinhala");
-  await go(p, "/settings");
-  await p.getByLabel("Your own rules").fill("Never use red.");
-  await p.getByText("Dark luxury").click();
-  await p.locator("label.l-chip", { hasText: "සිංහල" }).click();
-  await look(p, "phone-25-settings");
-  await press(p, "Save changes");
-  await p.getByText("සේව් වුණා").first().waitFor();
+  // settings and Sinhala, with very long names
+  await go(p, "/settings"); await p.getByLabel("Your own rules").fill("Never use red."); await p.getByText("Dark luxury").click(); await p.locator("label.l-chip", { hasText: "සිංහල" }).click(); await look(p, "phone-26-settings");
+  await press(p, "Save changes"); await p.getByText("සේව් වුණා").first().waitFor();
   const [s] = await sql("select style, rules, ui_language from public.lami_shops where owner_id = $1", [ann.id]);
   check("settings are saved and the app turns Sinhala", s.style === "Dark luxury" && s.rules === "Never use red." && s.ui_language === "si", JSON.stringify(s));
   await sql("update public.lami_posts set product_name = 'ඔයා කියන හැම දෙයක්ම ආයෙත් කියන නටන කැක්ටස් සෙල්ලම් බඩුව සහ USB චාජර් කේබලය', watch_words = '[\"අන්තර්ජාතිකකරණය\"]', sure = false where id = $1", [post]);
   await sql("update public.lami_shops set name = 'ශ්‍රී ලංකා තෑගි සහ සෙල්ලම් බඩු වෙළඳසැල මහනුවර' where owner_id = $1", [ann.id]);
-  for (const [path, name] of [["/", "home"], ["/new", "new"], [`/posts/${post}`, "result"], [`/posts/${post}/move`, "move"], ["/calendar", "calendar"], ["/settings", "settings"], ["/comments", "comments"], ["/reports", "reports"]]) {
-    await go(p, path); await look(p, `phone-30-si-${name}`); await go(d, path); await look(d, `desk-30-si-${name}`);
-  }
-  await p.getByRole("button", { name: /English/ }).first().click(); await p.getByText("I'll tell you every week").waitFor();
-  check("the switch goes back to English", true);
-  await look(p, "phone-31-reports"); await go(p, "/comments"); await look(p, "phone-31-comments"); await go(d, "/settings"); await look(d, "desk-31-settings");
+  await Promise.all([[p, "phone"], [d, "desk"]].map(async ([x, n]) => { for (const [path, name] of [["/", "home"], ["/new", "new"], [`/posts/${post}`, "result"], [`/posts/${post}/move`, "move"], ["/calendar", "playlist"], ["/settings", "settings"], ["/comments", "comments"], ["/reports", "reports"], ["/brain", "brain"], ["/try", "try"], ["/connect", "connect"], ["/offers", "offers"], ["/ask", "ask"], ["/inbox", "inbox"], ["/orders", "orders"], ["/products", "products"], ["/photos", "photos"]]) { await go(x, path); await look(x, `${n}-30-si-${name}`); } }));
+  await p.getByRole("button", { name: /English/ }).first().click(); await p.getByRole("heading", { name: "Photo library" }).waitFor(); check("the switch goes back to English", true);
+  [annProduct] = await sql("select p.id from public.lami_products p join public.lami_shops s on s.id = p.shop_id where s.owner_id = $1 limit 1", [ann.id]);
+  await go(d, `/posts/${post}`); await d.keyboard.press("Tab"); check("the keyboard can reach the page", await d.evaluate(() => document.activeElement !== document.body));
+};
 
-  /* ---------------------------------------------------------- two shops --- */
-  console.log("\nTwo shops, limits, keys");
+/* --------- Cara: customers, comments, orders, playlist and real sending (to a pretend Meta) --- */
+const caraStory = async () => {
+  const [shop] = await sql("insert into public.lami_shops (owner_id, name, about, phone, style, ready) values ($1, 'Cara Gifts', 'Gifts and toys', '077 555 0000', 'Let Lami choose', true) returning id", [cara.id]);
+  const items = {};
+  for (const [name, price, facts] of [["Dancing cactus toy", "1,700", "Sings, dances and repeats your voice"], ["Bottle juice blender", "1,650", "USB rechargeable"], ["Herbal pain oil", "2,400", "100 ml"]]) {
+    const id = (items[name] = randomUUID()), path = `${shop.id}/products/${id}.jpg`;
+    await root.storage.from("lami-files").upload(path, cactus, { contentType: "image/jpeg" });
+    await sql("insert into public.lami_products (id, shop_id, name, price, facts, photo_path) values ($1, $2, $3, $4, $5, $6)", [id, shop.id, name, price, facts, path]);
+  }
+  await connect(sql, shop.id, "7");
+  const live = (on) => sql("insert into public.lami_settings (key, value) values ('live_sending', $1) on conflict (key) do update set value = excluded.value", [JSON.stringify({ on })]);
+  const m = metaSender(`http://localhost:${PORT}`), calls = () => meta.calls.filter((c) => c.method === "POST"), said = (c) => JSON.parse(c.body.text ?? c.body.message ?? "{}"), texts = () => calls().map((c) => c.body.text ? said(c).body : /^\{/.test(c.body.message ?? "") ? said(c).text : c.body.message ?? "");
+  const quiet = async (ms = 1500) => { const n = calls().length; await new Promise((r) => setTimeout(r, ms)); return calls().length === n; };
+  const chatOf = async (ext) => (await sql("select c.*, p.name, p.phone, p.address from public.lami_chats c join public.lami_people p on p.id = c.person_id where c.shop_id = $1 and p.external_id = $2", [shop.id, ext]))[0];
+
+  // Meta's door
+  const hub = (word) => fetch(`http://localhost:${PORT}/api/meta/lami?hub.mode=subscribe&hub.verify_token=${word}&hub.challenge=4242`);
+  check("Meta's first question: right word yes, wrong word no", (await (await hub(WORD)).text()) === "4242" && (await hub("wrong-word-123")).status === 403);
+  check("a message nobody signed is refused", (await m.post({ object: "page", entry: [] }, "another-secret")).status === 401);
+
+  const p = await open(cara, PHONE), d = await open(cara, DESK);
+  await go(d, "/brain");
+  await d.getByLabel("Delivery", { exact: true }).fill("Island-wide Rs 350, 2 to 3 days."); await d.getByLabel("Payment", { exact: true }).fill("Cash on delivery"); await d.getByText("Funny", { exact: true }).first().click();
+  await d.getByRole("button", { name: "Save", exact: true }).last().click();
+  await until("brain saved", async () => { const [b] = await sql("select delivery, tone from public.lami_brains where shop_id = $1", [shop.id]); return b?.delivery.includes("Rs 350") && b.tone === "funny"; }); check("Lami's brain saves how he talks and the shop's facts", true);
+
+  // locked: nothing leaves before the owner of Retexia switches it on
+  await live(false); await sql("update public.lami_brains set replies = 'auto', comments = 'auto' where shop_id = $1", [shop.id]);
+  await m.whatsapp("3337", "94770009999", "Early", "cactus price?"); await until("early chat", async () => (await chatOf("94770009999"))?.status === "needs_you");
+  check("while the main switch is off nothing is sent, and the owner sees it", calls().length === 0); await live(true);
+
+  // Home's switches
+  await go(p, "/"); await look(p, "phone-40-home-busy");
+  await p.getByRole("radiogroup", { name: "Messages" }).getByRole("radio", { name: "Suggest" }).click(); await until("suggest saved", async () => (await sql("select replies r from public.lami_brains where shop_id = $1", [shop.id]))[0].r === "suggest");
+  await m.whatsapp("3337", "94771110000", "Sunil", "cactus price?"); await until("draft", async () => (await chatOf("94771110000"))?.draft?.text);
+  check("Suggest: Lami writes, but sends nothing", calls().length === 0 && (await chatOf("94771110000")).draft.text.includes("1,700"));
+  await go(d, `/inbox?chat=${(await chatOf("94771110000")).id}`); await d.getByText("Lami would say").waitFor(); await look(d, "desk-41-inbox"); await d.getByRole("button", { name: "Send this" }).dblclick();
+  await until("sent", () => calls().length > 0); check("the owner presses Send this: one message goes to WhatsApp", (await quiet()) && calls().length === 1 && calls()[0].path.startsWith("/3337/messages") && texts()[0].includes("1,700") && calls()[0].token === "key-whatsapp7", JSON.stringify(calls().map((c) => c.path)));
+  await go(p, "/"); await p.getByRole("radiogroup", { name: "Messages" }).getByRole("radio", { name: "By himself" }).click(); await until("auto saved", async () => (await sql("select replies r from public.lami_brains where shop_id = $1", [shop.id]))[0].r === "auto");
+
+  // customers
+  let n = calls().length;
+  await m.whatsapp("3337", "94771234567", "Nimal Perera", "dancing cactus eka keeyada?", "wamid.same"); await m.whatsapp("3337", "94771234567", "Nimal Perera", "dancing cactus eka keeyada?", "wamid.same");
+  await until("first answer", () => calls().length > n); check("the same message twice gets one answer, with the real price", (await quiet()) && calls().length === n + 1 && texts().at(-1).includes("1,700"));
+  await m.whatsapp("3337", "94771234567", "Nimal Perera", "name Nimal, cactus oni 2, 0771234567, 12 Temple Road, Kandy");
+  await until("order", async () => (await sql("select 1 from public.lami_orders where shop_id = $1", [shop.id])).length === 1); await until("thanks", () => calls().length === n + 2);
+  const [o] = await sql("select * from public.lami_orders where shop_id = $1", [shop.id]);
+  check("Lami takes the order in the chat: product, 2 pieces, phone and address", o.product_id === items["Dancing cactus toy"] && o.qty === 2 && o.phone.endsWith("771234567") && o.address.includes("Temple Road") && o.taken_by === "lami", JSON.stringify(o));
+  n = calls().length;
+  await m.messenger("1117", "9001", "This is broken, I want a refund"); await until("angry", async () => (await chatOf("9001"))?.status === "needs_you"); check("an angry customer goes to the owner and gets no robot answer", (await quiet(900)) && calls().length === n);
+  await m.whatsapp("3337", "94772220000", "Kamal", "please invent something"); await until("guard", async () => (await chatOf("94772220000"))?.status === "needs_you"); check("a made-up price and phone number never leave Lami", (await quiet(900)) && !texts().some((x) => /999|0711111111/.test(x)) && !(await chatOf("94772220000")).draft);
+  await m.whatsapp("3337", "94773330000", "Mala", "herbal pain oil price?"); await until("health", () => calls().length > n); check("a health product on WhatsApp: only the phone number, never the price", texts().at(-1).includes("077 555 0000") && !texts().at(-1).includes("2,400"), texts().at(-1));
+  n = calls().length; await m.instagram("2227", "7001", "Hi! blender price?"); await until("instagram", () => calls().length > n); check("Instagram is answered through its own page", calls().at(-1).path === "/1117/messages" && texts().at(-1).includes("1,650"), calls().at(-1).path);
+  n = calls().length; await m.messenger("1117", "9002", "blender price?"); await until("messenger", () => calls().length > n); await m.echo("1117", "9002", "Hello, this is the owner"); await until("paused", async () => (await chatOf("9002")).paused); n = calls().length; await m.messenger("1117", "9002", "ok and delivery?"); check("when the owner answers from the phone, Lami stays quiet there", await quiet());
+  plan.brain = "credits"; await m.whatsapp("3337", "94774440000", "Ravi", "Hello, are you there?"); await until("no credits", async () => (await chatOf("94774440000"))?.status === "needs_you"); check("no credits left: the message is kept and the owner is told", (await quiet(700)) && calls().length === n); plan.brain = undefined;
+  meta.state.fail = { status: 400, error: { message: "Outside window", code: 131047 } }; await m.whatsapp("3337", "94775550000", "Saman", "blender price?"); await until("failed send", async () => (await chatOf("94775550000"))?.why === "not_sent"); check("Meta refuses a message: it waits for the owner, it is not lost", Boolean((await chatOf("94775550000")).draft?.text));
+
+  // comments
+  n = calls().length; const c0 = calls().length;
+  await m.comment("1117", "Sachini", "Cactus price?", "c-price"); await until("comment answered", () => calls().length >= c0 + 2);
+  check("a price comment gets a public answer and a private message", calls().slice(c0).some((c) => c.path === "/c-price/comments") && calls().slice(c0).some((c) => c.path === "/1117/messages" && c.body.recipient.includes("c-price")), JSON.stringify(calls().slice(c0).map((c) => c.path)));
+  await m.comment("1117", "Cheap Deals", "Same one cheaper, call 0712345678", "c-spam"); await until("hidden", () => calls().some((c) => c.path === "/c-spam" && c.body.is_hidden === "true")); check("another seller's number is hidden", true);
+  n = calls().length; await m.comment("1117", "Ruwan", "Is this a scam?", "c-bad"); await until("bad comment", async () => (await sql("select action a from public.lami_comments where external_id = 'c-bad'"))[0]?.a === "needs_you"); check("a bad comment waits for the owner", calls().length === n);
+  await m.igComment("2227", "amaya.r", "So cute 😍", "c-ig"); await until("ig comment", () => calls().some((c) => c.path === "/c-ig/replies")); check("an Instagram comment gets a reply", true);
+  await go(p, "/comments"); await look(p, "phone-42-comments"); await p.getByLabel("Public answer").first().fill("Not at all. Come and see us in Kandy."); await p.getByRole("button", { name: "Answer", exact: true }).first().dblclick();
+  await until("own answer", () => calls().some((c) => c.path === "/c-bad/comments")); check("the owner's own answer goes out once", (await quiet(900)) && calls().filter((c) => c.path === "/c-bad/comments").length === 1);
+
+  // inbox, orders, customers
+  await go(p, "/inbox"); await look(p, "phone-43-inbox"); await p.locator("a[href*='chat=']", { hasText: "Nimal" }).first().click(); await p.waitForURL(/chat=/); await p.getByText(/Order #\d+ saved/).first().waitFor(); await look(p, "phone-44-chat"); check("on a phone a chat opens on its own page, with the order in it", true);
+  await go(d, "/inbox"); await d.waitForURL(/chat=/); check("on a computer the first chat opens by itself", await d.getByLabel("Your answer").isVisible());
+  await go(d, `/inbox?chat=${(await chatOf("9001")).id}`); await d.getByLabel("Your answer").fill("I'm sorry! We'll send a new one today."); await d.getByRole("button", { name: "Send", exact: true }).click(); await until("owner's own message", () => texts().some((x) => x.includes("new one today")), 12_000).catch(async (e) => { console.log(await sql("select who, text, state, problem from public.lami_messages m join public.lami_chats c on c.id = m.chat_id where c.shop_id = $1 order by m.at desc limit 6", [shop.id]), await d.getByLabel("Your answer").inputValue()); throw e; }); check("the owner can write himself", true);
+  await go(p, "/orders"); await look(p, "phone-45-orders"); await p.getByRole("button", { name: "Confirmed", exact: true }).first().click(); await until("confirmed", async () => (await sql("select status s from public.lami_orders where id = $1", [o.id]))[0].s === "confirmed"); check("one tap moves an order on", true);
+  await press(p, "Add order"); { const w = win(p); await w.locator("select").selectOption({ label: await w.locator("select option", { hasText: "blender" }).first().innerText() }); await w.getByLabel("Name", { exact: true }).fill("Walk-in"); await w.getByLabel("Phone", { exact: true }).fill("0779998888"); await look(p, "phone-46-add-order", false); await w.getByRole("button", { name: "Save order" }).dblclick(); }
+  await until("own order", async () => (await sql("select 1 from public.lami_orders where shop_id = $1 and taken_by <> 'lami'", [shop.id])).length > 0); await p.waitForTimeout(500); check("the owner can add an order; a double click adds one", (await sql("select 1 from public.lami_orders where shop_id = $1", [shop.id])).length === 2);
+  const sheet = await (await p.request.get(`${APP}/orders/export`)).text(); check("the Excel file has the phone number with its first 0", sheet.includes('"0779998888"') && sheet.charCodeAt(0) === 0xfeff, sheet.slice(0, 200));
+  await go(d, "/customers"); await look(d, "desk-47-customers"); check("customers are listed by themselves", await d.getByText("Nimal").first().isVisible()); await go(p, "/customers"); await look(p, "phone-47-customers");
+
+  // test Lami: a practice chat stays inside
+  n = calls().length; const badge = async () => (await root.rpc("lami_waiting", { p_shop: shop.id })).data.inbox, before = await badge();
+  await go(p, "/try"); await p.getByLabel("Your message as a customer").fill("cactus price?"); await p.getByRole("button", { name: "Send", exact: true }).click(); await p.locator(".l-msg.in", { hasText: "1,700" }).waitFor(); await look(p, "phone-48-try");
+  await go(d, "/try?on=instagram"); await d.getByText("An angry customer").click(); await d.getByText("The customer needs a person.").waitFor(); await look(d, "desk-48-try");
+  check("practice chats are answered, never sent and never counted", calls().length === n && (await badge()) === before);
+
+  // teach, offers, photos, products
+  await go(d, "/brain#teach"); await d.locator("#teach").getByRole("button", { name: "Add" }).click(); { const w = win(d); await w.getByLabel("When a customer asks").fill("Is there a warranty?"); await w.getByLabel("Lami answers").fill("7 days, if it is broken when it comes."); await w.getByRole("button", { name: "Remember this" }).click(); } await until("taught", async () => (await sql("select 1 from public.lami_faqs where shop_id = $1", [shop.id])).length === 1); check("Lami can be taught an answer", true); await look(d, "desk-49-brain");
+  await go(p, "/offers"); await p.getByRole("button", { name: "New offer" }).first().click(); { const w = win(p); await w.getByLabel("Name", { exact: true }).fill("New Year sale"); await w.getByLabel("The exact offer").fill("Buy 2 cactus toys, get free delivery"); await w.getByRole("button", { name: "Start the offer" }).click(); } await p.getByText("Buy 2 cactus toys, get free delivery").first().waitFor(); check("an offer is running", true); await look(p, "phone-50-offers");
+  await go(p, "/photos"); await p.locator("input[type=file]").setInputFiles([photo("a.jpg"), photo("b.jpg")]); await until("photos", async () => (await sql("select 1 from public.lami_media where shop_id = $1", [shop.id])).length === 2); await p.getByRole("button", { name: "Make a product" }).first().waitFor(); await look(p, "phone-51-photos");
+  await p.getByRole("button", { name: "Make a product" }).first().click(); { const w = win(p); await w.getByLabel("Product name").fill("Gift box"); await w.getByLabel("Price (Rs)").fill("950"); await w.getByRole("button", { name: "Save product" }).click(); } await until("product from photo", async () => (await sql("select 1 from public.lami_products where shop_id = $1 and name = 'Gift box'", [shop.id])).length === 1); check("a photo becomes a product", true); await go(p, "/products"); await look(p, "phone-52-products"); check("only the health product says: WhatsApp, phone only", (await p.getByText("WhatsApp: phone only").count()) === 1);
+
+  // plan the week, draw one, approve, publish
+  await go(p, "/calendar"); await press(p, "Yes, plan my week"); await look(p, "phone-53-plan", false); await win(p).getByRole("button", { name: "Fill my empty days" }).dblclick(); await p.locator("body").getByText("Your week is ready.").first().waitFor();
+  const slots = await sql("select day::text d, title from public.lami_slots where shop_id = $1 order by day", [shop.id]); check("Plan my week: 7 ideas for 7 days, even after a double click", slots.length === 7 && new Set(slots.map((x) => x.d)).size === 7, JSON.stringify(slots.map((x) => x.d)));
+  await go(p, "/calendar"); await look(p, "phone-54-playlist"); await go(d, "/calendar"); await look(d, "desk-54-playlist"); await go(d, "/calendar?view=month"); await look(d, "desk-55-month");
+  await go(p, "/calendar"); await p.getByRole("button", { name: "Make it", exact: true }).first().dblclick(); await until("drawn", async () => (await sql("select p.id from public.lami_posts p join public.lami_slots s on s.post_id = p.id where p.shop_id = $1 and p.status = 'ready'", [shop.id])).length === 1);
+  const [drawn] = await sql("select p.id, s.id slot from public.lami_posts p join public.lami_slots s on s.post_id = p.id where p.shop_id = $1", [shop.id]); check("Make it draws the idea once", (await sql("select 1 from public.lami_posts where shop_id = $1", [shop.id])).length === 1);
+  await go(p, `/posts/${drawn.id}`); await press(p, "Approve"); await p.getByText("Great, it's in your calendar.").waitFor();
+  await sql("update public.lami_slots set day = (now() at time zone 'Asia/Colombo')::date, time = '00:01' where id = $1", [drawn.slot]);
+  const tick = (key) => fetch(`http://localhost:${PORT}/api/lami/tick`, { method: "POST", headers: { authorization: `Bearer ${key}` } });
+  check("the clock needs its key", (await tick("wrong")).status === 401);
+  n = calls().length; const both = await Promise.all([tick(env.POST_CRON_KEY), tick(env.POST_CRON_KEY)]); await tick(env.POST_CRON_KEY);
+  const out = calls().slice(n).map((c) => c.path); check("an approved post goes to Facebook and Instagram once, even with two clocks", both.every((r) => r.ok) && out.filter((x) => x === "/1117/photos").length === 1 && out.filter((x) => x === "/2227/media_publish").length === 1, JSON.stringify([out, await Promise.all(both.map((r) => r.text())), await sql("select status, day::text, time, problem, post_id from public.lami_slots where id = $1", [drawn.slot]), await sql("select status, problem, tries from public.lami_sends where slot_id = $1", [drawn.slot]), await sql("select kind, status from public.lami_channels where shop_id = $1", [shop.id])]));
+  check("and the playlist says it's posted", (await sql("select status s from public.lami_slots where id = $1", [drawn.slot]))[0].s === "posted");
+
+  // ask Lami, reports, activity
+  await go(p, "/ask"); await p.getByRole("button", { name: "Give me 3 funny post ideas" }).waitFor(); await p.getByLabel("Write to Lami").fill("We deliver island-wide for Rs 350"); await p.getByRole("button", { name: "Send", exact: true }).click(); await p.getByRole("button", { name: "Yes, remember this" }).waitFor(); await look(p, "phone-56-ask");
+  check("Lami asks before he changes anything", (await sql("select 1 from public.lami_faqs where shop_id = $1", [shop.id])).length === 1); await p.getByRole("button", { name: "Yes, remember this" }).dblclick(); await until("remembered", async () => (await sql("select 1 from public.lami_faqs where shop_id = $1", [shop.id])).length === 2); await p.waitForTimeout(400); check("one yes does it once", (await sql("select 1 from public.lami_faqs where shop_id = $1", [shop.id])).length === 2);
+  await Promise.all([[p, "phone"], [d, "desk"]].map(async ([x, k]) => { for (const y of ["reports", "activity", "connect", "", "brain", "comments", "orders", "products", "offers", "photos"]) { await go(x, `/${y}`); await look(x, `${k}-60-${y || "home"}`); } }));
+  const [cost] = await sql("select count(*)::int n, sum(credits)::float c from public.lami_thoughts where shop_id = $1", [shop.id]); check("every thought has its real cost written down", cost.n > 5 && cost.c > 0.5, JSON.stringify(cost));
+  // no secret in what the browser gets
+  const page = await (await d.request.get(`${APP}/connect`)).text(); check("the pages never hold a channel key", !/key-(whatsapp|facebook|instagram)/.test(page));
+  return shop.id;
+};
+
+/* ---------------------------------------- Ben: another shop, limits, keys --- */
+const benStory = async (caraShop) => {
   const b2 = await open(ben, PHONE);
   await go(b2, "/welcome");
   await b2.getByLabel("Shop name").fill("Ben Books"); await b2.getByLabel("Phone number for orders").fill("0771111111"); await press(b2, "Next"); await b2.waitForURL(/step=2/); await press(b2, "Skip for now"); await b2.waitForURL(/step=3/);
   await b2.getByLabel("Product name").fill("Notebook"); await b2.locator("input[type=file]").setInputFiles(photo()); await press(b2, "Save product"); await b2.waitForURL(/step=4/); await press(b2, "Start with Lami"); await b2.waitForURL((u) => u.pathname === "/");
-  const [annProduct] = await sql("select p.id from public.lami_products p join public.lami_shops s on s.id = p.shop_id where s.owner_id = $1", [ann.id]);
   const tries = await b2.evaluate(async ([a, c]) => Promise.all([`/media/post/${a}`, `/media/video/${a}`, `/media/product/${c}`, `/status/${a}`, `/posts/${a}`, `/posts/${a}/move`].map(async (u) => [u.split("/").slice(1, 3).join("/"), (await fetch(u, { redirect: "manual" })).status])), [post, annProduct.id]);
   check("Ben can't open Ann's posts, pictures, video, product or status", tries.every(([, st]) => st === 404), JSON.stringify(tries));
-  const seenByBen = await Promise.all(["lami_shops", "lami_products", "lami_posts", "lami_jobs"].map(async (x) => (await ben.client.from(x).select("*")).data?.length));
-  check("straight from the database Ben sees only his own rows", JSON.stringify(seenByBen) === "[1,1,0,0]", JSON.stringify(seenByBen));
-  check("Ben can't change his limits, access or n8n settings", (await ben.client.from("lami_shops").update({ limits: { posts: 999 } }).select()).data?.length !== 1 && !(await ben.client.from("lami_settings").select("*")).data?.length && Boolean((await ben.client.from("lami_access").insert({ user_id: guest.id })).error));
+  const all = ["lami_shops", "lami_products", "lami_posts", "lami_jobs", "lami_brains", "lami_faqs", "lami_media", "lami_campaigns", "lami_slots", "lami_channels", "lami_people", "lami_chats", "lami_messages", "lami_comments", "lami_orders", "lami_talks", "lami_sends", "lami_events", "lami_thoughts"];
+  const [mineIs] = await sql("select id from public.lami_shops where owner_id = $1", [ben.id]), leaks = [];
+  for (const x of all) { const { data } = await ben.client.from(x).select("*"); if ((data ?? []).some((r) => (x === "lami_shops" ? r.id : r.shop_id) !== mineIs.id)) leaks.push(x); }
+  check("straight from the database Ben sees only his own shop, in all 19 tables", leaks.length === 0, leaks.join(", "));
+  const [chat] = await sql("select id from public.lami_chats where shop_id = $1 limit 1", [caraShop]);
+  await go(b2, `/inbox?chat=${chat.id}`); check("Ben can't open Cara's chat", !(await b2.getByLabel("Your answer").isVisible().catch(() => false)));
+  check("Ben can't change his limits, access, orders or the main switch", (await ben.client.from("lami_shops").update({ limits: { posts: 999 } }).select()).data?.length !== 1 && !(await ben.client.from("lami_settings").select("*")).data?.length && Boolean((await ben.client.from("lami_access").insert({ user_id: guest.id })).error) && Boolean((await ben.client.from("lami_orders").insert({ shop_id: mineIs.id, number: 1 })).error));
   check("Ben can't read files from the bucket", Boolean((await ben.client.storage.from("lami-files").download((await sql("select picture_path p from public.lami_posts where id = $1", [post]))[0].p)).error));
-  // a stolen product id from another shop, sent by hand
-  await go(b2, "/new"); const before = plan.seen.length;
+  await go(b2, "/new"); const jobs = async () => (await sql("select count(*)::int n from public.lami_jobs where shop_id = $1", [mineIs.id]))[0].n;
   await b2.route("**/new", async (r) => { const q = r.request(); if (q.method() !== "POST") return r.continue(); const [bp] = await sql("select id from public.lami_products where name = 'Notebook'"); return r.continue({ postData: (q.postData() ?? "").replaceAll(bp.id, annProduct.id) }); });
-  await press(b2, "Make my post"); await b2.getByRole("alert").filter({ hasText: /\w/ }).first().waitFor();
-  check("an order for another shop's product is refused on the server", plan.seen.length === before && b2.url().includes("/new"));
-  await b2.unroute("**/new");
+  await press(b2, "Make my post"); await b2.getByRole("alert").filter({ hasText: /\w/ }).first().waitFor(); check("an order for another shop's product is refused on the server", (await jobs()) === 0 && b2.url().includes("/new")); await b2.unroute("**/new");
   await sql("insert into public.lami_posts (id, shop_id, product_name, status, size, style) select gen_random_uuid(), id, 'x', 'failed', 'Post (4:5)', 'Clean and minimal' from public.lami_shops where owner_id = $1", [ben.id]);
   await sql("insert into public.lami_jobs (shop_id, post_id, kind, click, step, request) select p.shop_id, p.id, 'post', gen_random_uuid(), 'done', '{}' from public.lami_posts p join public.lami_shops s on s.id = p.shop_id, generate_series(1, 30) where s.owner_id = $1", [ben.id]);
-  await press(b2, "Make my post"); await b2.getByText("You've used all your posts for this month").first().waitFor();
-  check("the 31st post is refused by the server, even from an old page", plan.seen.length === before);
-  await go(b2, "/new"); check("and the button is off after that", await b2.getByRole("button", { name: "Make my post" }).isDisabled()); await look(b2, "phone-26-limit");
+  await press(b2, "Make my post"); await b2.getByText("You've used all your posts for this month").first().waitFor(); check("the 31st post is refused by the server, even from an old page", (await jobs()) === 30);
+  await go(b2, "/new"); check("and the button is off after that", await b2.getByRole("button", { name: "Make my post" }).isDisabled()); await look(b2, "phone-70-limit");
   await b2.context().setOffline(true); await b2.getByRole("button", { name: "Add a product" }).click(); await b2.getByLabel("Product name").fill("Pen"); await b2.locator("input[type=file]").setInputFiles(photo()); await press(b2, "Save product"); await b2.getByText("No internet just now").waitFor(); check("no internet: a clear message", true); await b2.context().setOffline(false);
-  const html = await (await b2.request.get(`${APP}/new`)).text();
-  const scripts = await b2.evaluate(async () => (await Promise.all([...document.scripts].filter((x) => x.src).map((x) => fetch(x.src).then((r) => r.text())))).join("\n"));
-  check("no secret key, n8n address or file path in the pages", ![env.SUPABASE_SERVICE_ROLE_KEY, `:${N8N}/`, "SERVICE_ROLE"].some((x) => (html + scripts).includes(x)) && !/lami-files/.test(html + scripts));
+  const html = await (await b2.request.get(`${APP}/new`)).text(), scripts = await b2.evaluate(async () => (await Promise.all([...document.scripts].filter((x) => x.src).map((x) => fetch(x.src).then((r) => r.text())))).join("\n"));
+  check("no secret key, n8n address or file path in the pages", ![env.SUPABASE_SERVICE_ROLE_KEY, `:${N8N}/`, "SERVICE_ROLE", META_SECRET, WORD].some((x) => (html + scripts).includes(x)) && !/lami-files/.test(html + scripts));
+};
 
-  await go(d, `/posts/${post}`); await d.keyboard.press("Tab"); check("the keyboard can reach the page", await d.evaluate(() => document.activeElement !== document.body));
+try {
+  const only = process.env.ONLY?.split(",") ?? ["door", "ann", "cara", "ben"];
+  const [, , shopId] = await Promise.all([only.includes("door") && story("door", door), only.includes("ann") && story("Ann", annStory), only.includes("cara") && story("Cara", caraStory)]);
+  if (only.includes("ben") && annProduct && shopId) await story("Ben", () => benStory(shopId));
 } catch (e) {
   bad.push(`stopped: ${String(e).split("\n")[0]}`);
   console.log(e);

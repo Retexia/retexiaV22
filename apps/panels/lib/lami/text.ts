@@ -36,7 +36,7 @@ const en = {
   },
   result: {
     say: "Here it is! What do you think?", saySure: "I read every word again. It's all correct.", notSure: "Please read it carefully before you say yes.", notSureWords: "I couldn't read these words clearly:", failed: "I couldn't make this one.", failedKeep: "That try didn't work, so I kept your old picture.", free: "It didn't use anything from your month.",
-    approve: "Approve", approved: "Approved for {d}", approvedSay: "Great, it's in your calendar.", approvedNote: "I can't post to Facebook by myself yet. Download it and post it on that day.", day: "Change the day", unapprove: "Take back my yes",
+    approve: "Approve", approved: "Approved for {d}", approvedSay: "Great, it's in your calendar.", approvedNote: "It's in your playlist. Until Meta approves us, download it and post it on that day.", day: "Change the day", unapprove: "Take back my yes",
     redo: "Redo", simple: "More simple", detailed: "More detailed", move: "Make it move", download: "Download", downloadVideo: "Download video", copy: "Copy caption", copied: "Copied", caption: "Caption", redosLeft: "{n} redos left this month", picture: "Picture", video: "Video", videoNotSure: "I'm not fully happy with this video. Watch it before you use it.", videoFailed: "The video didn't work this time.",
   },
   move: {
@@ -57,6 +57,9 @@ const en = {
     limit_post: "You've used all your posts for this month. New ones start on the 1st.", limit_redo: "You've used all your redos for this month. New ones start on the 1st.", limit_video: "You've used all your videos for this month. New ones start on the 1st.", too_many_failed: "A lot went wrong today, so I'm taking a break. Please try again tomorrow, or tell the Retexia team.",
     not_started: "I couldn't start. Please try again.", too_slow: "This took too long, so I stopped. Please try again.", not_saved: "I made it, but couldn't save it. Please try again.", busy: "My picture maker is very busy. Please try again in a few minutes.", made: "I couldn't make a good one this time. Please try again.",
     photo: "Please choose a JPG, PNG or WebP photo.", photoBig: "That photo is too big. Please choose a smaller one.", name: "Please write a name.", shopName: "Please write your shop's name.", phone: "Please write a phone number.",
+    limit_answers: "I've used all my answers for this month. New ones start on the 1st.", no_credits: "My thinking credit is finished. Please top up, then I can think again.", no_thinking: "I couldn't think just now. Please try again in a minute.", thinking_busy: "One moment, I'm already on it.",
+    week_full: "Your next 7 days are already full.", too_many: "That's the most I can keep. Please remove some first.", empty: "Please write something first.", too_late: "Meta lets a shop answer only within 24 hours. This customer must write first.", no_chat: "I can't find that chat.", no_comment: "That comment is already done.",
+    not_live: "Sending isn't switched on yet. It starts after Meta's approval.", reconnect: "This page or number isn't connected yet.", past: "That day has already passed.", title: "Please write a short title.", faq: "Please write the question and the answer.", dates: "The last day must be after the first day.", day: "Please choose a day.", time: "Please choose a time.",
   },
   size: { post: "Post", tall: "Story / Reel", square: "Square" },
   mood: { funny: "Funny", warm: "Warm", cool: "Premium", offer: "Big offer" },
@@ -127,6 +130,9 @@ const si: Text = {
     limit_post: "මේ මාසේ පෝස්ට් ඔක්කොම ඉවරයි. 1 වෙනිදා අලුත් ඒවා එනවා.", limit_redo: "මේ මාසේ ආයෙත් හදන වාර ඉවරයි. 1 වෙනිදා අලුත් ඒවා එනවා.", limit_video: "මේ මාසේ වීඩියෝ ඉවරයි. 1 වෙනිදා අලුත් ඒවා එනවා.", too_many_failed: "අද ගොඩක් දේවල් වැරදුණා. ඒ නිසා පොඩි විවේකයක් ගන්නවා. හෙට ආයෙත් බලන්න, නැත්නම් Retexia එකට කියන්න.",
     not_started: "පටන් ගන්න බැරි වුණා. ආයෙත් උත්සාහ කරන්න.", too_slow: "වෙලාව වැඩි වුණ නිසා නැවැත්තුවා. ආයෙත් උත්සාහ කරන්න.", not_saved: "හැදුවා, ඒත් සේව් කරගන්න බැරි වුණා. ආයෙත් උත්සාහ කරන්න.", busy: "පින්තූර හදන එක ගොඩක් කාර්යබහුලයි. විනාඩි කීපෙකින් ආයෙත් බලන්න.", made: "මේ පාර හොඳ එකක් හදාගන්න බැරි වුණා. ආයෙත් උත්සාහ කරන්න.",
     photo: "JPG, PNG හරි WebP ෆොටෝ එකක් තෝරන්න.", photoBig: "ෆොටෝ එක ලොකු වැඩියි. පොඩි එකක් තෝරන්න.", name: "නමක් ලියන්න.", shopName: "කඩේ නම ලියන්න.", phone: "ෆෝන් නම්බර් එකක් ලියන්න.",
+    limit_answers: "මේ මාසේ මගේ උත්තර ඔක්කොම ඉවරයි. 1 වෙනිදා අලුත් ඒවා එනවා.", no_credits: "මට හිතන්න තියෙන ක්‍රෙඩිට් ඉවරයි. ටොප් අප් කළාම ආයෙත් පුළුවන්.", no_thinking: "දැන් හිතාගන්න බැරි වුණා. විනාඩියකින් ආයෙත් බලන්න.", thinking_busy: "පොඩ්ඩක් ඉන්න, මම ඒක කරන ගමන්.",
+    week_full: "ඊළඟ දවස් 7 දැනටමත් පිරිලා.", too_many: "මට තියාගන්න පුළුවන් උපරිමය මෙච්චරයි. කලින් කීපයක් අයින් කරන්න.", empty: "මුලින්ම මොනවා හරි ලියන්න.", too_late: "Meta එකෙන් උත්තර දෙන්න දෙන්නේ පැය 24ක් විතරයි. කස්ටමර් ආයෙත් ලියන්න ඕන.", no_chat: "ඒ චැට් එක හොයාගන්න බැහැ.", no_comment: "ඒ කමෙන්ට් එක දැනටමත් ඉවරයි.",
+    not_live: "යවන එක තාම ඔන් නැහැ. Meta අනුමැතියෙන් පස්සේ පටන් ගන්නවා.", reconnect: "මේ පේජ් එක හරි නම්බර් එක තාම සම්බන්ධ කරලා නැහැ.", past: "ඒ දවස ගියා.", title: "පොඩි මාතෘකාවක් ලියන්න.", faq: "ප්‍රශ්නෙයි උත්තරෙයි දෙකම ලියන්න.", dates: "අන්තිම දවස පළවෙනි දවසට පස්සේ වෙන්න ඕන.", day: "දවසක් තෝරන්න.", time: "වෙලාවක් තෝරන්න.",
   },
   size: { post: "පෝස්ට්", tall: "ස්ටෝරි / රීල්", square: "හතරැස්" },
   mood: { funny: "හිනා යන", warm: "ආදරණීය", cool: "ප්‍රිමියම්", offer: "ලොකු ඕෆර්" },

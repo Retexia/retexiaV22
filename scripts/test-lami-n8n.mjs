@@ -106,6 +106,17 @@ const [IDEA, CHECK] = ["Choose the best idea", "Check the picture"], [PLAN, WATC
   ok("post: try 2 is checked with the new picture", r.sent.filter((s) => s.name === CHECK)[1].body.messages[0].content[1].image_url.url === `${LINK}t2.jpg`);
 }
 {
+  const r = await go(web1, post, { [IDEA]: () => said(idea, 1), [CHECK]: () => said(judge({ text_seen: ["අමමේ! ජූස්?", ...words.slice(1)], text_again: [...words].reverse() }), 0.5) }), x = result(r);
+  ok("post: one misread vowel sign does not spoil a correct picture", x.good && x.tries === 1 && !x.wrong.length, JSON.stringify(x));
+}
+{
+  const r = await go(web1, post, { [IDEA]: () => said(idea, 1), [CHECK]: () => said(judge({ invented: ["a green WhatsApp sign next to the phone number"] }), 0.5) }), x = result(r);
+  const fix = r.sent.filter((s) => s.name === "kie: start").at(-1).body.input.prompt;
+  ok("post: an invented WhatsApp sign is repaired, and the owner is told why", !x.good && x.tries === 2 && x.why.join() === "invented" && /Remove this, nobody gave it: a green WhatsApp sign/.test(fix), JSON.stringify(x));
+  const said1 = JSON.stringify(r.sent.find((s) => s.name === IDEA).body), drawn = r.sent.find((s) => s.name === "kie: start").body.input.prompt;
+  ok("post: the idea and the picture are told not to add contacts or box words", /Never mention WhatsApp/.test(said1) && /never the WhatsApp sign/.test(drawn) && /do not make up words for it/.test(drawn));
+}
+{
   const r = await go(web1, post, { [IDEA]: (q) => (q.times < 3 ? saysNo(429, "rate limited") : q.times === 3 ? { json: { error: { message: "timeout of 240000ms exceeded" } } } : said(idea, 1)), [CHECK]: () => said(judge(), 0.5) }), x = result(r);
   ok("post: busy three times, then it works", x.ok && r.order.filter((n) => n === `Wait: ${IDEA}`).length === 3, JSON.stringify(x));
 }

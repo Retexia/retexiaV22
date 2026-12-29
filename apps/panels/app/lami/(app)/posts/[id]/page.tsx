@@ -1,7 +1,7 @@
+import { Button } from "@retexia/ui";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Say } from "@/components/lami/face";
+import { Face } from "@/components/lami/face";
 import { Result } from "@/components/lami/result";
 import { Waiting } from "@/components/lami/waiting";
 import { pageText } from "@/lib/lami/lang";
@@ -18,7 +18,8 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   await sweep(shop.id);
   const post = await getPost(mine, id);
   if (!post) notFound();
-  const [job, month, t] = await Promise.all([lastJob(mine, id), left(shop.id), pageText()]);
+  const [job, month, t, { data: made }] = await Promise.all([lastJob(mine, id), left(shop.id), pageText(), mine.from("lami_jobs").select("kind, step, cost_lkr, why:result->why").eq("post_id", id).order("created_at", { ascending: false })]);
+  const jobs = (made as { kind: string; step: string; cost_lkr: number | null; why: string[] | null }[] | null) ?? [], why = jobs.find((j) => j.kind !== "video" && j.step === "done")?.why;
   const version = post.picture_path?.slice(-16, -4) ?? "";
 
   if (job && isRunning(job.step)) {
@@ -30,12 +31,12 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
       key={`${version}${post.video_path ?? ""}`}
       post={{
         id: post.id, status: post.status, product: post.product_name, productId: post.product_id, ratio: ratioOf(post.size), tall: post.size === TALL, version, has: Boolean(post.picture_path),
-        caption: post.caption, headline: post.headline, sure: post.sure, words: post.watch_words ?? [], video: post.video_path ? post.video_path.slice(-16, -4) : null, videoSure: post.video_sure, day: post.day,
+        caption: post.caption, headline: post.headline, sure: post.sure, words: post.watch_words ?? [], why: Array.isArray(why) ? why : [], cost: jobs.reduce((a, j) => a + Number(j.cost_lkr ?? 0), 0), video: post.video_path ? post.video_path.slice(-16, -4) : null, videoSure: post.video_sure, day: post.day,
       }}
       failed={job?.step === "failed" ? { kind: job.kind, problem: job.problem ?? "" } : null}
       redos={month.redos.left}
     >
-      {!post.picture_path && !job ? <><Say title={t.result.failed} mood="oops" /><Link href="/new" className="l-main">{t.nav.make}</Link></> : null}
+      {!post.picture_path && !job ? <><Face size={96} mood="oops" /><h1 className="type-h1 text-ink">{t.result.failed}</h1><Button size="lg" href="/new">{t.nav.make}</Button></> : null}
     </Result>
   );
 }

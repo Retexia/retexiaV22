@@ -5,6 +5,7 @@ import { cache } from "react";
 import type { Lang } from "./options";
 import { getLami } from "./session";
 import { text } from "./text";
+import { pair } from "./words";
 
 export const LANG_COOKIE = "lami_lang";
 
@@ -16,3 +17,4 @@ export const pageLang = cache(async (): Promise<Lang> => {
 });
 
 export const pageText = async () => text(await pageLang());
+export const pageT = async () => pair(await pageLang());

@@ -32,7 +32,7 @@ export function StyleCards({ value, onChange, samples, label, compact }: { value
         {STYLES.map((s) => (
           <label key={s.value} className="l-pick">
             <input className="l-hide" type="radio" name="style" value={s.value} checked={value === s.value} onChange={() => onChange(s.value)} />
-            <span className="l-pic !rounded-[18px]" style={{ aspectRatio: "4 / 5" }}>
+            <span className="l-pic !rounded-[10px]" style={{ aspectRatio: "4 / 5" }}>
               {samples.includes(s.value) ? (
                 // eslint-disable-next-line @next/next/no-img-element -- private picture from our own /media route
                 <img src={`/media/sample/${s.key}?w=400`} alt="" loading="lazy" style={{ objectPosition: "top" }} />

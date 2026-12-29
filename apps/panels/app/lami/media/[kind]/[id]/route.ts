@@ -27,6 +27,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   } else if (kind === "product" && uuid) {
     const { data } = await mine.from("lami_products").select("photo_path").eq("id", id).maybeSingle();
     path = data?.photo_path ?? null;
+  } else if (kind === "photo" && uuid) {
+    const { data } = await mine.from("lami_media").select("path").eq("id", id).maybeSingle();
+    path = data?.path ?? null;
   } else if ((kind === "post" || kind === "video") && uuid) {
     const { data } = await mine.from("lami_posts").select("picture_path, video_path, product_name").eq("id", id).maybeSingle();
     path = (kind === "video" ? data?.video_path : data?.picture_path) ?? null;

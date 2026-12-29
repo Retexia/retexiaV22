@@ -1,30 +1,33 @@
 "use client";
 
-import { CalendarDays, Check, Copy, Download, Minimize2, RotateCcw, Sparkles, WandSparkles } from "lucide-react";
-import Link from "next/link";
+import { Badge, Button, Card, cn, Dialog, Input, Textarea } from "@retexia/ui";
+import { Check, Copy, Download, Eye, Pencil, RotateCcw, WandSparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type ReactNode } from "react";
-import { approvePost, redoPost, unapprovePost } from "@/app/lami/actions";
+import { toast } from "sonner";
+import { approvePost, redoPost, saveCaption, unapprovePost } from "@/app/lami/actions";
 import { fill, problemText } from "@/lib/lami/text";
-import { Say } from "./face";
-import { useLang, useText } from "./lang";
+import { shortDay, weekday } from "@/lib/lami/words";
+import { Face } from "./face";
+import { useLang, useT, useText } from "./lang";
+import { Field, Modes } from "./panel/bits";
 
 type P = {
-  id: string; status: string; product: string; productId: string | null; ratio: number; tall: boolean; version: string; has: boolean;
-  caption: string; headline: string; sure: boolean; words: string[]; video: string | null; videoSure: boolean; day: string | null;
+  id: string; status: string; product: string; productId: string | null; ratio: number; tall: boolean; version: string; has: boolean; caption: string; headline: string; sure: boolean; words: string[]; why: string[];
+  video: string | null; videoSure: boolean; day: string | null; cost: number;
+};
+/** What Lami's check saw, in the owner's words. The codes come from the picture workflow. */
+const WHY: Record<string, [string, string]> = {
+  words: ["These words may be spelled wrong:", "මේ වචන වැරදි වෙන්න පුළුවන්:"], invented: ["There is a sign or a word you didn't give me", "ඔයා දුන්නේ නැති ලකුණක් හරි වචනයක් තියෙනවා"], product: ["The product may look different from your photo", "බඩුව ෆොටෝ එකට වඩා වෙනස් වෙන්න පුළුවන්"],
+  covered: ["Some words are covered or cut off", "සමහර වචන වැහිලා හරි කැපිලා"], strange: ["The product is used in a strange way", "බඩුව පාවිච්චි කරන විදිහ අමුතුයි"], look: ["It looks a little artificial", "ටිකක් කෘතිම පාටයි"], weak: ["The idea could be stronger", "අදහස මීට වඩා හොඳ වෙන්න පුළුවන්"], unchecked: ["I couldn't check this one", "මේක චෙක් කරගන්න බැරි වුණා"],
 };
 
 export function Result({ post, failed, redos, children }: { post: P; failed: { kind: string; problem: string } | null; redos: number; children?: ReactNode }) {
-  const t = useText();
-  const lang = useLang();
-  const router = useRouter();
-  const [problem, setProblem] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [show, setShow] = useState<"video" | "picture">(post.video ? "video" : "picture");
+  const tx = useText(), t = useT(), lang = useLang(), i = lang === "si" ? 1 : 0, router = useRouter();
+  const [problem, setProblem] = useState(""), [copied, setCopied] = useState(false), [show, setShow] = useState<"video" | "picture">(post.video ? "video" : "picture");
+  const [again, setAgain] = useState(false), [how, setHow] = useState<"redo" | "simple" | "detailed">("redo"), [tell, setTell] = useState(""), [caption, setCaption] = useState<string | null>(null);
   const [busy, begin] = useTransition();
-  const click = useRef("");
-  const sent = useRef(false);
-
+  const click = useRef(""), sent = useRef(false);
   const act = (work: () => Promise<{ ok: boolean; problem?: string }>, after?: () => void) => {
     if (sent.current) return;
     sent.current = true;
@@ -32,115 +35,77 @@ export function Result({ post, failed, redos, children }: { post: P; failed: { k
     begin(async () => {
       try {
         const r = await work();
-        if (!r.ok) {
-          setProblem(problemText(t, r.problem));
-          click.current = "";
-        } else {
-          click.current = "";
-          after?.();
-          router.refresh();
-        }
-      } catch {
-        setProblem(t.common.offline); // unknown result: the same click id is used again, so nothing is made twice
-      }
+        click.current = "";
+        if (!r.ok) setProblem(problemText(tx, r.problem));
+        else { after?.(); router.refresh(); }
+      } catch { setProblem(tx.common.offline); } // unknown result: the same click id is used again, so nothing is made twice
       sent.current = false;
     });
   };
-  const redo = (how: "redo" | "simple" | "detailed") => act(() => redoPost({ click: (click.current ||= crypto.randomUUID()), post: post.id, how }));
-
-  const day = post.day ? new Date(`${post.day}T00:00:00Z`) : null;
-  const dayText = day ? (lang === "si" ? `${t.month[day.getUTCMonth()]} ${day.getUTCDate()}` : `${t.weekday[(day.getUTCDay() + 6) % 7]} ${day.getUTCDate()} ${t.month[day.getUTCMonth()]}`) : "";
-  const approved = post.status === "approved";
+  const redo = (kind: "redo" | "simple" | "detailed", words = "") => act(() => redoPost({ click: (click.current ||= crypto.randomUUID()), post: post.id, how: kind, tell: words }), () => setAgain(false));
+  const copy = async () => { try { await navigator.clipboard.writeText(post.caption); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { toast.error(tx.common.oops); } };
+  const approved = post.status === "approved", dayText = post.day ? `${weekday(post.day, lang)} ${shortDay(post.day, lang)}` : "", words = post.words.filter(Boolean);
+  const reasons = (post.why.length ? post.why : words.length ? ["words"] : []).filter((w) => WHY[w]);
+  const film = show === "video" && Boolean(post.video);
 
   if (!post.has) {
     return (
-      <div className="grid max-w-[640px] gap-5">
-        {children ?? (
-          <>
-            <p className="l-you">{fill(t.wait.you, { p: post.product })}</p>
-            <Say title={t.result.failed} mood="oops" size={72}>{`${problemText(t, failed?.problem)} ${t.result.free}`}</Say>
-            {problem ? <p className="l-problem" role="alert">{problem}</p> : null}
-            <button type="button" className="l-main" disabled={busy} onClick={() => redo("redo")}>{t.common.tryAgain}</button>
-          </>
-        )}
+      <div className="mx-auto grid max-w-xl justify-items-center gap-5 pt-6 text-center">
+        {children ?? <><Face size={96} mood="oops" /><h1 className="type-h1 text-ink">{tx.result.failed}</h1><p className="type-body-lg text-ink-muted">{problemText(tx, failed?.problem)} {tx.result.free}</p>{problem ? <p className="rounded-md bg-danger-soft p-4 type-body text-ink" role="alert">{problem}</p> : null}<Button size="lg" loading={busy} onClick={() => redo("redo")}>{tx.common.tryAgain}</Button></>}
       </div>
     );
   }
-
-  const words = post.words.filter(Boolean);
   return (
-    <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_minmax(300px,400px)] md:gap-10">
-      <div className="grid gap-3 md:sticky md:top-8 md:order-none">
-        <div className="md:hidden"><Talk /></div>
-        {post.video ? (
-          <div className="l-chips" role="group" aria-label={t.result.video}>
-            {(["video", "picture"] as const).map((k) => (
-              <button key={k} type="button" aria-pressed={show === k} className="l-chip" style={show === k ? { background: "var(--l-ink)", color: "#fff" } : { background: "#fff" }} onClick={() => setShow(k)}>{t.result[k]}</button>
-            ))}
-          </div>
-        ) : null}
-        <div className="l-pic mx-auto w-full" style={{ aspectRatio: post.ratio, maxWidth: `min(100%, calc(86dvh * ${post.ratio}))` }}>
-          {show === "video" && post.video ? (
-            <video key={post.video} src={`/media/video/${post.id}?v=${post.video}`} poster={`/media/post/${post.id}?w=800&v=${post.version}`} controls playsInline loop preload="metadata" />
-          ) : (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-10">
+      <div className="grid gap-3 lg:sticky lg:top-20">
+        {post.video ? <Modes label={tx.result.video} value={show} onChange={(v) => setShow(v as "video" | "picture")} options={[{ value: "video", label: tx.result.video }, { value: "picture", label: tx.result.picture }]} /> : null}
+        <div className="mx-auto w-full max-w-[min(100%,calc(62dvh*var(--r)))] overflow-hidden rounded-lg bg-surface-sunk shadow-soft lg:max-w-[min(100%,calc(80dvh*var(--r)))]" style={{ aspectRatio: post.ratio, ["--r" as string]: post.ratio }}>
+          {film ? <video key={post.video} src={`/media/video/${post.id}?v=${post.video}`} poster={`/media/post/${post.id}?w=800&v=${post.version}`} controls playsInline loop preload="metadata" className="size-full" /> : (
             // eslint-disable-next-line @next/next/no-img-element -- private picture from our own /media route
-            <img src={`/media/post/${post.id}?w=1400&v=${post.version}`} alt={post.headline || post.product} />
+            <img src={`/media/post/${post.id}?w=1400&v=${post.version}`} alt={post.headline || post.product} className="size-full object-cover" />
           )}
         </div>
       </div>
-      <div className="grid gap-4">
-        <div className="max-md:hidden"><Talk /></div>
-        {failed ? <p className="l-problem">{failed.kind === "video" ? `${t.result.videoFailed} ${problemText(t, failed.problem)}` : t.result.failedKeep} {t.result.free}</p> : null}
+      <div className="grid gap-5">
+        <header className="flex items-start gap-3"><Face size={48} mood="happy" /><div className="min-w-0"><h1 className="type-h2 text-ink">{approved ? tx.result.approvedSay : tx.result.say}</h1><p className="mt-0.5 type-body text-ink-muted">{approved ? fill(tx.result.approved, { d: dayText }) : post.sure ? tx.result.saySure : post.product}</p></div></header>
+        {failed ? <p className="rounded-md bg-danger-soft p-4 type-body text-ink">{failed.kind === "video" ? `${tx.result.videoFailed} ${problemText(tx, failed.problem)}` : tx.result.failedKeep} {tx.result.free}</p> : null}
         {!post.sure && !approved ? (
-          <div className="rounded-[24px] bg-[#fbebc8] p-5 text-[#5c3c00]">
-            <p className="font-semibold">{t.result.notSure}</p>
-            {words.length ? <p className="mt-1">{t.result.notSureWords} <strong>{words.join(", ")}</strong></p> : null}
+          <div className="grid gap-2 rounded-md bg-warning-soft p-4 type-body text-ink"><p className="flex items-center gap-2 type-label"><Eye aria-hidden size={18} className="text-warning" />{tx.result.notSure}</p>
+            {reasons.length ? <ul className="grid list-disc gap-1 pl-5">{reasons.map((w) => <li key={w}>{WHY[w]![i]}{w === "words" && words.length ? <strong> {words.join(", ")}</strong> : null}</li>)}</ul> : <p>{t("I made this one before I learned to say why. Check the words, the price and the product.", "මේක හැදුවේ හේතුව කියන්න ඉගෙන ගන්න කලින්. වචන, මිල, බඩුව බලන්න.")}</p>}
           </div>
         ) : null}
-        {post.video && !post.videoSure ? <p className="rounded-[24px] bg-[#fbebc8] p-5 text-[#5c3c00]">{t.result.videoNotSure}</p> : null}
-        {problem ? <p className="l-problem" role="alert">{problem}</p> : null}
+        {post.video && !post.videoSure ? <p className="rounded-md bg-warning-soft p-4 type-body text-ink">{tx.result.videoNotSure}</p> : null}
+        {problem ? <p className="rounded-md bg-danger-soft p-4 type-body text-ink" role="alert">{problem}</p> : null}
         {approved ? (
-          <div className="l-card grid gap-4">
-            <p className="flex items-center gap-3 text-[19px] font-semibold"><span className="grid size-9 flex-none place-items-center rounded-full bg-[var(--l-green)] text-white"><Check size={20} strokeWidth={3} aria-hidden /></span>{fill(t.result.approved, { d: dayText })}</p>
-            <p className="l-note !text-[15px]">{t.result.approvedNote}</p>
-            <a href={post.video && show === "video" ? `/media/video/${post.id}?download=1` : `/media/post/${post.id}?download=1`} className="l-main" download>
-              <Download size={22} aria-hidden />{post.video && show === "video" ? t.result.downloadVideo : t.result.download}
-            </a>
-            <label className="l-field"><span className="!flex items-center gap-2"><CalendarDays size={20} aria-hidden />{t.result.day}</span>
-              <input type="date" className="l-input" value={post.day ?? ""} disabled={busy} onChange={(e) => { const v = e.target.value; if (v) act(() => approvePost(post.id, v)); }} />
-            </label>
-          </div>
-        ) : (
-          <button type="button" className="l-main" disabled={busy} onClick={() => act(() => approvePost(post.id))}><Check size={24} strokeWidth={3} aria-hidden />{t.result.approve}</button>
-        )}
-        <div className="grid grid-cols-2 gap-2.5">
-          {approved ? null : (
-            <>
-              <button type="button" className="l-soft" disabled={busy || redos === 0} onClick={() => redo("redo")}><RotateCcw size={20} aria-hidden />{t.result.redo}</button>
-              <a href={`/media/post/${post.id}?download=1`} className="l-soft" download><Download size={20} aria-hidden />{t.result.download}</a>
-              <button type="button" className="l-soft" disabled={busy || redos === 0} onClick={() => redo("simple")}><Minimize2 size={20} aria-hidden />{t.result.simple}</button>
-              <button type="button" className="l-soft" disabled={busy || redos === 0} onClick={() => redo("detailed")}><Sparkles size={20} aria-hidden />{t.result.detailed}</button>
-            </>
-          )}
-          <Link href={`/posts/${post.id}/move`} className="l-soft col-span-2 !bg-[var(--l-sky)]"><WandSparkles size={20} aria-hidden />{t.result.move}</Link>
-          {post.video && !approved ? <a href={`/media/video/${post.id}?download=1`} className="l-soft col-span-2" download><Download size={20} aria-hidden />{t.result.downloadVideo}</a> : null}
-        </div>
-        {approved ? null : <p className="l-note text-center">{redos === 0 ? t.problem.limit_redo : fill(t.result.redosLeft, { n: redos })}</p>}
-        {post.caption ? (
-          <section className="l-card grid gap-3">
-            <h2 className="l-h2">{t.result.caption}</h2>
-            <p className="break-words whitespace-pre-wrap">{post.caption}</p>
-            <button type="button" className="l-soft w-fit" onClick={async () => { try { await navigator.clipboard.writeText(post.caption); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setProblem(t.common.oops); } }}>
-              {copied ? <Check size={20} aria-hidden /> : <Copy size={20} aria-hidden />}<span aria-live="polite">{copied ? t.result.copied : t.result.copy}</span>
-            </button>
-          </section>
+          <Card className="grid gap-4 !p-5">
+            <Badge tone="success" className="justify-self-start"><Check aria-hidden size={13} strokeWidth={3} />{t("Approved", "අනුමතයි")}</Badge><p className="type-body text-ink-muted">{tx.result.approvedNote}</p>
+            <Field label={tx.result.day}><Input type="date" value={post.day ?? ""} disabled={busy} onChange={(e) => { const v = e.target.value; if (v) act(() => approvePost(post.id, v)); }} /></Field>
+            <button type="button" className="min-h-10 justify-self-start type-label text-ink-muted underline-offset-4 hover:text-ink hover:underline focus-visible:focus-ring" disabled={busy} onClick={() => act(() => unapprovePost(post.id))}>{tx.result.unapprove}</button>
+          </Card>
         ) : null}
-        {approved ? <button type="button" className="l-link mx-auto" disabled={busy} onClick={() => act(() => unapprovePost(post.id))}>{t.result.unapprove}</button> : null}
+        <div className="grid grid-cols-2 gap-2.5">
+          {approved ? null : <Button variant="secondary" disabled={busy || redos === 0} icon={<RotateCcw aria-hidden size={16} />} onClick={() => setAgain(true)}>{t("Change it", "වෙනස් කරන්න")}</Button>}
+          <Button variant="secondary" href={film ? `/media/video/${post.id}?download=1` : `/media/post/${post.id}?download=1`} download prefetch={false} icon={<Download aria-hidden size={16} />} className={cn(approved && "col-span-2")}>{film ? tx.result.downloadVideo : tx.result.download}</Button>
+          <Button variant="secondary" href={`/posts/${post.id}/move`} icon={<WandSparkles aria-hidden size={16} />} className="col-span-2">{tx.result.move}</Button>
+        </div>
+        {approved ? null : <p className="type-small text-ink-muted">{redos === 0 ? tx.problem.limit_redo : fill(tx.result.redosLeft, { n: redos })}</p>}
+        <Card as="section" className="grid gap-3 !p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="type-h3 text-ink">{tx.result.caption}</h2>{caption === null ? <div className="flex flex-wrap gap-1"><Button size="sm" variant="ghost" icon={<Pencil aria-hidden size={14} />} onClick={() => setCaption(post.caption)}>{t("Edit", "වෙනස් කරන්න")}</Button><Button size="sm" variant="ghost" disabled={!post.caption} icon={copied ? <Check aria-hidden size={14} /> : <Copy aria-hidden size={14} />} onClick={() => void copy()}><span aria-live="polite">{copied ? tx.result.copied : tx.result.copy}</span></Button></div> : null}</div>
+          {caption === null ? <p className="type-body break-words whitespace-pre-wrap text-ink">{post.caption || "–"}</p> : <><Textarea aria-label={tx.result.caption} rows={9} maxLength={2200} value={caption} onChange={(e) => setCaption(e.target.value)} /><div className="flex justify-end gap-2"><Button size="sm" variant="ghost" onClick={() => setCaption(null)}>{t("Cancel", "එපා")}</Button><Button size="sm" loading={busy} onClick={() => act(() => saveCaption({ id: post.id, caption }), () => { setCaption(null); toast.success(t("Saved", "සේව් වුණා")); })}>{t("Save", "සේව් කරන්න")}</Button></div></>}
+        </Card>
+        {post.cost ? <p className="type-small text-ink-muted">{t(`This post really cost Rs ${post.cost.toFixed(2)} to make.`, `මේ පෝස්ට් එක හදන්න ඇත්තටම ගියේ රු. ${post.cost.toFixed(2)}යි.`)}</p> : null}
+        {approved ? null : <div className="l-dock"><Button size="lg" loading={busy && !again} icon={<Check aria-hidden size={20} strokeWidth={3} />} className="w-full" onClick={() => act(() => approvePost(post.id), () => toast.success(t("It's in your playlist.", "ප්ලේලිස්ට් එකට දැම්මා.")))}>{tx.result.approve}</Button></div>}
       </div>
+      {again ? (
+        <Dialog open onOpenChange={(o) => { if (!o && !busy) setAgain(false); }} title={t("What should I change?", "මොකක්ද වෙනස් කරන්නේ?")} closeLabel={t("Close", "වහන්න")} footer={<Button loading={busy} icon={<WandSparkles aria-hidden size={16} />} onClick={() => redo(how, tell)}>{t("Make it again", "ආයෙත් හදන්න")}</Button>}>
+          <div className="grid gap-4">
+            <Field label={t("Tell me in your own words", "ඔයාගේ වචන වලින් කියන්න")}><Textarea rows={3} maxLength={200} value={tell} onChange={(e) => setTell(e.target.value)} placeholder={t("Make the price bigger. Use a red background.", "මිල ලොකු කරන්න. පසුබිම රතු කරන්න.")} /></Field>
+            <Modes label={t("Kind of change", "වෙනස් කරන විදිහ")} value={how} onChange={(v) => setHow(v as typeof how)} options={[{ value: "redo", label: t("New idea", "අලුත් අදහසක්") }, { value: "simple", label: tx.result.simple }, { value: "detailed", label: tx.result.detailed }]} />
+            {problem ? <p className="rounded-md bg-danger-soft p-3 type-body text-ink" role="alert">{problem}</p> : null}
+            <p className="type-small text-ink-muted">{fill(tx.result.redosLeft, { n: redos })}</p>
+          </div>
+        </Dialog>
+      ) : null}
     </div>
   );
-
-  function Talk() {
-    return approved ? <Say title={t.result.approvedSay} mood="happy" /> : <Say title={t.result.say} mood="happy">{post.sure ? t.result.saySure : undefined}</Say>;
-  }
 }
