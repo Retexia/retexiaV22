@@ -2,9 +2,11 @@ import { Badge, Button, Card, cn } from "@retexia/ui";
 import { ArrowRight, Check, CircleAlert, FlaskConical, Play, ShoppingBag, Sparkles, WandSparkles } from "lucide-react";
 import Link from "next/link";
 import { Face } from "@/components/lami/face";
+import { PairCards } from "@/components/lami/pairs";
 import { AskBox } from "@/components/lami/panel/ask-box";
 import { Autopilot } from "@/components/lami/panel/autopilot";
 import { ChannelMark, Face2, Heat, KeepFresh, Pic } from "@/components/lami/panel/bits";
+import { pairsFor } from "@/lib/lami/business";
 import type { Job } from "@/lib/lami/db";
 import { todayInSriLanka } from "@/lib/lami/day";
 import { pageLang, pageT } from "@/lib/lami/lang";
@@ -44,6 +46,12 @@ export default async function Home() {
   const waitingComments = (comments.data as Comment[] | null) ?? [];
   const newOrders = (orders.data as Order[] | null) ?? [];
   const log = (events.data as { id: number; what: string; details: Record<string, unknown>; at: string }[] | null) ?? [];
+
+  // The detailed designs are Sinhala for now, so a shop that posts in English gets the plain button.
+  const pairs = shop.post_language === "Sinhala" ? pairsFor(products, posts, profile, 4) : [], fresh = posts.length === 0;
+  const make = pairs.length ? <PairCards pairs={pairs} first={fresh} /> : fresh ? (
+    <Card as="section" className="flex flex-wrap items-center gap-4 !p-5"><span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-soft text-brand"><WandSparkles aria-hidden size={20} /></span><p className="min-w-0 flex-1 basis-52 type-body text-ink">{t("Your first post takes one tap and a few minutes.", "පළවෙනි පෝස්ට් එකට ඕන එක ඔබන එකයි, විනාඩි කිහිපයකුයි.")}</p><Button href="/new">{t("Make my first post", "පළවෙනි පෝස්ට් එක හදන්න")}</Button></Card>
+  ) : null;
 
   const steps = [
     { done: Boolean(profile?.goal && profile.designs.length), href: "/welcome?step=2", text: t("Tell Lami about your business and pick designs", "ඔයාගේ ව්‍යාපාරය ගැන කියලා ඩිසයින් තෝරන්න") },
@@ -101,6 +109,8 @@ export default async function Home() {
               })}
             </Card>
           ) : null}
+
+          {fresh ? make : null}
 
           <section className="grid gap-3">
             <h2 className="type-h3 text-ink">{t("Needs you", "ඔයා බලන්න ඕන")}</h2>
@@ -161,6 +171,8 @@ export default async function Home() {
               <Card className="flex flex-wrap items-center gap-4 !p-5"><span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-soft text-brand"><Sparkles aria-hidden size={20} /></span><p className="min-w-0 flex-1 basis-52 type-body text-ink-muted">{t("Your next days are empty. Lami can fill the whole week with ideas in one go.", "ඊළඟ දවස් හිස්. ලාමිට එක පාරින් සතියම පුරවන්න පුළුවන්.")}</p><Button href="/calendar?plan=1" icon={<WandSparkles aria-hidden size={16} />}>{t("Plan my week", "සතිය සැලසුම් කරන්න")}</Button></Card>
             )}
           </section>
+
+          {fresh ? null : make}
         </div>
 
         <aside className="grid gap-6">

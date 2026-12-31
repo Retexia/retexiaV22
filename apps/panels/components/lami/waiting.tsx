@@ -1,19 +1,21 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import type { DesignKey } from "@/lib/lami/business";
 import type { Step } from "@/lib/lami/options";
 import { fill } from "@/lib/lami/text";
+import { DesignPic } from "./designs";
 import { Face, type Mood } from "./face";
-import { useText } from "./lang";
+import { useT, useText } from "./lang";
 
 const MOOD: Record<string, Mood> = { waiting: "hi", thinking: "think", drawing: "draw", checking: "check" };
 const ORDER = ["thinking", "drawing", "checking"];
 
 /** Shows the real step from n8n, asked every 4 seconds. Nothing here is a guess or a fake progress bar. */
-export function Waiting({ post, job, kind, step: first, since, you, ratio, picture }: { post: string; job: string; kind: "post" | "redo" | "video"; step: Step; since: string; you: string; ratio: number; picture: string | null }) {
-  const t = useText();
+export function Waiting({ post, job, kind, step: first, since, you, ratio, picture, design, product }: { post: string; job: string; kind: "post" | "redo" | "video"; step: Step; since: string; you: string; ratio: number; picture: string | null; design: DesignKey | null; product: string | null }) {
+  const t = useText(), say = useT();
   const router = useRouter();
   const [step, setStep] = useState<Step>(first);
   const [seconds, setSeconds] = useState<number | null>(null);
@@ -78,12 +80,30 @@ export function Waiting({ post, job, kind, step: first, since, you, ratio, pictu
         </p>
         {lost ? <p className="l-problem" role="alert">{t.common.offline}</p> : null}
         <p>{t.wait.leave}</p>
+        {video ? null : (
+          <section className="mt-2 grid gap-3 rounded-lg bg-surface-sunk p-5">
+            <h2 className="flex items-center gap-2 type-h3 text-ink"><ShieldCheck aria-hidden size={18} className="text-brand" />{say("Before you see it, I check", "ඔයාට පෙන්නන්න කලින් මම බලනවා")}</h2>
+            <ul className="grid gap-2 type-body text-ink-muted sm:grid-cols-2">
+              {[say("Every word, letter by letter", "හැම වචනයක්ම, අකුරෙන් අකුරට"), say("Your price and phone number", "ඔයාගේ මිල සහ ෆෝන් නම්බර් එක"), say("The product looks like your photo", "බඩුව ඔයාගේ ෆොටෝ එක වගේමද කියලා"), say("Nothing you didn't tell me", "ඔයා නොකියපු දෙයක් දාලා නැද්ද කියලා")].map((x) => <li key={x} className="flex items-start gap-2"><Check aria-hidden size={16} strokeWidth={2.5} className="mt-1 shrink-0 text-brand" />{x}</li>)}
+            </ul>
+          </section>
+        )}
       </div>
       <div className="l-making mx-auto w-full max-md:max-w-[230px]" style={{ aspectRatio: ratio }} aria-hidden="true">
         {picture ? (
           // eslint-disable-next-line @next/next/no-img-element -- private picture from our own /media route
           <img src={picture} alt="" className="size-full object-cover opacity-60" />
-        ) : null}
+        ) : (
+          <>
+            {design ? <DesignPic k={design} className="scale-110 opacity-60 blur-[10px]" /> : null}
+            {product ? (
+              <span className="absolute inset-0 m-auto block aspect-square w-[58%] -rotate-2 self-center overflow-hidden rounded-lg border-[5px] border-white bg-white shadow-soft">
+                {/* eslint-disable-next-line @next/next/no-img-element -- private picture from our own /media route */}
+                <img src={product} alt="" className="size-full object-contain" />
+              </span>
+            ) : null}
+          </>
+        )}
       </div>
     </div>
   );

@@ -221,6 +221,11 @@ const annStory = async () => {
   await look(p, "phone-06-setup-designs"); await press(p, "Let Lami choose for me"); await step(p, 8); await look(p, "phone-06-setup-summary"); await go(d, "/welcome"); await look(d, "desk-06-setup-summary"); await go(d, "/welcome?step=4"); await look(d, "desk-06-setup-details"); await go(d, "/welcome?step=7"); await look(d, "desk-06-setup-designs");
   await press(p, "Look around first"); await p.waitForURL((u) => u.pathname === "/"); await p.getByRole("heading", { name: "Hi Gift Garden!" }).waitFor();
   check("setup ends on Home", true);
+  const cards = p.getByRole("region", { name: "Ideas ready to make" }).getByRole("link");
+  check("a new shop sees 4 ideas with its own product at once", await p.getByRole("heading", { name: "Make your first post" }).isVisible() && (await cards.count()) === 4 && (await p.locator("a[href^='/new?product='] img[src*='/media/product/']").count()) === 4);
+  await cards.nth(2).click(); await p.waitForURL(/\/new\?product=.*design=/); const wanted = new URL(p.url()).searchParams.get("design"), names = { burst: "Bright burst", wave: "Colour wave", future: "Big opportunity", home: "Family brand", frame: "Photo frame" };
+  check("an idea opens New post with its product and design chosen", await p.getByRole("radio", { name: names[wanted] }).isChecked() && await p.getByRole("radio", { name: /Dancing cactus toy/ }).isChecked(), wanted);
+  await p.goBack(); await p.getByRole("heading", { name: "Hi Gift Garden!" }).waitFor();
   await look(p, "phone-07-home-empty"); await go(d, "/"); await look(d, "desk-07-home-empty"); await go(d, "/calendar"); await look(d, "desk-08-playlist-empty"); await go(p, "/inbox"); await look(p, "phone-08-inbox-empty");
 
   // a new post
@@ -237,6 +242,7 @@ const annStory = async () => {
   await p.getByText("Thinking of ideas").waitFor(); await p.waitForTimeout(600);
   const [first] = await sql("select count(*)::int n, max(j.request->>'size') size, max(j.request->>'style') style from public.lami_jobs j join public.lami_shops s on s.id = j.shop_id where s.owner_id = $1", [ann.id]);
   check("a double click makes one order, sent once, with the chosen size", plan.seen.length === seen + 1 && first.n === 1 && first.size.includes("9:16") && first.style === "Bright and funny", JSON.stringify(first));
+  check("while waiting: the product, and what Lami checks", await p.locator(".l-making img[src*='/media/product/']").isVisible() && await p.getByText("Every word, letter by letter").isVisible());
   await look(p, "phone-10-waiting-thinking");
   await go(p, "/"); await p.getByText("Lami is working").first().waitFor(); check("people can leave: Home shows the work", true); await look(p, "phone-11-home-working");
   await go(p, `/posts/${post}/move`); check("no video from a post that's still being made", p.url().endsWith(post), p.url());
@@ -453,6 +459,8 @@ const dinaStory = async () => {
   await p.getByRole("button", { name: "පෝස්ට් එක හදන්න" }).dblclick(); await p.waitForURL(/\/posts\//); await ready(p);
   let j = await job(); const m = j.r.more;
   check("the order carries the design and the real details", j.style === "Food night" && m.kind === "Food" && m.order_label === "ORDER NOW" && m.delivery_line === "HOME DELIVERY RS. 300" && JSON.stringify(m.post) === JSON.stringify([["Special now", "සති අන්තයේ විතරයි"]]) && m.details.some(([k, x]) => k === "Packs and prices" && x.includes("; ")) && m.colours.length === 2, JSON.stringify(m));
+  const more = p.getByRole("region", { name: "තව ඩිසයින් එකක්" }).getByRole("link");
+  check("a finished post offers the same product in 3 other designs", (await more.count()) === 3 && !(await more.evaluateAll((l) => l.map((a) => a.href))).some((h) => h.includes("design=feast"))); await look(p, "phone-89-si-result"); await go(d, p.url().replace(/^https?:\/\/[^/]+/, "")); await look(d, "desk-89-si-result");
   check("this post's answer is remembered", (await profile()).answers.special === "සති අන්තයේ විතරයි");
   await press(p, "අලුතෙන් හදන්න"); await win(p).getByRole("radio").nth(1).click(); await win(p).getByRole("button", { name: "ආයෙත් හදන්න" }).click(); await until("redo", async () => (await job()).kind === "redo"); j = await job();
   check("a simpler try keeps the picked design and the details", j.r.style === "Food night" && j.r.more?.kind === "Food" && Boolean(j.r.change), JSON.stringify(j)); await ready(p);

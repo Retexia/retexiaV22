@@ -22,7 +22,7 @@ const WHY: Record<string, [string, string]> = {
   covered: ["Some words are covered or cut off", "සමහර වචන වැහිලා හරි කැපිලා"], strange: ["The product is used in a strange way", "බඩුව පාවිච්චි කරන විදිහ අමුතුයි"], look: ["It looks a little artificial", "ටිකක් කෘතිම පාටයි"], weak: ["The idea could be stronger", "අදහස මීට වඩා හොඳ වෙන්න පුළුවන්"], unchecked: ["I couldn't check this one", "මේක චෙක් කරගන්න බැරි වුණා"],
 };
 
-export function Result({ post, failed, redos, children }: { post: P; failed: { kind: string; problem: string } | null; redos: number; children?: ReactNode }) {
+export function Result({ post, failed, redos, more, children }: { post: P; failed: { kind: string; problem: string } | null; redos: number; more?: ReactNode; children?: ReactNode }) {
   const tx = useText(), t = useT(), lang = useLang(), i = lang === "si" ? 1 : 0, router = useRouter();
   const [problem, setProblem] = useState(""), [copied, setCopied] = useState(false), [show, setShow] = useState<"video" | "picture">(post.video ? "video" : "picture");
   const [again, setAgain] = useState(false), [how, setHow] = useState<"redo" | "simple" | "detailed">("redo"), [tell, setTell] = useState(""), [caption, setCaption] = useState<string | null>(null);
@@ -95,6 +95,7 @@ export function Result({ post, failed, redos, children }: { post: P; failed: { k
         </Card>
         {post.cost ? <p className="type-small text-ink-muted">{t(`This post really cost Rs ${post.cost.toFixed(2)} to make.`, `මේ පෝස්ට් එක හදන්න ඇත්තටම ගියේ රු. ${post.cost.toFixed(2)}යි.`)}</p> : null}
         {approved ? null : <div className="l-dock"><Button size="lg" loading={busy && !again} icon={<Check aria-hidden size={20} strokeWidth={3} />} className="w-full" onClick={() => act(() => approvePost(post.id), () => toast.success(t("It's in your playlist.", "ප්ලේලිස්ට් එකට දැම්මා.")))}>{tx.result.approve}</Button></div>}
+        {more}
       </div>
       {again ? (
         <Dialog open onOpenChange={(o) => { if (!o && !busy) setAgain(false); }} title={t("What should I change?", "මොකක්ද වෙනස් කරන්නේ?")} closeLabel={t("Close", "වහන්න")} footer={<Button loading={busy} icon={<WandSparkles aria-hidden size={16} />} onClick={() => redo(how, tell)}>{t("Make it again", "ආයෙත් හදන්න")}</Button>}>

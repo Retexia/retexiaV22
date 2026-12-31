@@ -19,19 +19,21 @@ import { StyleArt } from "./style-art";
 
 type Item = { id: string; name: string; price: string };
 
+const Num = ({ n }: { n: number }) => <span aria-hidden className="mr-2.5 inline-grid size-6 place-items-center rounded-full bg-brand align-[2px] text-[13px] leading-none font-semibold text-on-brand">{n}</span>;
+
 /** The studio: choose a product, say an idea, choose the look. One press makes one picture, never two. */
-export function NewPost({ items, first, size: size0, shop, profile, left, samples, offer, day }: { items: Item[]; first: string; size: string; shop: { style: string; language: string }; profile: { kind: Kind; answers: Answers; designs: string[] } | null; left: number; samples: string[]; offer: string; day: { en: string; si: string } | null }) {
+export function NewPost({ items, first, design: design0, size: size0, shop, profile, left, samples, offer, day }: { items: Item[]; first: string; design: string; size: string; shop: { style: string; language: string }; profile: { kind: Kind; answers: Answers; designs: string[] } | null; left: number; samples: string[]; offer: string; day: { en: string; si: string } | null }) {
   const tx = useText(), t = useT(), router = useRouter();
-  const [v, setV] = useState({ product: first, wish: "", size: size0, style: lookFor(profile?.designs[0] ?? shop.style, shop.language), mood: MOODS[0].value as string, language: shop.language, headline: "", buyers: "" });
+  const [v, setV] = useState({ product: first, wish: "", size: size0, style: design0 || lookFor(profile?.designs[0] ?? shop.style, shop.language), mood: MOODS[0].value as string, language: design0 ? "Sinhala" : shop.language, headline: "", buyers: "" });
   const [adding, setAdding] = useState(items.length === 0), [problem, setProblem] = useState(""), [busy, begin] = useTransition();
-  const [told, setTold] = useState<Answers>(profile?.answers ?? {}), [all, setAll] = useState(!profile?.designs.length), [plain, setPlain] = useState(false);
+  const [told, setTold] = useState<Answers>(profile?.answers ?? {}), [all, setAll] = useState(false), [plain, setPlain] = useState(false);
   const click = useRef(""), sent = useRef(false);
   const set = (k: keyof typeof v, value: string) => { setV((x) => ({ ...x, [k]: value })); setProblem(""); };
   const item = items.find((p) => p.id === v.product), look = STYLES.find((s) => s.value === v.style) ?? STYLES[0], picked = designOf(v.style), name = picked ? t(picked.en, picked.si) : tx.style[look.key];
   // The detailed designs are Sinhala for now: an English post goes back to a simple look, and the other way round.
   const mine = profile?.designs ?? [], kind = profile?.kind ?? "other", design = picked, asks = design ? asksFor(design.value, kind) : [], sinhala = v.language === "Sinhala";
   const speak = (language: string) => { setV((x) => ({ ...x, language, style: language === "Sinhala" && mine[0] ? mine[0] : lookFor(x.style, language) })); setProblem(""); };
-  const ordered = [...designsFor(kind)].sort((a, b) => Number(mine.includes(b.value)) - Number(mine.includes(a.value))), shown = all ? ordered : ordered.filter((d) => mine.includes(d.value) || d.value === v.style);
+  const ordered = [...designsFor(kind)].sort((a, b) => Number(mine.includes(b.value)) - Number(mine.includes(a.value))), top = ordered.slice(0, 4), now = ordered.find((d) => d.value === v.style), shown = all ? ordered : now && !top.includes(now) ? [now, ...top.slice(0, 3)] : top;
   const ideas = [
     { say: t("Something really funny", "හොඳටම හිනා යන එකක්"), wish: t("Make it really funny, a true small moment from Sri Lankan life.", "හොඳටම හිනා යන එකක්. ලංකාවේ ගෙවල් වල වෙන ඇත්ත පොඩි දෙයක්.") },
     { say: t("Problem and answer", "ප්‍රශ්නය සහ විසඳුම"), wish: t("Show the annoying old way, and how this makes it easy.", "පරණ කරදර විදිහයි, මේකෙන් ලේසි වෙන විදිහයි පෙන්නන්න.") },
@@ -67,7 +69,7 @@ export function NewPost({ items, first, size: size0, shop, profile, left, sample
       <header className="grid gap-1"><h1 className="type-h1 text-ink">{tx.make.say}</h1><p className="type-body text-ink-muted">{t("Choose a product. Everything else is optional.", "බඩුවක් තෝරන්න. ඉතුරු ඔක්කොම ඕන නම් විතරයි.")}</p></header>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid min-w-0 gap-6">
-          <fieldset><legend className="mb-3 type-h3 text-ink">{tx.make.pick}</legend>
+          <fieldset><legend className="mb-3 type-h3 text-ink"><Num n={1} />{tx.make.pick}</legend>
             <div className="l-row">
               {items.map((p) => (
                 <label key={p.id} className="l-pick">
@@ -85,14 +87,12 @@ export function NewPost({ items, first, size: size0, shop, profile, left, sample
             </div>
           </fieldset>
           {adding ? <Card className="!p-5"><ProductForm onDone={(id) => { set("product", id); setAdding(false); router.refresh(); }} /></Card> : null}
-          <Card as="section" className="grid gap-4 !p-5">
-            <Field label={tx.make.wishSay} hint={tx.make.wishOptional}><Textarea rows={3} maxLength={300} value={v.wish} onChange={(e) => set("wish", e.target.value)} aria-label={tx.make.wish} placeholder={tx.make.wishHint} /></Field>
-            <div className="flex flex-wrap gap-2">{ideas.map((x) => <button key={x.say} type="button" aria-pressed={v.wish === x.wish} onClick={() => set("wish", v.wish === x.wish ? "" : x.wish)} className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 type-small transition-hover focus-visible:focus-ring", v.wish === x.wish ? "border-brand bg-brand-soft text-brand" : "border-line text-ink hover:border-brand")}>{"icon" in x ? x.icon : null}{x.say}</button>)}</div>
-          </Card>
-          <Card as="section" className="grid gap-2 !p-5"><p className="type-label text-ink">{tx.make.language}</p><Modes label={tx.make.language} value={v.language} onChange={speak} options={LANGUAGES.map((l) => ({ value: l, label: tx.lang[l] }))} /></Card>
-          <fieldset><legend className="mb-1 type-h3 text-ink">{t("Detailed designs", "විස්තර සහිත ඩිසයින්")}</legend>
-            <p className="mb-3 type-small text-ink-muted">{!sinhala ? t("These are for Sinhala posts for now. English comes next.", "මේවා දැනට සිංහල පෝස්ට් වලට විතරයි. ඊළඟට ඉංග්‍රීසි.") : mine.length ? t("The ones you picked are first.", "ඔයා තෝරපු ඒවා මුලින්ම.") : t("Premium posts with real details about your business.", "ඔයාගේ ව්‍යාපාරයේ ඇත්ත විස්තර එක්ක ප්‍රිමියම් පෝස්ට්.")}</p>
-            <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4", !sinhala && "opacity-50")}>
+          <fieldset><legend className="mb-1 type-h3 text-ink"><Num n={2} />{t("Choose a design", "ඩිසයින් එකක් තෝරන්න")}</legend>
+            <div className="mb-3 grid items-center gap-x-6 gap-y-2.5 sm:grid-cols-[minmax(0,1fr)_240px]">
+            <p className="type-small text-ink-muted">{!sinhala ? t("These are for Sinhala posts for now. English comes next.", "මේවා දැනට සිංහල පෝස්ට් වලට විතරයි. ඊළඟට ඉංග්‍රීසි.") : mine.length ? t("The ones you picked are first.", "ඔයා තෝරපු ඒවා මුලින්ම.") : t("Premium posts with real details about your business.", "ඔයාගේ ව්‍යාපාරයේ ඇත්ත විස්තර එක්ක ප්‍රිමියම් පෝස්ට්.")}</p>
+            <Modes label={tx.make.language} value={v.language} onChange={speak} options={LANGUAGES.map((l) => ({ value: l, label: tx.lang[l] }))} />
+            </div>
+            <div className={cn("grid grid-cols-2 gap-3", all ? "sm:grid-cols-3 xl:grid-cols-4" : "sm:grid-cols-4", !sinhala && "opacity-50")}>
               {shown.map((d) => (
                 <label key={d.value} className="l-pick !p-1.5">
                   <input className="l-hide" type="radio" name="style" disabled={!sinhala} checked={v.style === d.value} onChange={() => set("style", d.value)} aria-label={t(d.en, d.si)} />
@@ -126,6 +126,10 @@ export function NewPost({ items, first, size: size0, shop, profile, left, sample
             </div>
           </fieldset>
           )}
+          <section aria-label={tx.make.wishSay}><h2 className="mb-3 type-h3 text-ink"><Num n={3} />{tx.make.wishSay}</h2><Card className="grid gap-4 !p-5">
+            <Field label={tx.make.wish} hint={tx.make.wishOptional}><Textarea rows={3} maxLength={300} value={v.wish} onChange={(e) => set("wish", e.target.value)} aria-label={tx.make.wish} placeholder={tx.make.wishHint} /></Field>
+            <div className="flex flex-wrap gap-2">{ideas.map((x) => <button key={x.say} type="button" aria-pressed={v.wish === x.wish} onClick={() => set("wish", v.wish === x.wish ? "" : x.wish)} className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 type-small transition-hover focus-visible:focus-ring", v.wish === x.wish ? "border-brand bg-brand-soft text-brand" : "border-line text-ink hover:border-brand")}>{"icon" in x ? x.icon : null}{x.say}</button>)}</div>
+          </Card></section>
           <Card as="section" className="grid gap-5 !p-5 md:grid-cols-2">
             <div className="grid content-start gap-2"><p className="type-label text-ink">{tx.make.size}</p><Modes label={tx.make.size} value={v.size} onChange={(x) => set("size", x)} options={SIZES.map((s) => ({ value: s.value, label: tx.size[s.key] }))} /></div>
             <div className="grid content-start gap-2"><p className="type-label text-ink">{tx.make.mood}</p><Modes label={tx.make.mood} value={v.mood} onChange={(x) => set("mood", x)} options={MOODS.map((m) => ({ value: m.value, label: tx.mood[m.key] }))} /></div>
@@ -135,7 +139,7 @@ export function NewPost({ items, first, size: size0, shop, profile, left, sample
         </div>
         <div className="grid gap-4 lg:sticky lg:top-20">
           <Card as="section" className="hidden gap-4 !p-5 lg:grid" aria-label={t("Your order", "ඔයාගේ ඇණවුම")}>
-            <div className="relative mx-auto w-full max-w-[230px]"><div className="overflow-hidden rounded-lg bg-surface-sunk shadow-soft transition-all duration-300" style={{ aspectRatio: ratioOf(v.size) }}>{design ? <DesignPic k={design.key} /> : art(look.value, look.key)}</div>
+            <div className="relative mx-auto w-full max-w-[262px]"><div className="overflow-hidden rounded-lg bg-surface-sunk shadow-soft transition-all duration-300" style={{ aspectRatio: ratioOf(v.size) }}>{design ? <DesignPic k={design.key} /> : art(look.value, look.key)}</div>
               {item ? <span className="absolute -right-5 -bottom-3 block w-24 rotate-3 overflow-hidden rounded-md border-4 border-surface-raised bg-surface-raised shadow-soft">
                 {/* eslint-disable-next-line @next/next/no-img-element -- private picture from our own /media route */}
                 <img src={`/media/product/${item.id}?w=400`} alt="" className="aspect-square w-full object-contain" /></span> : null}

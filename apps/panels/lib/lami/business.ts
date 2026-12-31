@@ -41,7 +41,7 @@ export const ASKS = {
   famous: { say: "Famous for", en: "What are you famous for?", si: "ඔයාලා නම් දරලා තියෙන්නේ මොකටද?", hint: { en: "The thing people come back for", si: "මිනිස්සු ආයෙත් එන්නේ මේකට" } },
   packs: { say: "Packs and prices", en: "Packs or menu, with prices", si: "පැක් හරි මෙනු එක, මිලත් එක්ක", hint: { en: "Lunch for 1: Rs 450\nFamily pack for 4: Rs 1,600", si: "එක්කෙනෙක්ට දවල් කෑම: රු. 450\n4 දෙනෙක්ට පවුලේ පැක්: රු. 1,600" }, long: true },
   hours: { say: "Open", en: "When are you open?", si: "විවෘත වෙලාවල්", hint: { en: "Every day, 10 am to 9 pm", si: "හැමදාම, උදේ 10 සිට රෑ 9 දක්වා" } },
-  special: { say: "Special now", en: "Anything special right now?", si: "දැන් විශේෂ දෙයක් තියෙනවද?", hint: { en: "Only on weekends. Only true offers", si: "සති අන්තයේ විතරයි. ඇත්ත ඕෆර් විතරක්" } },
+  special: { say: "Special now", en: "Anything special right now?", si: "දැන් විශේෂ දෙයක් තියෙනවද?", hint: { en: "Only on weekends", si: "සති අන්තයේ විතරයි" } },
   subject: { say: "Subject", en: "Subject or course", si: "විෂය හරි පාඨමාලාව", hint: { en: "Science", si: "විද්‍යාව" } },
   grade: { say: "Grade or level", en: "Grade or level", si: "ශ්‍රේණිය හරි මට්ටම", hint: { en: "Grade 11, O/L", si: "11 ශ්‍රේණිය, O/L" } },
   medium: { say: "Medium", en: "Medium", si: "මාධ්‍යය", hint: { en: "Sinhala medium", si: "සිංහල මාධ්‍යය" } },
@@ -93,6 +93,19 @@ export const asksFor = (value: string, kind: string): AskKey[] => {
   const d = designOf(value), own = (KINDS[kind as Kind] ?? KINDS.other).asks as readonly AskKey[];
   return d ? (d.asks as readonly AskKey[]).filter((k) => own.includes(k)) : [];
 };
+
+export type Pair = { product: string; name: string; design: string };
+/** Products and fitting designs this shop has not put together yet. The owner's own picks come first, and every product gets a turn. */
+export function pairsFor(items: { id: string; name: string }[], made: { product_id: string | null; style: string }[], profile: { kind: string; designs: string[] } | null, most: number): Pair[] {
+  const kind = profile?.kind ?? "other", mine = profile?.designs ?? [];
+  const looks = [...mine, ...designsFor(kind).filter((d) => (d.fits as readonly string[]).includes(kind) && !mine.includes(d.value)).map((d) => d.value)].filter((v) => designOf(v));
+  const used = new Set(made.map((p) => `${p.product_id}|${p.style}`)), out: Pair[] = [];
+  for (let round = 0; round < items.length; round++) for (const [i, design] of looks.entries()) {
+    const item = items[(i + round) % items.length]!;
+    if (out.length < most && !used.has(`${item.id}|${design}`)) out.push({ product: item.id, name: item.name, design });
+  }
+  return out;
+}
 
 /** The detailed designs are drawn in Sinhala for now. An English post keeps the simple looks. */
 export const lookFor = (style: string, language: string) => (designOf(style) && language !== "Sinhala" ? "Let Lami choose" : style);

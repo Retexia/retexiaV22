@@ -2,11 +2,13 @@ import { Button } from "@retexia/ui";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Face } from "@/components/lami/face";
+import { OtherDesigns } from "@/components/lami/pairs";
 import { Result } from "@/components/lami/result";
 import { Waiting } from "@/components/lami/waiting";
+import { designOf, pairsFor } from "@/lib/lami/business";
 import { pageText } from "@/lib/lami/lang";
 import { isRunning, ratioOf, TALL } from "@/lib/lami/options";
-import { lastJob, left, post as getPost, requireShop, sweep } from "@/lib/lami/session";
+import { lastJob, left, post as getPost, posts as getPosts, profileOf, requireShop, sweep } from "@/lib/lami/session";
 import { fill } from "@/lib/lami/text";
 
 export const metadata: Metadata = { title: "Post" };
@@ -24,8 +26,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
 
   if (job && isRunning(job.step)) {
     const you = { post: t.wait.you, redo: t.wait.youRedo, video: t.wait.youVideo }[job.kind];
-    return <Waiting key={job.id} post={post.id} job={job.id} kind={job.kind} step={job.step} since={job.created_at} you={fill(you, { p: post.product_name })} ratio={ratioOf(post.size)} picture={post.picture_path ? `/media/post/${post.id}?w=800&v=${version}` : null} />;
+    return <Waiting key={job.id} post={post.id} job={job.id} kind={job.kind} step={job.step} since={job.created_at} you={fill(you, { p: post.product_name })} ratio={ratioOf(post.size)} picture={post.picture_path ? `/media/post/${post.id}?w=800&v=${version}` : null} design={designOf(post.style)?.key ?? null} product={post.product_id ? `/media/product/${post.product_id}?w=800` : null} />;
   }
+  const others = shop.post_language === "Sinhala" && post.product_id && post.picture_path ? pairsFor([{ id: post.product_id, name: post.product_name }], [post, ...(await getPosts(mine, 60))], await profileOf(mine), 3) : [];
   return (
     <Result
       key={`${version}${post.video_path ?? ""}`}
@@ -35,6 +38,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
       }}
       failed={job?.step === "failed" ? { kind: job.kind, problem: job.problem ?? "" } : null}
       redos={month.redos.left}
+      more={others.length ? <OtherDesigns pairs={others} /> : null}
     >
       {!post.picture_path && !job ? <><Face size={96} mood="oops" /><h1 className="type-h1 text-ink">{t.result.failed}</h1><Button size="lg" href="/new">{t.nav.make}</Button></> : null}
     </Result>
