@@ -103,6 +103,7 @@ const person = async (email, name, listed) => {
   return { id: u.id, client, cookies: [...jar].map(([n, value]) => ({ name: n, value, url: APP })) };
 };
 await sql("insert into public.lami_settings (key, value) values ('webhooks', $1) on conflict (key) do update set value = excluded.value", [JSON.stringify({ post: `http://127.0.0.1:${N8N}/post`, video: `http://127.0.0.1:${N8N}/video`, think: `http://127.0.0.1:${N8N}/think` })]);
+const dina = await person("dina@lami.test", "Dina", true);
 const [ann, ben, cara, guest] = [await person("ann@lami.test", "Ann", true), await person("ben@lami.test", "Ben", true), await person("cara@lami.test", "Cara", true), await person("guest@lami.test", "Guest", false)];
 
 if (process.env.PLAY) {
@@ -166,6 +167,8 @@ const go = (p, path) => p.goto(APP + path, { waitUntil: "load" });
 const press = (p, name) => p.getByRole("button", { name, exact: true }).click();
 const ready = (p) => p.getByRole("button", { name: /^(Approve|හා, හොඳයි)$/ }).waitFor({ timeout: 40_000 });
 
+const pick = async (p, name) => p.getByRole("radio", { name, exact: true }).check({ force: true });
+const step = (p, n) => p.waitForURL((u) => u.searchParams.get("step") === String(n));
 let post = "", annProduct = null;
 /** One shop's story. A problem in one story never hides the others. */
 const story = (name, f) => f().catch((e) => { bad.push(`${name} stopped: ${String(e).split("\n")[0]}`); console.log(name, e); });
@@ -197,25 +200,32 @@ const annStory = async () => {
   let p = await open(ann, PHONE); const d = await open(ann, DESK);
   await go(p, "/"); await p.waitForURL(/\/welcome/); check("a new shop starts at the setup", true);
   await look(p, "phone-03-setup-shop");
-  await p.getByLabel("Shop name").fill("Gift Garden"); await p.getByLabel("What do you sell?").fill("Funny gifts and toys"); await p.getByLabel("Phone number for orders").fill("077 123 4567");
-  await press(p, "Next"); await p.waitForURL(/step=2/); await look(p, "phone-04-setup-logo");
+  await p.getByLabel("Shop name").fill("Gift Garden"); await p.getByLabel("Phone number for orders").fill("077 123 4567"); await press(p, "Next"); await step(p, 2);
+  check("no kind chosen: Next stays off", await p.getByRole("button", { name: "Next", exact: true }).isDisabled());
+  await go(p, "/welcome?step=7"); check("nobody can jump over the questions", await p.getByText("What kind of business is it?").isVisible());
+  await pick(p, "Product shop"); await look(p, "phone-04-setup-kind"); await press(p, "Next"); await step(p, 3);
+  await pick(p, "More orders"); await p.locator(".l-chip", { hasText: "Parents of school children" }).click(); await p.getByLabel("Tell me about it in your own words").fill("Funny gifts and toys"); await look(p, "phone-04-setup-goal"); await press(p, "Next"); await step(p, 4);
+  await p.getByLabel("What are you famous for?").fill("Toys that make people laugh"); await p.locator(".l-chip", { hasText: "All over Sri Lanka" }).click(); await p.getByLabel("Delivery price (Rs)").fill("450"); await look(p, "phone-04-setup-details"); await press(p, "Next"); await step(p, 5);
   await p.locator("input[type=file]").setInputFiles({ name: "x.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
   check("a wrong file gets a friendly message", await p.getByText("Please choose a JPG, PNG or WebP photo.").isVisible());
   await p.locator("input[type=file]").setInputFiles(photo("logo.png", await sharp({ create: { width: 500, height: 300, channels: 4, background: "#005de0" } }).png().toBuffer(), "image/png"));
   await p.getByText("Choose another").waitFor();
   check("the logo is saved and shown", await p.locator("img[src*='/media/logo/']").evaluate((i) => i.decode().then(() => i.naturalWidth > 0)));
-  await press(p, "Next"); await p.waitForURL(/step=3/);
+  check("Lami takes the shop's colour from the logo", (await p.getByRole("button", { name: "Colour #005de0" }).getAttribute("aria-pressed")) === "true"); await look(p, "phone-04-setup-logo");
+  await press(p, "Next"); await step(p, 6);
   await p.getByLabel("Product name").fill("Dancing cactus toy"); await press(p, "Save product");
   check("no photo: Lami asks for it", await p.getByText("Please add a photo first.").isVisible());
   await p.getByLabel("Price (Rs)").fill("1,700"); await p.getByLabel("True facts").fill("Sings, dances and repeats your voice"); await p.locator("input[type=file]").setInputFiles(photo());
   await look(p, "phone-05-setup-product");
-  await press(p, "Save product"); await p.waitForURL(/step=4/); await p.getByText("Bright and funny").click(); await look(p, "phone-06-setup-style");
-  await press(p, "Start with Lami"); await p.waitForURL((u) => u.pathname === "/"); await p.getByRole("heading", { name: "Hi Gift Garden!" }).waitFor();
+  await press(p, "Save product"); await step(p, 7);
+  await look(p, "phone-06-setup-designs"); await press(p, "Let Lami choose for me"); await step(p, 8); await look(p, "phone-06-setup-summary"); await go(d, "/welcome"); await look(d, "desk-06-setup-summary"); await go(d, "/welcome?step=4"); await look(d, "desk-06-setup-details"); await go(d, "/welcome?step=7"); await look(d, "desk-06-setup-designs");
+  await press(p, "Look around first"); await p.waitForURL((u) => u.pathname === "/"); await p.getByRole("heading", { name: "Hi Gift Garden!" }).waitFor();
   check("setup ends on Home", true);
   await look(p, "phone-07-home-empty"); await go(d, "/"); await look(d, "desk-07-home-empty"); await go(d, "/calendar"); await look(d, "desk-08-playlist-empty"); await go(p, "/inbox"); await look(p, "phone-08-inbox-empty");
 
   // a new post
   await go(p, "/new");
+  check("the picked design is chosen at first", await p.getByRole("radio", { name: "Bright burst" }).isChecked()); await pick(p, "Bright and funny");
   await press(p, "Something really funny");
   check("an idea button fills the box", /really funny/.test(await p.getByLabel("Say what you want, in your own words").inputValue()));
   await p.getByLabel("Say what you want, in your own words").fill("Show it on a study table. Make it funny!");
@@ -292,10 +302,10 @@ const annStory = async () => {
   await go(p, "/posts"); await look(p, "phone-24-posts"); await go(d, "/posts"); await look(d, "desk-24-posts"); await go(d, "/"); await look(d, "desk-25-home");
 
   // settings and Sinhala, with very long names
-  await go(p, "/settings"); await p.getByLabel("Your own rules").fill("Never use red."); await p.getByText("Dark luxury").click(); await p.locator("label.l-chip", { hasText: "සිංහල" }).click(); await look(p, "phone-26-settings");
+  await go(p, "/settings"); await p.getByLabel("Your own rules").fill("Never use red."); await p.locator("fieldset", { hasText: "Posts in" }).last().locator(".l-chip", { hasText: "English" }).click(); await p.getByText("Dark luxury").click(); await p.locator("label.l-chip", { hasText: "සිංහල" }).click(); await look(p, "phone-26-settings");
   await press(p, "Save changes"); await p.getByText("සේව් වුණා").first().waitFor();
-  const [s] = await sql("select style, rules, ui_language from public.lami_shops where owner_id = $1", [ann.id]);
-  check("settings are saved and the app turns Sinhala", s.style === "Dark luxury" && s.rules === "Never use red." && s.ui_language === "si", JSON.stringify(s));
+  const [s] = await sql("select style, rules, ui_language, post_language from public.lami_shops where owner_id = $1", [ann.id]);
+  check("settings are saved and the app turns Sinhala", s.style === "Dark luxury" && s.post_language === "English" && s.rules === "Never use red." && s.ui_language === "si", JSON.stringify(s));
   await sql("update public.lami_posts set product_name = 'ඔයා කියන හැම දෙයක්ම ආයෙත් කියන නටන කැක්ටස් සෙල්ලම් බඩුව සහ USB චාජර් කේබලය', watch_words = '[\"අන්තර්ජාතිකකරණය\"]', sure = false where id = $1", [post]);
   await sql("update public.lami_shops set name = 'ශ්‍රී ලංකා තෑගි සහ සෙල්ලම් බඩු වෙළඳසැල මහනුවර' where owner_id = $1", [ann.id]);
   await Promise.all([[p, "phone"], [d, "desk"]].map(async ([x, n]) => { for (const [path, name] of [["/", "home"], ["/new", "new"], [`/posts/${post}`, "result"], [`/posts/${post}/move`, "move"], ["/calendar", "playlist"], ["/settings", "settings"], ["/comments", "comments"], ["/reports", "reports"], ["/brain", "brain"], ["/try", "try"], ["/connect", "connect"], ["/offers", "offers"], ["/ask", "ask"], ["/inbox", "inbox"], ["/orders", "orders"], ["/products", "products"], ["/photos", "photos"]]) { await go(x, path); await look(x, `${n}-30-si-${name}`); } }));
@@ -417,18 +427,57 @@ const caraStory = async () => {
   return shop.id;
 };
 
+/* ------------------------- Dina: a food shop, questions and designs, in Sinhala --- */
+const dinaStory = async () => {
+  const p = await open(dina, PHONE), d = await open(dina, DESK), job = async () => (await sql("select j.kind, j.request r, p.style from public.lami_jobs j join public.lami_posts p on p.id = j.post_id join public.lami_shops s on s.id = j.shop_id where s.owner_id = $1 order by j.created_at desc limit 1", [dina.id]))[0];
+  const profile = async () => (await sql("select f.* from public.lami_profiles f join public.lami_shops s on s.id = f.shop_id where s.owner_id = $1", [dina.id]))[0];
+  await go(p, "/welcome"); await p.getByRole("button", { name: /සිංහල/ }).click(); await p.getByLabel("කඩේ නම").fill("දිනා කිචන්"); await p.getByLabel("ඕඩර් ගන්න ෆෝන් නම්බර් එක").fill("077 222 3333"); await press(p, "ඊළඟට"); await step(p, 2);
+  await pick(p, "කෑම"); await look(p, "phone-80-si-kind"); await press(p, "ඊළඟට"); await step(p, 3);
+  check("a food shop is not asked about students", !(await p.getByText("තව ළමයි").count())); await pick(p, "තව ඕඩර්"); await look(p, "phone-81-si-goal"); await press(p, "ඊළඟට"); await step(p, 4);
+  check("and is asked about its menu, not about warranty", await p.getByLabel("පැක් හරි මෙනු එක, මිලත් එක්ක").isVisible() && !(await p.getByLabel("වගකීම හරි මාරු කිරීම").count()));
+  await p.getByLabel("ඔයාලා නම් දරලා තියෙන්නේ මොකටද?").fill("කීරිසම්බා ෆ්‍රයිඩ් රයිස්"); await p.locator(".l-chip", { hasText: "මගේ පැත්තට විතරයි" }).click(); await p.getByLabel("ඩිලිවරි ගාණ (රු.)").fill("Rs. 300"); await look(p, "phone-82-si-details"); await press(p, "ඊළඟට"); await step(p, 5);
+  await p.getByRole("button", { name: "පාට #d62828" }).click(); await p.getByRole("button", { name: "පාට #fcbf49" }).click(); await p.getByRole("button", { name: "පාට #0077b6" }).click(); check("two colours at most: the oldest goes", (await p.locator("button[aria-pressed=true]").count()) === 2); await press(p, "ඊළඟට"); await step(p, 6);
+  await p.getByLabel("බඩුවේ නම").fill("Fried Rice"); await p.getByLabel("මිල (රු.)").fill("950"); await p.locator("input[type=file]").setInputFiles(photo()); await press(p, "බඩුව සේව් කරන්න"); await step(p, 7);
+  const boxes = p.locator("input[name=design]"); check("nine designs, the food one first", (await boxes.count()) === 9 && (await boxes.first().getAttribute("value")) === "Food night");
+  check("every sample picture opens", (await p.locator(".l-pick img").evaluateAll((l) => Promise.all(l.map((i) => { i.loading = "eager"; return i.decode().then(() => i.naturalWidth); })))).every((w) => w >= 800));
+  const tap = (n) => p.locator(`input[name=design][value="${n}"]`).click({ force: true });
+  await tap("Food night"); await tap("Price cards"); await p.locator(`input[name=design][value="Family brand"]`).dispatchEvent("click"); check("a third design is not taken, and Lami says why", await p.getByText("උපරිම දෙකයි").isVisible() && !(await p.locator(`input[value="Family brand"]`).isChecked()));
+  await p.getByRole("button", { name: "රස රෑ ලොකුවට බලන්න" }).click(); await win(p).locator("img").waitFor(); await look(p, "phone-83-si-design-big", false); await win(p).getByRole("button", { name: "වහන්න" }).click(); await look(p, "phone-84-si-designs");
+  await press(p, "ඊළඟට"); await step(p, 8);
+  check("the summary asks only for what the picked designs still need", await p.getByLabel("දැන් විශේෂ දෙයක් තියෙනවද?").isVisible() && await p.getByLabel("පැක් හරි මෙනු එක, මිලත් එක්ක").isVisible() && (await p.locator("form .l-field").count()) === 2);
+  await p.getByLabel("පැක් හරි මෙනු එක, මිලත් එක්ක").fill("එක්කෙනෙක්ට: රු. 950\n4 දෙනෙක්ට: රු. 3,400"); await look(p, "phone-85-si-summary"); await go(d, "/welcome"); await look(d, "desk-85-si-summary");
+  await press(p, "මගේ පළවෙනි පෝස්ට් එක හදමු"); await p.waitForURL(/\/new\?product=/);
+  const f = await profile(); check("all answers are kept", f.kind === "food" && f.goal === "orders" && f.answers.packs.includes("3,400") && f.answers.delivery === "town" && f.designs.join() === "Food night,Price cards" && f.colours.length === 2, JSON.stringify(f));
+  const [brain] = await sql("select delivery, extra from public.lami_brains where shop_id = $1", [f.shop_id]); check("and Lami uses them when he answers customers", brain.delivery === "Home delivery Rs 300." && brain.extra.includes("කීරිසම්බා"), JSON.stringify(brain));
+  await p.getByLabel("දැන් විශේෂ දෙයක් තියෙනවද?").fill("සති අන්තයේ විතරයි"); await look(p, "phone-86-si-new"); await go(d, "/new"); await look(d, "desk-86-si-new");
+  await p.getByRole("button", { name: "පෝස්ට් එක හදන්න" }).dblclick(); await p.waitForURL(/\/posts\//); await ready(p);
+  let j = await job(); const m = j.r.more;
+  check("the order carries the design and the real details", j.style === "Food night" && m.kind === "Food" && m.order_label === "ORDER NOW" && m.delivery_line === "HOME DELIVERY RS. 300" && JSON.stringify(m.post) === JSON.stringify([["Special now", "සති අන්තයේ විතරයි"]]) && m.details.some(([k, x]) => k === "Packs and prices" && x.includes("; ")) && m.colours.length === 2, JSON.stringify(m));
+  check("this post's answer is remembered", (await profile()).answers.special === "සති අන්තයේ විතරයි");
+  await p.getByRole("button", { name: "වෙනස් කරන්න", exact: true }).last().click(); await win(p).getByRole("radio").nth(1).click(); await win(p).getByRole("button", { name: "ආයෙත් හදන්න" }).click(); await until("redo", async () => (await job()).kind === "redo"); j = await job();
+  check("a simpler try keeps the picked design and the details", j.r.style === "Food night" && j.r.more?.kind === "Food" && Boolean(j.r.change), JSON.stringify(j)); await ready(p);
+  await go(p, "/new"); await p.getByRole("radio", { name: "ඉංග්‍රීසි" }).or(p.getByRole("radio", { name: "English" })).first().click();
+  check("an English post can't take a Sinhala design yet, and the page says so", await p.getByRole("radio", { name: "රස රෑ" }).isDisabled() && await p.getByText("ඊළඟට ඉංග්‍රීසි").first().isVisible()); await look(p, "phone-87-si-new-english");
+  await sql("insert into public.lami_products (shop_id, name, price, photo_path) select id, 'Kottu', '800', (select photo_path from public.lami_products x where x.shop_id = s.id limit 1) from public.lami_shops s where owner_id = $1", [dina.id]);
+  await go(p, "/settings"); check("Settings shows the picked designs", await p.getByText("මිල කාඩ්").isVisible()); await look(p, "phone-88-si-settings");
+  await go(p, "/welcome?step=7"); await p.locator(`input[value="Price cards"]`).dispatchEvent("click"); await press(p, "ඊළඟට"); await step(p, 8); await press(p, "සේව් කරන්න"); await p.waitForURL(/\/settings/); check("a finished shop can change its designs later", (await profile()).designs.join() === "Food night");
+  const { data } = await dina.client.from("lami_profiles").update({ goal: "brand" }).select(); check("answers can be changed only through the site", !data?.length && (await profile()).goal === "orders");
+};
+
 /* ---------------------------------------- Ben: another shop, limits, keys --- */
 const benStory = async (caraShop) => {
   const b2 = await open(ben, PHONE);
   await go(b2, "/welcome");
-  await b2.getByLabel("Shop name").fill("Ben Books"); await b2.getByLabel("Phone number for orders").fill("0771111111"); await press(b2, "Next"); await b2.waitForURL(/step=2/); await press(b2, "Skip for now"); await b2.waitForURL(/step=3/);
-  await b2.getByLabel("Product name").fill("Notebook"); await b2.locator("input[type=file]").setInputFiles(photo()); await press(b2, "Save product"); await b2.waitForURL(/step=4/); await press(b2, "Start with Lami"); await b2.waitForURL((u) => u.pathname === "/");
+  await b2.getByLabel("Shop name").fill("Ben Books"); await b2.getByLabel("Phone number for orders").fill("0771111111"); await press(b2, "Next"); await step(b2, 2);
+  await pick(b2, "Something else"); await press(b2, "Next"); await step(b2, 3); await pick(b2, "More calls"); await press(b2, "Next"); await step(b2, 4); await press(b2, "Next"); await step(b2, 5); await press(b2, "Next"); await step(b2, 6);
+  await b2.getByLabel("Product name").fill("Notebook"); await b2.locator("input[type=file]").setInputFiles(photo()); await press(b2, "Save product"); await step(b2, 7); await press(b2, "Let Lami choose for me"); await step(b2, 8); await press(b2, "Look around first"); await b2.waitForURL((u) => u.pathname === "/");
+  check("empty answers are fine: the setup still finishes", true);
   const tries = await b2.evaluate(async ([a, c]) => Promise.all([`/media/post/${a}`, `/media/video/${a}`, `/media/product/${c}`, `/status/${a}`, `/posts/${a}`, `/posts/${a}/move`].map(async (u) => [u.split("/").slice(1, 3).join("/"), (await fetch(u, { redirect: "manual" })).status])), [post, annProduct.id]);
   check("Ben can't open Ann's posts, pictures, video, product or status", tries.every(([, st]) => st === 404), JSON.stringify(tries));
-  const all = ["lami_shops", "lami_products", "lami_posts", "lami_jobs", "lami_brains", "lami_faqs", "lami_media", "lami_campaigns", "lami_slots", "lami_channels", "lami_people", "lami_chats", "lami_messages", "lami_comments", "lami_orders", "lami_talks", "lami_sends", "lami_events", "lami_thoughts"];
+  const all = ["lami_shops", "lami_products", "lami_posts", "lami_jobs", "lami_profiles", "lami_brains", "lami_faqs", "lami_media", "lami_campaigns", "lami_slots", "lami_channels", "lami_people", "lami_chats", "lami_messages", "lami_comments", "lami_orders", "lami_talks", "lami_sends", "lami_events", "lami_thoughts"];
   const [mineIs] = await sql("select id from public.lami_shops where owner_id = $1", [ben.id]), leaks = [];
   for (const x of all) { const { data } = await ben.client.from(x).select("*"); if ((data ?? []).some((r) => (x === "lami_shops" ? r.id : r.shop_id) !== mineIs.id)) leaks.push(x); }
-  check("straight from the database Ben sees only his own shop, in all 19 tables", leaks.length === 0, leaks.join(", "));
+  check("straight from the database Ben sees only his own shop, in all 20 tables", leaks.length === 0, leaks.join(", "));
   const [chat] = await sql("select id from public.lami_chats where shop_id = $1 limit 1", [caraShop]);
   await go(b2, `/inbox?chat=${chat.id}`); check("Ben can't open Cara's chat", !(await b2.getByLabel("Your answer").isVisible().catch(() => false)));
   check("Ben can't change his limits, access, orders or the main switch", (await ben.client.from("lami_shops").update({ limits: { posts: 999 } }).select()).data?.length !== 1 && !(await ben.client.from("lami_settings").select("*")).data?.length && Boolean((await ben.client.from("lami_access").insert({ user_id: guest.id })).error) && Boolean((await ben.client.from("lami_orders").insert({ shop_id: mineIs.id, number: 1 })).error));
@@ -446,8 +495,8 @@ const benStory = async (caraShop) => {
 };
 
 try {
-  const only = process.env.ONLY?.split(",") ?? ["door", "ann", "cara", "ben"];
-  const [, , shopId] = await Promise.all([only.includes("door") && story("door", door), only.includes("ann") && story("Ann", annStory), only.includes("cara") && story("Cara", caraStory)]);
+  const only = process.env.ONLY?.split(",") ?? ["door", "ann", "cara", "dina", "ben"];
+  const [, , shopId] = await Promise.all([only.includes("door") && story("door", door), only.includes("ann") && story("Ann", annStory), only.includes("cara") && story("Cara", caraStory), only.includes("dina") && story("Dina", dinaStory)]);
   if (only.includes("ben") && annProduct && shopId) await story("Ben", () => benStory(shopId));
 } catch (e) {
   bad.push(`stopped: ${String(e).split("\n")[0]}`);

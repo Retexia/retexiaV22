@@ -7,7 +7,7 @@ import { shrink } from "@/lib/lami/shrink";
 import { problemText } from "@/lib/lami/text";
 import { useText } from "./lang";
 
-export function LogoForm({ has, version }: { has: boolean; version: string }) {
+export function LogoForm({ has, version, onColours }: { has: boolean; version: string; onColours?: (c: string[]) => void }) {
   const t = useText();
   const [problem, setProblem] = useState("");
   const [busy, begin] = useTransition();
@@ -36,7 +36,8 @@ export function LogoForm({ has, version }: { has: boolean; version: string }) {
                   const data = new FormData();
                   data.set("file", await shrink(f));
                   const r = await saveLogo(data);
-                  if (!r.ok) setProblem(problemText(t, r.problem));
+                  if (r.ok) onColours?.(r.colours);
+                  else setProblem(problemText(t, r.problem));
                 } catch {
                   setProblem(t.common.offline);
                 }

@@ -8,7 +8,7 @@ import { problemText } from "@/lib/lami/text";
 import { useText } from "./lang";
 
 /** One product: real photo, name, price, true facts. */
-export function ProductForm({ onDone, button }: { onDone: (id: string) => void; button?: string }) {
+export function ProductForm({ onDone, button, words }: { onDone: (id: string) => void; button?: string; words?: { name?: string; price?: string; hint?: string } }) {
   const t = useText();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
@@ -59,9 +59,9 @@ export function ProductForm({ onDone, button }: { onDone: (id: string) => void; 
         )}
       </label>
       <div className="grid gap-4">
-        <label className="l-field"><span>{t.product.name}</span><input className="l-input" name="name" maxLength={80} required /></label>
-        <label className="l-field"><span>{t.product.price}</span><input className="l-input" name="price" inputMode="decimal" maxLength={20} placeholder="1,650" /></label>
-        <label className="l-field"><span>{t.product.facts}</span><textarea className="l-input" name="facts" maxLength={400} placeholder={t.product.factsHint} /><small>{t.product.factsNote}</small></label>
+        <label className="l-field"><span>{words?.name ?? t.product.name}</span><input className="l-input" name="name" maxLength={80} required /></label>
+        <label className="l-field"><span>{words?.price ?? t.product.price}</span><input className="l-input" name="price" inputMode="decimal" maxLength={20} placeholder="1,650" /></label>
+        <label className="l-field"><span>{t.product.facts}</span><textarea className="l-input" name="facts" maxLength={400} placeholder={words?.hint ?? t.product.factsHint} /><small>{t.product.factsNote}</small></label>
         {problem ? <p className="l-problem" role="alert">{problem}</p> : null}
         <button className="l-main" disabled={busy}>{busy ? t.make.sending : (button ?? t.product.save)}</button>
       </div>

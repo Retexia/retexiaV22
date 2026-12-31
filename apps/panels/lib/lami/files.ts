@@ -19,6 +19,21 @@ export async function cleanPhoto(file: File, keepClear: boolean): Promise<{ byte
   }
 }
 
+/** The one or two strongest colours of a logo. Grey, white and black don't count. */
+export async function coloursOf(bytes: Buffer): Promise<string[]> {
+  const { data } = await sharp(bytes).resize(64, 64, { fit: "inside" }).flatten({ background: "#ffffff" }).toColourspace("srgb").raw().toBuffer({ resolveWithObject: true });
+  const found = new Map<number, { n: number; rgb: [number, number, number] }>();
+  for (let i = 0; i + 2 < data.length; i += 3) {
+    const rgb: [number, number, number] = [data[i]!, data[i + 1]!, data[i + 2]!], max = Math.max(...rgb), min = Math.min(...rgb);
+    if (max - min < 48 || max < 50) continue;
+    const [r, g, b] = rgb, d = max - min, h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4, key = Math.round(h * 2) % 12;
+    const f = found.get(key) ?? { n: 0, rgb: [0, 0, 0] };
+    found.set(key, { n: f.n + 1, rgb: [f.rgb[0] + r, f.rgb[1] + g, f.rgb[2] + b] });
+  }
+  const best = [...found.values()].sort((a, b) => b.n - a.n), most = best[0]?.n ?? 0;
+  return best.filter((x) => x.n >= 12 && x.n > most * 0.2).slice(0, 2).map((x) => `#${x.rgb.map((v) => Math.round(v / x.n).toString(16).padStart(2, "0")).join("")}`);
+}
+
 export async function saveFile(path: string, bytes: Buffer, contentType: string) {
   const { error } = await lamiDb().storage.from(BUCKET).upload(path, bytes, { contentType, upsert: true });
   if (error) throw new Error(`lami upload: ${error.message}`);

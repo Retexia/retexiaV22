@@ -6,13 +6,14 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { lamiDb } from "@/lib/lami/db";
 import { todayInSriLanka } from "@/lib/lami/day";
-import { cleanPhoto, saveFile } from "@/lib/lami/files";
-import { LANG_COOKIE } from "@/lib/lami/lang";
+import { cleanPhoto, coloursOf, saveFile } from "@/lib/lami/files";
+import { ASK_KEYS, ASKS, asksFor, BUYER_KEYS, deliveryLine, designOf, DESIGNS, GOAL_KEYS, KIND_KEYS, KINDS, lookFor, PLAIN, type Answers, type AskKey } from "@/lib/lami/business";
+import { LANG_COOKIE, pageLang } from "@/lib/lami/lang";
 import { line, long, me, myShop, safely, values, type Done } from "@/lib/lami/act";
 import { brainOf, event } from "@/lib/lami/manager";
-import { ENERGIES, LANGUAGES, MOODS, MOTIONS, MUSIC, SIZES, STYLES, TALL } from "@/lib/lami/options";
-import { startJob } from "@/lib/lami/orders";
-import { getLami } from "@/lib/lami/session";
+import { ENERGIES, LANGUAGES, MOODS, MOTIONS, LOOKS, MUSIC, SIZES, TALL } from "@/lib/lami/options";
+import { moreFor, startJob } from "@/lib/lami/orders";
+import { getLami, profileOf } from "@/lib/lami/session";
 
 /* ------------------------------------------------------------------ the shop --- */
 
@@ -30,19 +31,21 @@ export async function saveShop(input: unknown): Promise<Done> {
     const db = lamiDb();
     const { error } = shop
       ? await db.from("lami_shops").update({ ...v, updated_at: new Date().toISOString() }).eq("id", shop.id).eq("owner_id", userId)
-      : await db.from("lami_shops").insert({ ...v, owner_id: userId });
+      : await db.from("lami_shops").insert({ ...v, owner_id: userId, ui_language: await pageLang() }); // the language they chose on the first page
     if (error) throw error;
     revalidatePath("/lami", "layout");
     return { ok: true };
   });
 }
 
-const settingsSchema = shopSchema.extend({ style: z.enum(values(STYLES)), rules: long(500), ui_language: z.enum(["en", "si"]) }).partial();
+const settingsSchema = shopSchema.extend({ style: z.enum(values(LOOKS)), rules: long(500), ui_language: z.enum(["en", "si"]) }).partial();
 
 export async function saveSettings(input: unknown): Promise<Done> {
   return safely(async () => {
-    const { userId, shop } = await myShop();
-    const v = settingsSchema.parse(input);
+    const { userId, shop, mine } = await myShop();
+    const v = settingsSchema.parse(input), language = v.post_language ?? shop.post_language, picked = (await profileOf(mine))?.designs[0];
+    // Picked designs are the look of Sinhala posts; English posts keep a simple look for now.
+    v.style = picked && language === "Sinhala" ? picked : lookFor(v.style ?? shop.style, language);
     const { error } = await lamiDb().from("lami_shops").update({ ...v, updated_at: new Date().toISOString() }).eq("id", shop.id).eq("owner_id", userId);
     if (error) throw error;
     revalidatePath("/lami", "layout");
@@ -50,22 +53,69 @@ export async function saveSettings(input: unknown): Promise<Done> {
   });
 }
 
-export async function finishSetup(style: string): Promise<Done> {
+/** Answers are short lines. Only known questions are kept, and an empty answer takes the old one away. */
+const answersSchema = z.partialRecord(z.enum([...ASK_KEYS, ...PLAIN]), long(600));
+const profileSchema = z.object({
+  kind: z.enum(KIND_KEYS), goal: z.enum(GOAL_KEYS), buyers: z.array(z.enum(BUYER_KEYS)).max(8), answers: answersSchema,
+  about: line(300), colours: z.array(z.string().regex(/^#[0-9a-f]{6}$/i, "bad_order")).max(2), designs: z.array(z.enum(values(DESIGNS))).max(2),
+}).partial();
+
+async function keepProfile(shopId: string, v: Omit<z.infer<typeof profileSchema>, "about">) {
+  const db = lamiDb(), { data } = await db.from("lami_profiles").select("answers").eq("shop_id", shopId).maybeSingle();
+  const answers = Object.fromEntries(Object.entries({ ...((data?.answers as Answers | undefined) ?? {}), ...v.answers }).filter(([, x]) => x));
+  const { error } = await db.from("lami_profiles").upsert({ shop_id: shopId, ...v, answers, updated_at: new Date().toISOString() }, { onConflict: "shop_id" });
+  if (error) throw error;
+}
+
+/** One step of the setup questions. Every step is saved by itself, so people can leave and come back. */
+export async function saveProfile(input: unknown): Promise<Done> {
   return safely(async () => {
-    const { userId, shop, mine } = await myShop();
-    const chosen = z.enum(values(STYLES)).parse(style);
-    if (!shop.name || !shop.phone) return { ok: false, problem: "shopName" };
-    const { count } = await mine.from("lami_products").select("id", { count: "exact", head: true });
-    if (!count) return { ok: false, problem: "no_product" };
-    const { error } = await lamiDb().from("lami_shops").update({ style: chosen, ready: true, updated_at: new Date().toISOString() }).eq("id", shop.id).eq("owner_id", userId);
-    if (error) throw error;
+    const { userId, shop } = await myShop();
+    const { about, ...v } = profileSchema.parse(input);
+    if (v.designs && new Set(v.designs).size !== v.designs.length) return { ok: false, problem: "bad_order" };
+    await keepProfile(shop.id, v);
+    if (about !== undefined) {
+      const { error } = await lamiDb().from("lami_shops").update({ about, updated_at: new Date().toISOString() }).eq("id", shop.id).eq("owner_id", userId);
+      if (error) throw error;
+    }
+    // A finished shop that picks again gets the new design as its look at once.
+    if (v.designs && shop.ready) await lamiDb().from("lami_shops").update({ style: lookFor(v.designs[0] ?? "Let Lami choose", shop.post_language), updated_at: new Date().toISOString() }).eq("id", shop.id).eq("owner_id", userId);
     revalidatePath("/lami", "layout");
     return { ok: true };
   });
 }
 
-export async function saveLogo(form: FormData): Promise<Done> {
+/** The same answers help Lami when he talks to customers. Only empty places are filled: what the owner wrote there stays. */
+async function tellBrain(shopId: string, kind: keyof typeof KINDS, a: Answers) {
+  const db = lamiDb(), { data } = await db.from("lami_brains").select("address, delivery, extra").eq("shop_id", shopId).maybeSingle();
+  const say = (k: AskKey) => (a[k] ? `${ASKS[k].say}: ${a[k]!.split("\n").filter(Boolean).join("; ")}` : "");
+  const line = deliveryLine(a), delivery = a.delivery === "no" ? "No delivery." : line ? `${line[0]}${line.slice(1).toLowerCase().replace("rs.", "Rs")}.` : "";
+  const next = { address: (a.address ?? "").replace(/\s+/g, " ").slice(0, 200), delivery, extra: (KINDS[kind].asks as readonly AskKey[]).map(say).filter(Boolean).join("\n").slice(0, 1500) };
+  const fill = Object.fromEntries(Object.entries(next).filter(([k, v]) => v && !data?.[k as keyof typeof data]));
+  if (!Object.keys(fill).length) return;
+  const { error } = await db.from("lami_brains").upsert({ shop_id: shopId, ...fill, updated_at: new Date().toISOString() }, { onConflict: "shop_id" });
+  if (error) throw error;
+}
+
+export async function finishSetup(): Promise<Done> {
   return safely(async () => {
+    const { userId, shop, mine } = await myShop();
+    const profile = await profileOf(mine);
+    if (!profile) return { ok: false, problem: "bad_order" };
+    const chosen = lookFor(profile.designs[0] ?? "Let Lami choose", shop.post_language);
+    if (!shop.name || !shop.phone) return { ok: false, problem: "shopName" };
+    const { count } = await mine.from("lami_products").select("id", { count: "exact", head: true });
+    if (!count) return { ok: false, problem: "no_product" };
+    const { error } = await lamiDb().from("lami_shops").update({ style: chosen, ready: true, updated_at: new Date().toISOString() }).eq("id", shop.id).eq("owner_id", userId);
+    if (error) throw error;
+    await tellBrain(shop.id, profile.kind, profile.answers);
+    revalidatePath("/lami", "layout");
+    return { ok: true };
+  });
+}
+
+export async function saveLogo(form: FormData): Promise<Done<{ colours: string[] }>> {
+  return safely<{ colours: string[] }>(async () => {
     const { userId, shop } = await myShop();
     const file = form.get("file");
     if (!(file instanceof File)) return { ok: false, problem: "photo" };
@@ -76,7 +126,7 @@ export async function saveLogo(form: FormData): Promise<Done> {
     const { error } = await lamiDb().from("lami_shops").update({ logo_path: path, updated_at: new Date().toISOString() }).eq("id", shop.id).eq("owner_id", userId);
     if (error) throw error;
     revalidatePath("/lami", "layout");
-    return { ok: true };
+    return { ok: true, colours: await coloursOf(photo.bytes).catch(() => []) };
   });
 }
 
@@ -152,17 +202,24 @@ const postSchema = z.object({
   product_id: z.uuid("no_product"),
   wish: long(300),
   size: z.enum(values(SIZES)),
-  style: z.enum(values(STYLES)),
+  style: z.enum(values(LOOKS)),
   mood: z.enum(values(MOODS)),
   language: z.enum(LANGUAGES),
   headline: line(80),
   buyers: line(80),
+  details: answersSchema.default({}),
 });
 
 export async function makePost(input: unknown): Promise<Done<{ post: string }>> {
   return safely(async () => {
-    const { userId } = await myShop();
-    return start(userId, { kind: "post", ...postSchema.parse(input) });
+    const { userId, shop, mine } = await myShop();
+    const { details, ...v } = postSchema.parse(input);
+    if (!designOf(v.style)) return start(userId, { kind: "post", ...v });
+    if (v.language !== "Sinhala") return { ok: false, problem: "design_sinhala" };
+    // Only the questions this design has for this kind of business. New answers are remembered for the next post.
+    const asks = asksFor(v.style, (await profileOf(mine))?.kind ?? "other"), told = Object.fromEntries(Object.entries(details).filter(([k]) => asks.includes(k as AskKey))) as Answers;
+    if (Object.keys(told).length) await keepProfile(shop.id, { answers: told });
+    return start(userId, { kind: "post", ...v, ...(await moreFor(shop, v.style, told)) });
   });
 }
 
@@ -181,7 +238,8 @@ export async function redoPost(input: unknown): Promise<Done<{ post: string }>> 
     const before = { ...((data?.request as Record<string, unknown> | undefined) ?? {}) };
     delete before.change;
     delete before.product_id;
-    const how: { style?: string; change?: string } = CHANGES[v.how];
+    // A detailed design stays the same design: only the wish changes.
+    const { change } = CHANGES[v.how] as { change?: string }, how = designOf(String(before.style)) ? { change } : (CHANGES[v.how] as { style?: string; change?: string });
     return start(userId, { ...before, ...how, change: [v.tell, how.change].filter(Boolean).join(" ").slice(0, 480), kind: "redo", click: v.click, post_id: v.post });
   });
 }

@@ -26,7 +26,7 @@
 .lami label:has(input:focus-visible) { outline: 3px solid var(--l-blue); outline-offset: 3px; }
 /* A long row inside a card scrolls by itself; it must never make the page wider than the phone. */
 .lami :where(fieldset, section, form, .grid > *) { min-width: 0; }
-.lami input[type="radio"].l-hide, .lami input[type="file"].l-hide { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.lami input[type="radio"].l-hide, .lami input[type="checkbox"].l-hide, .lami input[type="file"].l-hide { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 
 /* ------------------------------------------------------------- the talk --- */
 .l-talk { display: flex; align-items: flex-end; gap: 10px; }

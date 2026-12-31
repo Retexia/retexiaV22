@@ -12,7 +12,7 @@ import { lamiDb } from "@/lib/lami/db";
 import { todayInSriLanka } from "@/lib/lami/day";
 import { cleanPhoto, saveFile } from "@/lib/lami/files";
 import { brainOf, event, factsOf, numbers, waiting, type Chat, type Slot, type Talk } from "@/lib/lami/manager";
-import { STYLES } from "@/lib/lami/options";
+import { LOOKS } from "@/lib/lami/options";
 import { drawSlot } from "@/lib/lami/orders";
 import { planWeek as makePlan, SLOT } from "@/lib/lami/plan";
 import { think } from "@/lib/lami/think";
@@ -186,7 +186,7 @@ export async function planWeek(wish = ""): Promise<Done<{ made: number }>> {
     return r;
   });
 }
-const slotSchema = z.object({ day: DAY, time: TIME, format: z.enum(FORMATS), topic: z.enum(TOPICS), title: line(120).pipe(z.string().min(1, "title")), idea: long(600), product_id: id.nullable(), style: z.enum(values(STYLES)), language: z.enum(["Sinhala", "English"]).nullable() });
+const slotSchema = z.object({ day: DAY, time: TIME, format: z.enum(FORMATS), topic: z.enum(TOPICS), title: line(120).pipe(z.string().min(1, "title")), idea: long(600), product_id: id.nullable(), style: z.enum(values(LOOKS)), language: z.enum(["Sinhala", "English"]).nullable() });
 export async function saveSlot(input: unknown): Promise<Done> {
   return safely(async () => {
     const { shop, mine } = await myShop();

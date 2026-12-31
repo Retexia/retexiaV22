@@ -12,7 +12,7 @@ import { brainOf, numbers, waiting as getWaiting, type Chat, type Comment, type 
 import { special } from "@/lib/lami/occasions";
 import { isRunning } from "@/lib/lami/options";
 import { addDays, slots } from "@/lib/lami/plan";
-import { posts as getPosts, products as getProducts, requireShop, sweep } from "@/lib/lami/session";
+import { posts as getPosts, products as getProducts, profileOf, requireShop, sweep } from "@/lib/lami/session";
 import { eventText, FORMAT, shortDay, weekday, when } from "@/lib/lami/words";
 
 type Person = { name: string; phone: string };
@@ -21,7 +21,7 @@ export default async function Home() {
   const { shop, mine } = await requireShop("/");
   await sweep(shop.id);
   const today = todayInSriLanka();
-  const [t, lang, brain, n, w, posts, products, plan, chats, comments, orders, events, jobs, faqs, channels, tried] = await Promise.all([
+  const [t, lang, brain, n, w, posts, products, plan, chats, comments, orders, events, jobs, faqs, channels, tried, profile] = await Promise.all([
     pageT(), pageLang(), brainOf(shop.id), numbers(shop.id, 30), getWaiting(shop.id), getPosts(mine, 40), getProducts(mine), slots(shop.id, today, addDays(today, 2)),
     mine.from("lami_chats").select("id, channel, why, last_text, last_at, heat, status, draft, unread, lami_people(name, phone)").eq("practice", false).neq("status", "done").or("status.eq.needs_you,unread.gt.0,draft.not.is.null").order("last_at", { ascending: false }).limit(4),
     mine.from("lami_comments").select("id, channel, author, text, reply, action, at").eq("practice", false).in("action", ["suggested", "needs_you"]).order("at", { ascending: false }).limit(3),
@@ -31,6 +31,7 @@ export default async function Home() {
     mine.from("lami_faqs").select("id", { count: "exact", head: true }).eq("active", true),
     mine.from("lami_channels").select("id, kind, status"),
     mine.from("lami_chats").select("id", { count: "exact", head: true }).eq("practice", true),
+    profileOf(mine),
   ]);
   const newest = new Map<string, Job>();
   for (const j of (jobs.data as Job[] | null) ?? []) if (!newest.has(j.post_id)) newest.set(j.post_id, j);
@@ -45,6 +46,7 @@ export default async function Home() {
   const log = (events.data as { id: number; what: string; details: Record<string, unknown>; at: string }[] | null) ?? [];
 
   const steps = [
+    { done: Boolean(profile?.goal && profile.designs.length), href: "/welcome?step=2", text: t("Tell Lami about your business and pick designs", "ඔයාගේ ව්‍යාපාරය ගැන කියලා ඩිසයින් තෝරන්න") },
     { done: products.length > 0, href: "/products", text: t("Add your products", "බඩු එකතු කරන්න") },
     { done: Boolean(shop.logo_path), href: "/settings", text: t("Add your logo", "ලෝගෝ එක දාන්න") },
     { done: Boolean(brain.delivery && brain.payment), href: "/brain", text: t("Tell Lami about delivery and payment", "ඩිලිවරි සහ ගෙවීම් ගැන ලාමිට කියන්න") },

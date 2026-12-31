@@ -10,7 +10,8 @@ import { designSlot, planWeek, saveSlot, skipSlot } from "@/app/lami/manager-act
 import { FORMATS, TOPICS } from "@/lib/lami/brain/types";
 import type { Slot } from "@/lib/lami/manager";
 import type { Special } from "@/lib/lami/occasions";
-import { STYLES } from "@/lib/lami/options";
+import { designOf } from "@/lib/lami/business";
+import { LOOKS } from "@/lib/lami/options";
 import { FORMAT, shortDay, TOPIC, weekday } from "@/lib/lami/words";
 import { Face } from "../face";
 import { useLang, useT, useText } from "../lang";
@@ -117,6 +118,7 @@ function SlotCard({ s, today, products, onEdit }: { s: S; today: string; product
   );
 }
 
+const lookName = (tx: ReturnType<typeof useText>, i: 0 | 1, x: (typeof LOOKS)[number]) => { const d = designOf(x.value); return d ? (i ? d.si : d.en) : tx.style[x.key as keyof typeof tx.style]; };
 function SlotDialog({ s, products, style, today, onClose, labels: { i } }: { s: Partial<S>; products: Item[]; style: string; today: string; onClose: () => void; labels: { i: 0 | 1 } }) {
   const t = useT(), tx = useText();
   const { act, busy } = useAct();
@@ -133,7 +135,7 @@ function SlotDialog({ s, products, style, today, onClose, labels: { i } }: { s: 
           <Field label={t("Product", "බඩුව")}><Select value={v.product_id} onChange={set("product_id")} placeholder={t("None", "නෑ")} options={products.map((p) => ({ value: p.id, label: p.name }))} /></Field>
           <Field label={t("Kind", "වර්ගය")}><Select placeholder={null} value={v.format} onChange={set("format")} options={FORMATS.map((f) => ({ value: f, label: FORMAT[f][i] }))} /></Field>
           <Field label={t("About", "මොකක් ගැනද")}><Select placeholder={null} value={v.topic} onChange={set("topic")} options={TOPICS.map((x) => ({ value: x, label: TOPIC[x][i] }))} /></Field>
-          <Field label={t("Style", "පෙනුම")}><Select placeholder={null} value={v.style} onChange={set("style")} options={STYLES.map((x) => ({ value: x.value, label: tx.style[x.key] }))} /></Field>
+          <Field label={t("Style", "පෙනුම")}><Select placeholder={null} value={v.style} onChange={set("style")} options={LOOKS.map((x) => ({ value: x.value, label: lookName(tx, i, x) }))} /></Field>
         </div>
       </div>
     </Dialog>

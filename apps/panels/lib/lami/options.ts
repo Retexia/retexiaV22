@@ -1,3 +1,5 @@
+import { DESIGNS } from "./business";
+
 /** The choices of the two n8n workflows, word for word (n8n compares them exactly). Shared by server and browser. */
 
 export const SIZES = [
@@ -19,6 +21,8 @@ export const STYLES = [
   { value: "Big bold letters", key: "bold" },
 ] as const;
 export type StyleKey = (typeof STYLES)[number]["key"];
+/** Every look a post can have: the nine detailed designs first, then the simple ones. */
+export const LOOKS = [...DESIGNS.map(({ value, key }) => ({ value, key })), ...STYLES];
 
 export const MOODS = [
   { value: "Casual and funny", key: "funny" },

@@ -1,6 +1,7 @@
 import "server-only";
 
-import { lamiDb } from "./db";
+import { designOf, lookFor, moreOf, type Answers, type Profile } from "./business";
+import { lamiDb, type Shop } from "./db";
 import { SIZES, TALL } from "./options";
 import { sendToN8n } from "./send";
 import type { Slot } from "./manager";
@@ -15,13 +16,21 @@ export async function startJob(userId: string, order: Record<string, unknown>): 
   return { ok: true, post: r.post_id, fresh: r.new === true };
 }
 
+/** For a detailed design: what the shop told Lami, so the writer has real details to work with. */
+export async function moreFor(shop: Pick<Shop, "id" | "about">, style: string, post: Answers = {}): Promise<{ more?: ReturnType<typeof moreOf> }> {
+  if (!designOf(style)) return {};
+  const { data } = await lamiDb().from("lami_profiles").select("*").eq("shop_id", shop.id).maybeSingle();
+  return { more: moreOf(data as Profile | null, shop.about, style, post) };
+}
+
 const MOOD: Record<string, string> = { offer: "Big offer", tip: "Warm and friendly", question: "Casual and funny", story: "Warm and friendly", occasion: "Warm and friendly", product: "Cool and premium" };
 /** A planned idea becomes a real picture. The slot's own id is the click, so one idea is drawn once. */
-export async function drawSlot(userId: string, shop: { id: string; post_language: string }, s: Slot) {
+export async function drawSlot(userId: string, shop: Pick<Shop, "id" | "about" | "post_language">, s: Slot) {
   if (!s.product_id) return { ok: false as const, problem: "no_product" };
+  const language = s.language ?? shop.post_language, style = lookFor(s.style, language);
   const r = await startJob(userId, {
-    kind: "post", click: s.id, product_id: s.product_id, wish: s.idea.slice(0, 300), size: s.format === "post" ? SIZES[0].value : TALL, style: s.style, mood: MOOD[s.topic] ?? "Casual and funny",
-    language: s.language ?? shop.post_language, headline: "", buyers: "",
+    kind: "post", click: s.id, product_id: s.product_id, wish: s.idea.slice(0, 300), size: s.format === "post" ? SIZES[0].value : TALL, style, ...(await moreFor(shop, style)), mood: MOOD[s.topic] ?? "Casual and funny",
+    language, headline: "", buyers: "",
   });
   if (r.ok) await lamiDb().from("lami_slots").update({ post_id: r.post, updated_at: new Date().toISOString() }).eq("id", s.id).eq("shop_id", shop.id);
   return r;

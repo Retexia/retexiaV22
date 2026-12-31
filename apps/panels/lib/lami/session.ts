@@ -3,6 +3,7 @@ import "server-only";
 import { createServerClient } from "@retexia/supabase/server";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import type { Profile } from "./business";
 import { lamiDb, type AnyDb, type Job, type Left, type Post, type Product, type Shop } from "./db";
 
 /**
@@ -57,6 +58,12 @@ export async function post(mine: AnyDb, id: string): Promise<Post | null> {
 export async function lastJob(mine: AnyDb, postId: string): Promise<Job | null> {
   const { data } = await mine.from("lami_jobs").select(JOB).eq("post_id", postId).order("created_at", { ascending: false }).limit(1).maybeSingle();
   return (data as Job | null) ?? null;
+}
+
+/** What the owner told Lami in the setup. */
+export async function profileOf(mine: AnyDb): Promise<Profile | null> {
+  const { data } = await mine.from("lami_profiles").select("shop_id, kind, goal, buyers, answers, colours, designs").maybeSingle();
+  return (data as Profile | null) ?? null;
 }
 
 /** What is left this month. Counted in the database, the same numbers that stop a new order. */
