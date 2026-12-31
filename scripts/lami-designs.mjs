@@ -103,6 +103,7 @@ export const DESIGNS = {
 - Background: two flat bold colours, ${c.main} and ${c.accent}, divided by one big smooth S-shaped wave with a thin soft shadow, so it feels like cut paper. A very light grain.
 - Left and centre top: the hero, waist up, big, cut out sharply, standing behind the lower wave, breaking over the upper one.
 - Upper right on ${c.main}: a small red apple-like or rounded badge with the who-it-is-for text in yellow. Under it the headline, one word per line, giant heavy white Sinhala letters with a soft dark shadow, the whole block turned a few degrees so it feels alive. The last word has one brush underline.
+- If the texts give no month or date: leave the date block out, and let the hero be so big that it fills the whole left side, from the order lines up past the headline.
 - Lower half on ${c.accent}: left, a ${c.main} square block with the month small on top and the date number gigantic in white; under it the weekday and time in heavy ${c.main} letters, tight.
 - Lower right: the subject in heavy red Sinhala letters with a thin shadow, the name in big ${c.dark} letters under it, the title in small dark text, then the phone number.
 - Below them a ${c.main} label with the place or logo in white.`,
@@ -157,6 +158,7 @@ const COPY_RULES = `HOW GOOD SRI LANKAN ADS SOUND
 - Perfect spelling: check න/ණ, ල/ළ, every vowel sign and al-lakuna twice.
 - Say what the fact means for the reader, in normal talk. Never translate a fact word by word from English.
 - Only true facts from below. Never invent a price, discount, gift, time, place, result, number, review or guarantee. If a fact for a place is missing, return "" for it.
+- People order by calling the phone number. Never write WhatsApp, Messenger, inbox, comments, a website or a visit to the shop as a way to order, unless the facts above say so. This is also for the caption.
 - No promise to cure or treat anything. No guaranteed exam results.`;
 const PLACES = { band: "tape text", script: "BRUSH LINE", side_en: "vertical English line", card1: "first price card", card2: "second price card", badge: "in the badge", day_top: "in the date block, small, top", day_big: "in the date block, gigantic", day_more: "under the date block", subject: "subject, heavy", area_label: "small label", areas: "subject in the card", box: "in the box, who it is for", facts: "fact line", join: "invitation line", ask: "ask line in the golden label", slogan: "slogan", bar: "inside the solid bar", end: "end line under the bar", small: "tiny condition", tag: "tag", kicker: "kicker, right after the tag", headline: "HEADLINE, by far the biggest", closing: "closing line, small", small_en: "small English word tucked on top of the headline", under_en: "small English line tucked under the headline", pill: "inside the pill", line: "line with the arrow icon", time: "day and time", tagline: "tagline, small", name: "name, big", title: "title, small", title_en: "English title", intro: "intro inside the panel", points: "list point", date: "date line inside the panel", chip: "inside the red chip" };
 const PHOTO = {
@@ -204,7 +206,7 @@ Then write the caption for under the post: 2 to 4 short Sinhala lines. The first
 Reply with JSON only:
 {"other_headlines":["","","",""],"photo":"product, person, food or place","texts":{${Object.keys(d.roles).map((k) => (LISTS.has(k) ? `"${k}":["",""]` : `"${k}":""`)).join(",")}},"hero":"1 or 2 sentences in English for the hero photo","colours":{"main":"#","dark":"#","accent":"#"},"caption":"","hashtags":[""]}`;
 
-  const shape = { "9:16": "\nThe picture is a tall 9:16 phone story. Keep the same layout and use the extra height for a bigger hero and more air. Keep the top 12% and the bottom 14% free from words.", "1:1": "\nThe picture is a square. Keep the same layout, tighter: a slightly smaller hero, and leave out decoration before you make any words small." }[p.ratio] || "";
+  const shape = { "9:16": "\nThe picture is a tall 9:16 phone story. The same layout, stretched to fill the whole height. The hero is much bigger than on a normal post and fills at least half of the height. The headline is as wide as its side allows. Background shapes, hero and decoration run to all four edges. Only the words stay out of the top 9% and the bottom 11%. No large empty area anywhere, above all not at the top: the logo or business name and the headline start high up.", "1:1": "\nThe picture is a square. Keep the same layout, tighter: a slightly smaller hero, and leave out decoration before you make any words small." }[p.ratio] || "";
   const art = `Design one finished social media ad, ready to post. It must be at the level of the best Sri Lankan advertising designers: rich, detailed, organised and expensive-looking.${shape}
 
 ${d.art({ main: "«main»", dark: "«dark»", accent: "«accent»" })}

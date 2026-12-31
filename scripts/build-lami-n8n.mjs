@@ -34,6 +34,7 @@ const STRICT = {
     ["2. product_same:", "   text_again: now read the ad once more with fresh eyes, from the last line to the first, and copy every line again in the same way.\n2. product_same:"],
     ["8. problems:", "8. invented: list everything on the ad that is not real information: an app sign such as WhatsApp or Messenger, a QR code, badge, award or stars, and words, buttons or icons on the product or its box that are not on it in image 2. Empty if there is nothing.\n9. problems:"],
     ['{"text_seen":[""],', '{"text_seen":[""],"text_again":[""],"invented":[""],'],
+    ["Be strict. Do not be polite.", "The ad is for the business \"${p.business}\". Its name, the product name, price, phone number, order words and delivery line come from the owner. Never ask to remove them, and never call them invented.\nBe strict. Do not be polite."],
   ],
   "Judge the picture": [
     ["  wrong = plan.lines.filter(l => !all.includes(norm(l.text))).map(l => l.text);", "  // A small vowel sign is easy to misread, so a line is wrong only when both readings say so.\n  const again = (c.text_again || []).map(norm).join('');\n  wrong = plan.lines.filter(l => !all.includes(norm(l.text)) && !again.includes(norm(l.text))).map(l => l.text);\n  const misread = plan.lines.some(l => !all.includes(norm(l.text)) && again.includes(norm(l.text)));"],
@@ -43,6 +44,8 @@ const STRICT = {
     ["    ...(c.overlap ? ['Some words are covered", "    ...invented.map(t => `Remove this, nobody gave it: ${t}`),\n    ...(c.overlap ? ['Some words are covered"],
     ["const good = checked && !wrong.length && !extra.length &&", "const why = !checked ? ['unchecked'] : [wrong.length && 'words', (extra.length || invented.length) && 'invented', c.product_same === false && 'product', c.overlap && 'covered', c.strange_use && 'strange', c.fake_look && 'look', (score < Number(set.min_score) || stop < Number(set.min_stop)) && 'weak'].filter(Boolean);\nconst good = checked && !wrong.length && !extra.length && !invented.length &&"],
     ["attempt, good, checked,", "attempt, good, checked, why,"],
+    // On 1 January the check asked to take the shop's own name away, and the repair did it.
+    ["(c.problems || []).map(String).filter(Boolean)", "(c.problems || []).map(String).filter(x => x && !(/\\b(remove|delete|hide|drop|take out)\\b/i.test(x) && [...plan.lines.map(l => l.text), $('Read the form').first().json.business].some(l => norm(l).length > 2 && norm(x).includes(norm(l)))))"],
     ["- (extra.length ? 30 : 0)", "- (extra.length ? 30 : 0) - (invented.length ? 40 : 0)"],
   ],
 };
@@ -131,6 +134,9 @@ if (design.on && w.texts && (p.headline || w.texts.headline)) {
   if (p.headline) w.texts.headline = p.headline;
   const lines = design.order.flatMap(k => (Array.isArray(w.texts[k]) ? w.texts[k] : [w.texts[k]]).map(clean).filter(Boolean).map(text => ({ role: design.places[k] || k, text, loose: true })))
     .concat(design.fixed.map(([text, role]) => ({ role, text, loose: true }))).filter((x, i, a) => a.findIndex(y => y.text === x.text) === i);
+  // Safety net: a way to order that the owner never gave is replaced with the phone number.
+  const apps = /whats\\s*app|messenger|inbox|වට්ස්|ඉන්බොක්ස්/i, told = JSON.stringify([p.facts, p.rules, p.more]);
+  const caption = String(w.caption || '').trim().split('\\n').map(l => apps.test(l) && !apps.test(told) ? (p.phone ? 'Order කරන්න කෝල් කරන්න: ' + p.phone : '') : l).join('\\n').replace(/\\n{3,}/g, '\\n\\n').trim();
   const c = w.colours || {}, hex = (v, or) => /^#[0-9a-f]{6}$/i.test(v || '') ? v : or;
   const photo = design.photos[String(w.photo || '').toLowerCase().trim()] || design.photos.product;
   const fill = { main: hex(c.main, '#005de0'), dark: hex(c.dark, '#0b1f4d'), accent: hex(c.accent, '#ffc83d'), hero: clean(w.hero), photo, texts: lines.map((x, i) => \`\${i + 1}. "\${x.text}" (\${x.role})\`).join('\\n') };
@@ -138,7 +144,7 @@ if (design.on && w.texts && (p.headline || w.texts.headline)) {
   const photos = [p.product, p.logo].filter(Boolean);
   ${plan.slice(from, to).trim().replaceAll("\n", "\n  ")}
   return [{ json: { ok: true, lines, prompt, otherPrompt: prompt, way: design.name, shot: clean(w.hero).slice(0, 200), otherShot: '', styleName: design.name, picture: clean(w.hero), headline: clean(w.texts.headline).replace(/\\n/g, ' '),
-    caption: String(w.caption || '').trim(), insight: '', hashtags: (Array.isArray(w.hashtags) ? w.hashtags : []).map(h => '#' + String(h).replace(/^#+/, '').replace(/\\s+/g, '')).filter(h => h.length > 1).slice(0, 6),
+    caption, insight: '', hashtags: (Array.isArray(w.hashtags) ? w.hashtags : []).map(h => '#' + String(h).replace(/^#+/, '').replace(/\\s+/g, '')).filter(h => h.length > 1).slice(0, 6),
     ideas: (Array.isArray(w.other_headlines) ? w.other_headlines : []).map(clean).filter(Boolean).slice(0, 4).map(h => ({ headline: h, picture: '' })),
     body: body(prompt), otherBody: body(prompt) } }];
 }

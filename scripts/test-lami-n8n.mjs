@@ -112,6 +112,7 @@ const [IDEA, CHECK] = ["Choose the best idea", "Check the picture"], [PLAN, WATC
 {
   const r = await go(web1, post, { [IDEA]: () => said(idea, 1), [CHECK]: () => said(judge({ invented: ["a green WhatsApp sign next to the phone number"] }), 0.5) }), x = result(r);
   const fix = r.sent.filter((s) => s.name === "kie: start").at(-1).body.input.prompt;
+  ok("post: the checker knows whose ad it is", r.sent.find((s) => s.name === CHECK).body.messages[0].content[0].text.includes('The ad is for the business "'));
   ok("post: an invented WhatsApp sign is repaired, and the owner is told why", !x.good && x.tries === 2 && x.why.join() === "invented" && /Remove this, nobody gave it: a green WhatsApp sign/.test(fix), JSON.stringify(x));
   const said1 = JSON.stringify(r.sent.find((s) => s.name === IDEA).body), drawn = r.sent.find((s) => s.name === "kie: start").body.input.prompt;
   ok("post: the idea and the picture are told not to add contacts or box words", /Never mention WhatsApp/.test(said1) && /never the WhatsApp sign/.test(drawn) && /do not make up words for it/.test(drawn));
@@ -188,6 +189,16 @@ const [IDEA, CHECK] = ["Choose the best idea", "Check the picture"], [PLAN, WATC
   {
     const r = await go(web1, order("Food night", { Headline: "අපේ බත්" }), { [WORDS]: () => openai(feast), [CHECK]: () => said(judge(), 0.5) });
     ok("design: the owner's own headline is used", r.sent.find((s) => s.name === "kie: start").body.input.prompt.includes('"අපේ බත්" (HEADLINE'));
+  }
+  {
+    const sly = { ...feast, caption: "බඩගිනිද?\nකෝල් කරන්න නැත්නම් WhatsApp කරන්න: 0770570109" };
+    const r = await go(web1, night, { [WORDS]: () => openai(sly), [CHECK]: () => said(judge({ text_seen: seen.slice(1) }), 0.5) }), x = result(r);
+    ok("design: a WhatsApp nobody gave never reaches the caption", !/whatsapp/i.test(x.caption) && /බඩගිනිද/.test(x.caption) && /0770570109/.test(x.caption) && /Never write WhatsApp/.test(r.sent.find((s) => s.name === WORDS).body.input[0].content[0].text), x.caption);
+  }
+  {
+    const rude = judge({ text_seen: seen, score: 5, problems: [`Remove the word '${night.form["Business name"]}' which makes no sense.`, "Make the shadow softer."] });
+    const r = await go(web1, night, { [WORDS]: () => openai(feast), [CHECK]: () => said(rude, 0.5) }), fix = JSON.stringify(r.sent.filter((s) => s.name === "kie: start").at(-1).body);
+    ok("design: a repair never takes the shop's own name away", !/makes no sense/.test(fix) && /Make the shadow softer/.test(fix), fix.slice(-600));
   }
   {
     const r = await go(web1, order("Food night", { Language: "English" }), { [IDEA]: () => said(idea, 1), [CHECK]: () => said(judge(), 0.5) });
