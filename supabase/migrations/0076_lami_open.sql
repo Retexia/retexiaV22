@@ -152,7 +152,7 @@ on conflict (slug) do update set title = excluded.title, seo_title = excluded.se
 insert into public.page_sections (id, page_id, type, anchor, eyebrow, title, highlight, subtitle, background, content, is_visible, sort_order)
 select md5('retexia:section:lami:' || s.n)::uuid, g.id, s.type, s.anchor, s.eyebrow, s.title, s.highlight, s.subtitle, s.background, s.content::jsonb, true, s.n
   from public.pages g join (values
-    (1, 'hero', null, 'Retexia Lami · Free for now', 'Your social media posts, made by Lami', 'made by Lami', 'Send one product photo. Lami makes a finished poster in Sinhala or English, with your price and your phone number, and plans your week.', 'surface',
+    (1, 'hero', null, 'Retexia Lami · Free for now', 'Your social media posts, made by Lami', 'made by Lami', 'Free for now. Send one product photo. Lami makes a finished poster in Sinhala or English, with your price and your phone number, and plans your week.', 'surface',
       '{"visual":"none","show_halo":true,"primary_cta":{"href":"/signup?next=https%3A%2F%2Flami.retexia.com","label":"Start free"},"secondary_cta":{"href":"#how","label":"How it works"}}'),
     (2, 'features', 'features', 'What you get', 'A social media manager for a small shop', 'small shop', null, 'surface', '{"source":"product","columns":2}'),
     (3, 'steps', 'how', 'How it works', 'Your first post in a few minutes', 'a few minutes', null, 'sunk',
