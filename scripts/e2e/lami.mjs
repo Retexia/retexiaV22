@@ -225,7 +225,7 @@ const annStory = async () => {
 
   // a new post
   await go(p, "/new");
-  check("the picked design is chosen at first", await p.getByRole("radio", { name: "Bright burst" }).isChecked()); await pick(p, "Bright and funny");
+  check("the picked design is chosen at first", await p.getByRole("radio", { name: "Bright burst" }).isChecked()); await press(p, "Or use a simple look"); await pick(p, "Bright and funny");
   await press(p, "Something really funny");
   check("an idea button fills the box", /really funny/.test(await p.getByLabel("Say what you want, in your own words").inputValue()));
   await p.getByLabel("Say what you want, in your own words").fill("Show it on a study table. Make it funny!");
@@ -454,7 +454,7 @@ const dinaStory = async () => {
   let j = await job(); const m = j.r.more;
   check("the order carries the design and the real details", j.style === "Food night" && m.kind === "Food" && m.order_label === "ORDER NOW" && m.delivery_line === "HOME DELIVERY RS. 300" && JSON.stringify(m.post) === JSON.stringify([["Special now", "සති අන්තයේ විතරයි"]]) && m.details.some(([k, x]) => k === "Packs and prices" && x.includes("; ")) && m.colours.length === 2, JSON.stringify(m));
   check("this post's answer is remembered", (await profile()).answers.special === "සති අන්තයේ විතරයි");
-  await p.getByRole("button", { name: "වෙනස් කරන්න", exact: true }).last().click(); await win(p).getByRole("radio").nth(1).click(); await win(p).getByRole("button", { name: "ආයෙත් හදන්න" }).click(); await until("redo", async () => (await job()).kind === "redo"); j = await job();
+  await press(p, "පෝස්ට් එක වෙනස් කරන්න"); await win(p).getByRole("radio").nth(1).click(); await win(p).getByRole("button", { name: "ආයෙත් හදන්න" }).click(); await until("redo", async () => (await job()).kind === "redo"); j = await job();
   check("a simpler try keeps the picked design and the details", j.r.style === "Food night" && j.r.more?.kind === "Food" && Boolean(j.r.change), JSON.stringify(j)); await ready(p);
   await go(p, "/new"); await p.getByRole("radio", { name: "ඉංග්‍රීසි" }).or(p.getByRole("radio", { name: "English" })).first().click();
   check("an English post can't take a Sinhala design yet, and the page says so", await p.getByRole("radio", { name: "රස රෑ" }).isDisabled() && await p.getByText("ඊළඟට ඉංග්‍රීසි").first().isVisible()); await look(p, "phone-87-si-new-english");

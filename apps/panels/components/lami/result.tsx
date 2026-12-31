@@ -84,7 +84,7 @@ export function Result({ post, failed, redos, children }: { post: P; failed: { k
           </Card>
         ) : null}
         <div className="grid grid-cols-2 gap-2.5">
-          {approved ? null : <Button variant="secondary" disabled={busy || redos === 0} icon={<RotateCcw aria-hidden size={16} />} onClick={() => setAgain(true)}>{t("Change it", "වෙනස් කරන්න")}</Button>}
+          {approved ? null : <Button variant="secondary" disabled={busy || redos === 0} icon={<RotateCcw aria-hidden size={16} />} onClick={() => setAgain(true)}>{t("Change it", "පෝස්ට් එක වෙනස් කරන්න")}</Button>}
           <Button variant="secondary" href={film ? `/media/video/${post.id}?download=1` : `/media/post/${post.id}?download=1`} download prefetch={false} icon={<Download aria-hidden size={16} />} className={cn(approved && "col-span-2")}>{film ? tx.result.downloadVideo : tx.result.download}</Button>
           <Button variant="secondary" href={`/posts/${post.id}/move`} icon={<WandSparkles aria-hidden size={16} />} className="col-span-2">{tx.result.move}</Button>
         </div>

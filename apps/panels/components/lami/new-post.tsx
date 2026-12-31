@@ -24,7 +24,7 @@ export function NewPost({ items, first, size: size0, shop, profile, left, sample
   const tx = useText(), t = useT(), router = useRouter();
   const [v, setV] = useState({ product: first, wish: "", size: size0, style: lookFor(profile?.designs[0] ?? shop.style, shop.language), mood: MOODS[0].value as string, language: shop.language, headline: "", buyers: "" });
   const [adding, setAdding] = useState(items.length === 0), [problem, setProblem] = useState(""), [busy, begin] = useTransition();
-  const [told, setTold] = useState<Answers>(profile?.answers ?? {}), [all, setAll] = useState(!profile?.designs.length);
+  const [told, setTold] = useState<Answers>(profile?.answers ?? {}), [all, setAll] = useState(!profile?.designs.length), [plain, setPlain] = useState(false);
   const click = useRef(""), sent = useRef(false);
   const set = (k: keyof typeof v, value: string) => { setV((x) => ({ ...x, [k]: value })); setProblem(""); };
   const item = items.find((p) => p.id === v.product), look = STYLES.find((s) => s.value === v.style) ?? STYLES[0], picked = designOf(v.style), name = picked ? t(picked.en, picked.si) : tx.style[look.key];
@@ -112,6 +112,7 @@ export function NewPost({ items, first, size: size0, shop, profile, left, sample
             </Card>
           ) : null}
           {profile ? null : <Link href="/welcome?step=2" className="rounded-md bg-brand-soft px-4 py-3 type-label text-brand transition-hover hover:underline focus-visible:focus-ring">{t("Tell me about your business first, and these designs get your real details.", "මුලින්ම ඔයාගේ ව්‍යාපාරය ගැන කියන්න. එතකොට මේ ඩිසයින් වලට ඔයාගේ ඇත්ත විස්තර එනවා.")}</Link>}
+          {sinhala && picked && !plain ? <button type="button" aria-expanded={false} className="l-link w-fit" onClick={() => setPlain(true)}>{t("Or use a simple look", "නැත්නම් සරල පෙනුමක් ගන්න")}</button> : (
           <fieldset><legend className="mb-3 type-h3 text-ink">{t("Simple looks", "සරල පෙනුම්")}</legend>
             <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3 xl:grid-cols-8">
               {STYLES.map((s) => (
@@ -124,6 +125,7 @@ export function NewPost({ items, first, size: size0, shop, profile, left, sample
               ))}
             </div>
           </fieldset>
+          )}
           <Card as="section" className="grid gap-5 !p-5 md:grid-cols-2">
             <div className="grid content-start gap-2"><p className="type-label text-ink">{tx.make.size}</p><Modes label={tx.make.size} value={v.size} onChange={(x) => set("size", x)} options={SIZES.map((s) => ({ value: s.value, label: tx.size[s.key] }))} /></div>
             <div className="grid content-start gap-2"><p className="type-label text-ink">{tx.make.mood}</p><Modes label={tx.make.mood} value={v.mood} onChange={(x) => set("mood", x)} options={MOODS.map((m) => ({ value: m.value, label: tx.mood[m.key] }))} /></div>
