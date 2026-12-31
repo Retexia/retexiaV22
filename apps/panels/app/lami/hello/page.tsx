@@ -9,6 +9,7 @@ import { Face } from "@/components/lami/face";
 import { LangSwitch } from "@/components/lami/lang-switch";
 import { ChannelMark } from "@/components/lami/panel/bits";
 import { todayInSriLanka } from "@/lib/lami/day";
+import { webUrl } from "@/lib/env";
 import { pageLang, pageT } from "@/lib/lami/lang";
 import { special } from "@/lib/lami/occasions";
 import { addDays } from "@/lib/lami/plan";
@@ -17,7 +18,9 @@ import { shortDay } from "@/lib/lami/words";
 /** The first page for visitors who aren't signed in. The sign-in itself is Retexia's (www.retexia.com/login). */
 export default async function Hello() {
   const [t, lang] = await Promise.all([pageT(), pageLang()]), today = todayInSriLanka(), days = special(today, addDays(today, 120)).slice(0, 4);
-  const start = <a href="/auth/start?next=/" className="inline-flex min-h-14 items-center justify-center gap-2 rounded-full bg-white px-7 text-[17px] font-semibold text-[#14213d] shadow-[0_16px_40px_#0b1f5a66] transition-transform hover:-translate-y-0.5">{t("Sign in with Retexia", "Retexia එකෙන් ඇතුල් වෙන්න")}<ArrowRight size={20} aria-hidden /></a>;
+  const signUp = `${webUrl()}/signup?next=${encodeURIComponent("https://lami.retexia.com")}`;
+  const start = <a href={signUp} className="inline-flex min-h-14 items-center justify-center gap-2 rounded-full bg-white px-7 text-[17px] font-semibold text-[#14213d] shadow-[0_16px_40px_#0b1f5a66] transition-transform hover:-translate-y-0.5">{t("Start free", "නොමිලේ පටන් ගන්න")}<ArrowRight size={20} aria-hidden /></a>;
+  const signIn = <a href="/auth/start?next=/" className="inline-flex min-h-14 items-center px-2 text-[17px] font-semibold text-white underline decoration-white/60 underline-offset-4 hover:decoration-white">{t("I have an account", "මට ගිණුමක් තියෙනවා")}</a>;
   const day: [string, string, string][] = [
     ["7:30", t("Plans the day", "දවස සැලසුම් කරනවා"), t("Checks your products, offers and the Sri Lankan calendar.", "ඔයාගේ බඩු, ඕෆර්ස්, ලංකාවේ විශේෂ දවස් බලනවා.")],
     ["9:10", t("Shows you a post", "පෝස්ට් එකක් පෙන්නනවා"), t("You say yes, or tell him what to change.", "ඔයා හරි කියනවා, නැත්නම් වෙනස් කරන්න කියනවා.")],
@@ -34,8 +37,8 @@ export default async function Hello() {
             <div className="grid gap-6">
               <h1 className={cn("leading-[1.04] font-semibold", lang === "si" ? "text-[clamp(34px,7.4vw,60px)] !leading-[1.25]" : "text-[clamp(44px,10.5vw,82px)]")}>{t("Your social media, done by Lami.", "ඔයාගේ සෝෂල් මීඩියා, ලාමි බලාගන්නවා.")}</h1>
               <p className="max-w-[34ch] text-[clamp(18px,2.4vw,22px)] leading-relaxed text-white/95">{t("He makes the posts, answers the comments, replies on WhatsApp, Messenger and Instagram, and takes the orders. You just say yes.", "පෝස්ට් හදනවා, කමෙන්ට් වලට උත්තර දෙනවා, WhatsApp, Messenger, Instagram බලාගන්නවා, ඕඩර්ස් ගන්නවා. ඔයා හරි කිව්වම ඇති.")}</p>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-3">{start}<span className="flex items-center gap-2" aria-label="WhatsApp, Messenger, Instagram">{(["whatsapp", "facebook", "instagram"] as const).map((k) => <ChannelMark key={k} kind={k} size={32} />)}</span></div>
-              <p className="max-w-[46ch] text-[15px] text-white/90">{t("Private testing: only invited shops can come in. Live posting and answering open after Meta's approval.", "තාම පරීක්ෂා කරන ගමන්: ආරාධනා කරපු කඩවලට විතරයි. ඇත්තටම පෝස්ට් කරන එක සහ උත්තර දෙන එක Meta අනුමැතියෙන් පස්සේ ඇරෙනවා.")}</p>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3">{start}{signIn}<span className="flex items-center gap-2" aria-label="WhatsApp, Messenger, Instagram">{(["whatsapp", "facebook", "instagram"] as const).map((k) => <ChannelMark key={k} kind={k} size={32} />)}</span></div>
+              <p className="max-w-[46ch] text-[15px] text-white/90">{t("Free for now, no card needed. Today he makes your posts and plans your week. Live posting and answering open after Meta's approval.", "දැනට නොමිලේ, කාඩ් එකක් ඕන නැහැ. අද ඉඳන් පෝස්ට් හදලා සතිය සැලසුම් කරනවා. ඇත්තටම පෝස්ට් කරන එක සහ උත්තර දෙන එක Meta අනුමැතියෙන් පස්සේ ඇරෙනවා.")}</p>
             </div>
             <LiveDemo />
           </div>
@@ -87,6 +90,10 @@ export default async function Hello() {
       </div>
 
       <section className="l-hero !rounded-none"><div className="mx-auto grid max-w-[1180px] justify-items-center gap-6 px-5 py-20 text-center"><span className="grid size-28 place-items-center rounded-full bg-white shadow-[0_16px_40px_#0b1f5a66]"><Face size={78} mood="happy" /></span><h2 className="max-w-[18ch] text-[clamp(32px,6vw,54px)] leading-tight font-semibold">{t("Ready when you are.", "ඔයා ලෑස්ති නම්, මමත් ලෑස්තියි.")}</h2>{start}</div></section>
+      <footer className="mx-auto grid max-w-[1180px] gap-3 px-5 py-8 text-[15px] text-ink-muted md:px-10">
+        <p className="max-w-[76ch] leading-relaxed">{t("To make a post, Lami sends your product photo and the details you typed to the AI services that draw and write it (kie.ai and OpenAI). Other shops can't see your things.", "පෝස්ට් එකක් හදද්දී, ඔයාගේ බඩුවේ ෆොටෝ එකයි ඔයා ටයිප් කරපු විස්තරයි ඒක අඳින සහ ලියන AI සේවා වලට (kie.ai, OpenAI) යවනවා. ඔයාගේ දේවල් වෙන කඩවලට පේන්නේ නැහැ.")}</p>
+        <p className="flex flex-wrap gap-x-5 gap-y-1">{([["/lami", t("About Lami", "ලාමි ගැන")], ["/privacy", t("Privacy", "පෞද්ගලිකත්වය")], ["/terms", t("Terms", "කොන්දේසි")], ["/data-deletion", t("Delete my data", "මගේ දත්ත මකන්න")], ["/contact", t("Contact", "අමතන්න")]] as const).map(([to, x]) => <a key={to} href={`${webUrl()}${to}`} className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-ink">{x}</a>)}</p>
+      </footer>
     </main>
   );
 }

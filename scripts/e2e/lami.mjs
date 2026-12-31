@@ -180,7 +180,9 @@ const door = async () => {
   let p = await open(null, PHONE);
   await go(p, "/");
   check("a visitor sees what Lami does, and no shop", (await p.getByRole("heading", { level: 1 }).innerText()).includes("done by Lami"));
-  check("the page says it is private testing and what waits for Meta", await p.getByText(/only invited shops can come in/).first().isVisible());
+  check("the page says it is free for now and what waits for Meta", await p.getByText(/Free for now, no card needed.*after Meta's approval/).first().isVisible());
+  check("a new visitor can make an account and comes back to Lami", (await p.getByRole("link", { name: "Start free" }).first().getAttribute("href")).endsWith("/signup?next=https%3A%2F%2Flami.retexia.com"));
+  check("the page says where the photos go", await p.getByText(/kie\.ai and OpenAI/).isVisible());
   await look(p, "phone-01-hello");
   await p.getByRole("button", { name: /සිංහල/ }).click();
   await p.getByRole("heading", { level: 1, name: /ලාමි/ }).waitFor();
@@ -189,8 +191,10 @@ const door = async () => {
   const as = { redirect: "manual", headers: { "x-forwarded-host": `lami.localhost:${PORT}` } }, closed = [];
   for (const x of ["/new", "/inbox", "/orders", "/orders/export", "/customers", "/customers/export", "/brain", "/reports", "/activity", "/media/logo/me", "/media/photo/me"]) { const r = await fetch(`http://localhost:${PORT}${x}`, as); if (r.status === 200) closed.push(`${x} ${r.status}`); }
   check("every inside page and file is closed for visitors", closed.length === 0, closed.join(", "));
-  p = await open(guest, PHONE); await go(p, "/inbox");
-  check("a Retexia customer who isn't invited is stopped", p.url().endsWith("/closed"), p.url());
+  p = await open(guest, PHONE); await go(p, "/"); await p.waitForURL(/\/welcome/);
+  check("anybody with a Retexia account starts at once, without an invite", await p.getByLabel("Shop name").isVisible());
+  await sql("update public.lami_access set blocked = true where user_id = $1", [guest.id]); await go(p, "/inbox");
+  check("a blocked person is stopped and sees which account it is", p.url().endsWith("/closed") && await p.getByText("guest@lami.test").isVisible(), p.url());
   await look(p, "phone-02-closed");
   p = await open(null, DESK); await go(p, "/"); await look(p, "desk-01-hello");
 };

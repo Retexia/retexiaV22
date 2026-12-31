@@ -13,15 +13,17 @@ import { lamiDb, type AnyDb, type Job, type Left, type Post, type Product, type 
 export const getLami = cache(async () => {
   const mine = (await createServerClient()) as unknown as AnyDb;
   const { data } = await mine.auth.getUser();
-  if (!data.user) return { userId: null, allowed: false, shop: null, mine };
+  if (!data.user) return { userId: null, email: "", allowed: false, shop: null, mine };
   const [{ data: access }, { data: shop }] = await Promise.all([
-    mine.from("lami_access").select("user_id").eq("user_id", data.user.id).maybeSingle(),
+    mine.from("lami_access").select("blocked").eq("user_id", data.user.id).maybeSingle(),
     mine.from("lami_shops").select("id, owner_id, name, about, phone, logo_path, ui_language, post_language, style, rules, ready").eq("owner_id", data.user.id).maybeSingle(),
   ]);
-  return { userId: data.user.id, allowed: Boolean(access), shop: (shop as Shop | null) ?? null, mine };
+  // The first visit: the open door (0076) writes them on the list, unless the owner closed it.
+  const allowed = access ? !(access as { blocked: boolean }).blocked : (await lamiDb().rpc("lami_enter", { p_user: data.user.id })).data === true;
+  return { userId: data.user.id, email: data.user.email ?? "", allowed, shop: (shop as Shop | null) ?? null, mine };
 });
 
-/** For pages: signed in and on Lami's list. */
+/** For pages: signed in and not stopped. */
 export async function requireAccess(path = "/") {
   const me = await getLami();
   if (!me.userId) redirect(`/auth/start?next=${encodeURIComponent(path)}`);

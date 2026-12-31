@@ -8,10 +8,10 @@ const en = {
     oops: "Something went wrong on my side. Please try again.", offline: "No internet just now. Check your connection and try again.", optional: "optional", waitingMeta: "Waiting for Meta approval", signOut: "Sign out", language: "Language",
   },
   hello: {
-    title: "Hi, I'm Lami.", line: "I make the posts and videos for your shop. You just say yes.", button: "Sign in with Retexia", note: "Lami is in private testing. Only invited shops can come in.",
+    title: "Hi, I'm Lami.", line: "I make the posts and videos for your shop. You just say yes.", button: "Sign in with Retexia", note: "Free for every Retexia account for now.",
     chat1: "I need a post for this juice blender", chat2: "On it! Give me a few minutes.",
   },
-  closed: { title: "We're not open for this account yet.", line: "Lami is in private testing. When your shop is invited, this page opens by itself.", button: "Go to Retexia", other: "Sign in with another account" },
+  closed: { title: "This account can't open Lami right now.", line: "If you have another Retexia account, sign in with that one. If you think this is a mistake, write to support@retexia.com.", who: "You are signed in as", button: "Go to Retexia", other: "Sign in with another account" },
   setup: {
     step: "Step {n} of {all}",
     shopSay: "Nice to meet you! Tell me about your shop.", shopName: "Shop name", shopNameHint: "It goes on every post", about: "What do you sell?", aboutHint: "Gifts, kitchen things, toys…", phone: "Phone number for orders", language: "Posts in",
@@ -56,7 +56,7 @@ const en = {
     limit_post: "You've used all your posts for this month. New ones start on the 1st.", limit_redo: "You've used all your redos for this month. New ones start on the 1st.", limit_video: "You've used all your videos for this month. New ones start on the 1st.", too_many_failed: "A lot went wrong today, so I'm taking a break. Please try again tomorrow, or tell the Retexia team.",
     not_started: "I couldn't start. Please try again.", too_slow: "This took too long, so I stopped. Please try again.", not_saved: "I made it, but couldn't save it. Please try again.", busy: "My picture maker is very busy. Please try again in a few minutes.", made: "I couldn't make a good one this time. Please try again.",
     photo: "Please choose a JPG, PNG or WebP photo.", photoBig: "That photo is too big. Please choose a smaller one.", name: "Please write a name.", shopName: "Please write your shop's name.", phone: "Please write a phone number.",
-    limit_answers: "I've used all my answers for this month. New ones start on the 1st.", no_credits: "My thinking credit is finished. Please top up, then I can think again.", no_thinking: "I couldn't think just now. Please try again in a minute.", thinking_busy: "One moment, I'm already on it.",
+    limit_answers: "I've used all my answers for this month. New ones start on the 1st.", full_today: "Many shops used me today, so I'm full until midnight. Please come back tomorrow.", no_credits: "My credits are finished for now. The Retexia team has to top them up. Please try again later.", no_thinking: "I couldn't think just now. Please try again in a minute.", thinking_busy: "One moment, I'm already on it.",
     week_full: "Your next 7 days are already full.", too_many: "That's the most I can keep. Please remove some first.", empty: "Please write something first.", too_late: "Meta lets a shop answer only within 24 hours. This customer must write first.", no_chat: "I can't find that chat.", no_comment: "That comment is already done.",
     design_sinhala: "This design is only for Sinhala posts for now. Choose Sinhala, or pick a simple look.", not_live: "Sending isn't switched on yet. It starts after Meta's approval.", reconnect: "This page or number isn't connected yet.", past: "That day has already passed.", title: "Please write a short title.", faq: "Please write the question and the answer.", dates: "The last day must be after the first day.", day: "Please choose a day.", time: "Please choose a time.",
   },
@@ -80,10 +80,10 @@ const si: Text = {
     oops: "මගේ පැත්තෙන් වැරැද්දක් වුණා. ආයෙත් උත්සාහ කරන්න.", offline: "ඉන්ටර්නෙට් නැහැ වගේ. බලලා ආයෙත් උත්සාහ කරන්න.", optional: "ඕන නම් විතරක්", waitingMeta: "Meta අනුමැතිය එනකම් ඉන්නවා", signOut: "ඉවත් වෙන්න", language: "භාෂාව",
   },
   hello: {
-    title: "හායි, මම ලාමි.", line: "ඔයාගේ කඩේට පෝස්ට් සහ වීඩියෝ හදන්නේ මම. ඔයා හා කිව්වම ඇති.", button: "Retexia එකෙන් ඇතුල් වෙන්න", note: "ලාමි තාම පරීක්ෂා කරන ගමන්. ආරාධනා කරපු කඩවලට විතරයි.",
+    title: "හායි, මම ලාමි.", line: "ඔයාගේ කඩේට පෝස්ට් සහ වීඩියෝ හදන්නේ මම. ඔයා හා කිව්වම ඇති.", button: "Retexia එකෙන් ඇතුල් වෙන්න", note: "දැනට හැම Retexia ගිණුමකටම නොමිලේ.",
     chat1: "මේ ජූස් බ්ලෙන්ඩර් එකට පෝස්ට් එකක් ඕන", chat2: "හරි! විනාඩි කීපයක් දෙන්න.",
   },
-  closed: { title: "මේ ගිණුමට තාම විවෘත නැහැ.", line: "ලාමි තාම පරීක්ෂා කරන ගමන්. ඔයාගේ කඩේට ආරාධනා කළාම මේ පිටුව ඉබේම ඇරෙයි.", button: "Retexia එකට යන්න", other: "වෙන ගිණුමකින් ඇතුල් වෙන්න" },
+  closed: { title: "මේ ගිණුමෙන් දැනට ලාමි අරින්න බැහැ.", line: "වෙන Retexia ගිණුමක් තියෙනවා නම් ඒකෙන් ඇතුල් වෙන්න. වැරදීමක් නම් support@retexia.com එකට ලියන්න.", who: "ඔයා ඇතුල් වෙලා ඉන්නේ", button: "Retexia එකට යන්න", other: "වෙන ගිණුමකින් ඇතුල් වෙන්න" },
   setup: {
     step: "පියවර {all}න් {n}",
     shopSay: "හමුවුණ එක සතුටක්! ඔයාගේ කඩේ ගැන කියන්න.", shopName: "කඩේ නම", shopNameHint: "හැම පෝස්ට් එකකම මේ නම යනවා", about: "මොනවද විකුණන්නේ?", aboutHint: "තෑගි, කුස්සියේ බඩු, සෙල්ලම් බඩු…", phone: "ඕඩර් ගන්න ෆෝන් නම්බර් එක", language: "පෝස්ට් වල භාෂාව",
@@ -128,7 +128,7 @@ const si: Text = {
     limit_post: "මේ මාසේ පෝස්ට් ඔක්කොම ඉවරයි. 1 වෙනිදා අලුත් ඒවා එනවා.", limit_redo: "මේ මාසේ ආයෙත් හදන වාර ඉවරයි. 1 වෙනිදා අලුත් ඒවා එනවා.", limit_video: "මේ මාසේ වීඩියෝ ඉවරයි. 1 වෙනිදා අලුත් ඒවා එනවා.", too_many_failed: "අද ගොඩක් දේවල් වැරදුණා. ඒ නිසා පොඩි විවේකයක් ගන්නවා. හෙට ආයෙත් බලන්න, නැත්නම් Retexia එකට කියන්න.",
     not_started: "පටන් ගන්න බැරි වුණා. ආයෙත් උත්සාහ කරන්න.", too_slow: "වෙලාව වැඩි වුණ නිසා නැවැත්තුවා. ආයෙත් උත්සාහ කරන්න.", not_saved: "හැදුවා, ඒත් සේව් කරගන්න බැරි වුණා. ආයෙත් උත්සාහ කරන්න.", busy: "පින්තූර හදන එක ගොඩක් කාර්යබහුලයි. විනාඩි කීපෙකින් ආයෙත් බලන්න.", made: "මේ පාර හොඳ එකක් හදාගන්න බැරි වුණා. ආයෙත් උත්සාහ කරන්න.",
     photo: "JPG, PNG හරි WebP ෆොටෝ එකක් තෝරන්න.", photoBig: "ෆොටෝ එක ලොකු වැඩියි. පොඩි එකක් තෝරන්න.", name: "නමක් ලියන්න.", shopName: "කඩේ නම ලියන්න.", phone: "ෆෝන් නම්බර් එකක් ලියන්න.",
-    limit_answers: "මේ මාසේ මගේ උත්තර ඔක්කොම ඉවරයි. 1 වෙනිදා අලුත් ඒවා එනවා.", no_credits: "මට හිතන්න තියෙන ක්‍රෙඩිට් ඉවරයි. ටොප් අප් කළාම ආයෙත් පුළුවන්.", no_thinking: "දැන් හිතාගන්න බැරි වුණා. විනාඩියකින් ආයෙත් බලන්න.", thinking_busy: "පොඩ්ඩක් ඉන්න, මම ඒක කරන ගමන්.",
+    limit_answers: "මේ මාසේ මගේ උත්තර ඔක්කොම ඉවරයි. 1 වෙනිදා අලුත් ඒවා එනවා.", full_today: "අද ගොඩක් කඩවල් මාව පාවිච්චි කළා. අදට ඉවරයි. හෙට ආයෙත් එන්න.", no_credits: "දැනට මගේ ක්‍රෙඩිට් ඉවරයි. Retexia එකෙන් ආයෙත් දානකම් ටිකක් ඉන්න.", no_thinking: "දැන් හිතාගන්න බැරි වුණා. විනාඩියකින් ආයෙත් බලන්න.", thinking_busy: "පොඩ්ඩක් ඉන්න, මම ඒක කරන ගමන්.",
     week_full: "ඊළඟ දවස් 7 දැනටමත් පිරිලා.", too_many: "මට තියාගන්න පුළුවන් උපරිමය මෙච්චරයි. කලින් කීපයක් අයින් කරන්න.", empty: "මුලින්ම මොනවා හරි ලියන්න.", too_late: "Meta එකෙන් උත්තර දෙන්න දෙන්නේ පැය 24ක් විතරයි. කස්ටමර් ආයෙත් ලියන්න ඕන.", no_chat: "ඒ චැට් එක හොයාගන්න බැහැ.", no_comment: "ඒ කමෙන්ට් එක දැනටමත් ඉවරයි.",
     design_sinhala: "මේ ඩිසයින් එක දැනට සිංහල පෝස්ට් වලට විතරයි. සිංහල තෝරන්න, නැත්නම් සරල පෙනුමක් ගන්න.", not_live: "යවන එක තාම ඔන් නැහැ. Meta අනුමැතියෙන් පස්සේ පටන් ගන්නවා.", reconnect: "මේ පේජ් එක හරි නම්බර් එක තාම සම්බන්ධ කරලා නැහැ.", past: "ඒ දවස ගියා.", title: "පොඩි මාතෘකාවක් ලියන්න.", faq: "ප්‍රශ්නෙයි උත්තරෙයි දෙකම ලියන්න.", dates: "අන්තිම දවස පළවෙනි දවසට පස්සේ වෙන්න ඕන.", day: "දවසක් තෝරන්න.", time: "වෙලාවක් තෝරන්න.",
   },
@@ -152,6 +152,7 @@ export const fill = (s: string, values: Record<string, string | number>) => s.re
 export function problemText(t: Text, problem: string | null | undefined): string {
   if (!problem) return t.common.oops;
   if (problem in t.problem) return t.problem[problem as keyof Text["problem"]];
+  if (/\b402\b|credit|insufficient|balance/i.test(problem)) return t.problem.no_credits;
   if (/busy|minute|demand|later/i.test(problem)) return t.problem.busy;
   return t.problem.made;
 }

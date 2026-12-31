@@ -3,7 +3,7 @@ import "server-only";
 import type { Ask } from "./brain/prompts";
 import { lamiDb } from "./db";
 
-export type Thought = { ok: true; text: string } | { ok: false; problem: "limit_answers" | "no_credits" | "no_thinking" };
+export type Thought = { ok: true; text: string } | { ok: false; problem: "limit_answers" | "full_today" | "no_credits" | "no_thinking" };
 const LKR = 0.005 * 333; // one kie credit in rupees
 
 /**
@@ -12,8 +12,9 @@ const LKR = 0.005 * 333; // one kie credit in rupees
  */
 export async function think(shopId: string, what: "reply" | "comment" | "plan" | "talk", ask: Ask): Promise<Thought> {
   const db = lamiDb();
-  const { data: left } = await db.rpc("lami_answers_left", { p_shop: shopId });
+  const [{ data: left }, { data: free }] = await Promise.all([db.rpc("lami_answers_left", { p_shop: shopId }), db.rpc("lami_free_left", { p_shop: shopId })]);
   if (typeof left === "number" && left <= 0) return { ok: false, problem: "limit_answers" };
+  if (free !== null && Number(free) < 1) return { ok: false, problem: "full_today" };
   const { data } = await db.from("lami_settings").select("value").eq("key", "webhooks").maybeSingle();
   const url = (data?.value as Record<string, string> | undefined)?.think;
   const began = Date.now();

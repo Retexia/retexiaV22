@@ -13,7 +13,7 @@ export const values = <T extends { value: string }>(list: readonly T[]) => list.
 export const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "day").refine((d) => !Number.isNaN(Date.parse(d)), "day");
 export const TIME = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "time");
 
-/** Signed in and on Lami's list, or stop. Every action starts here. */
+/** Signed in and allowed in, or stop. Every action starts here. */
 export async function me() {
   const who = await getLami();
   if (!who.userId || !who.allowed) throw new Stop("no_shop");
