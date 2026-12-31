@@ -13,6 +13,7 @@ const CRED = {
   kie: { id: "dMRpKXLhxlzrpFer", name: "Lami kie key" },
   google: { id: "zYLJsAoiTNOFJ3Wf", name: "Lami Google key" },
   supabase: { id: "xvQ5StLBnNSq7MY2", name: "Supabase service key" },
+  openai: { id: "cMxYC6mCkl35yJv1", name: "OpenAI API key" },
 };
 // The same secret addresses again when the copies are rebuilt.
 const kept = existsSync(`${out}/website-webhooks.json`) ? JSON.parse(readFileSync(`${out}/website-webhooks.json`, "utf8")) : {};
@@ -53,6 +54,104 @@ function strict(w) {
       n.parameters.jsCode = n.parameters.jsCode.replace(from, () => to);
     }
   }
+}
+
+/**
+ * The nine detailed designs (lami-designs.mjs). When the shop picked one, OpenAI writes the words for its places and the
+ * picture is drawn from its recipe. If OpenAI can't answer, the same question goes to kie's Gemini. The rest stays the same.
+ *
+ *   Settings -> The picked design -> Think of 6 ideas -> Words by OpenAI? -> Ask OpenAI -> Write the words -> Words: answer -> OpenAI answered? -> Plan the poster
+ *                                                             \-> Use kie? Choose the best idea (as before) <--------------------- no --/
+ */
+function designs(w, { node, iff, link }) {
+  const find = (name) => w.nodes.find((n) => n.name === name);
+  const edit = (name, from, to) => {
+    const p = find(name).parameters;
+    if (p.jsCode.split(from).length !== 2) throw new Error(`"${name}" changed: cannot find "${from.slice(0, 50)}" exactly once`);
+    p.jsCode = p.jsCode.replace(from, () => to);
+  };
+  const setting = (name, value) => find("Settings").parameters.assignments.assignments.push({ id: randomUUID(), name, value, type: typeof value === "number" ? "number" : "string" });
+  setting("design_words", "openai"); // or "kie"
+  setting("openai_text_model", "gpt-6.2-sol");
+  setting("openai_usd_in", 2); setting("openai_usd_out", 10); // dollars for a million tokens
+
+  edit("Read the form", "style: s(j['Design style']),", "style: s(j['Design style']), more: j['More'] && typeof j['More'] === 'object' ? j['More'] : {},");
+  const source = readFileSync(new URL("./lami-designs.mjs", import.meta.url), "utf8").replace(/^export /gm, "");
+  const [x, y] = find("Think of 6 ideas").position;
+  const picked = node("The picked design", "code", 2, [x - 110, y - 480], {
+    jsCode: `${source}
+// ---- the box
+const p = $('Read the form').first().json;
+const past = (($getWorkflowStaticData('global').memory || {})[p.business.toLowerCase()] || []).slice(-10);
+return [{ json: recipe(p, past) }];`,
+  });
+  edit("Think of 6 ideas", "const p = $('Read the form').first().json;", `const p = $('Read the form').first().json;
+const design = $('The picked design').first().json;
+if (design.on) return [{ json: { styleName: design.name, styleRule: design.rule, level: 'high', looks: {},
+  body: { contents: [{ role: 'user', parts: [{ text: design.ask }, { inlineData: { mimeType: p.product.mime_type, data: p.product.data } }] }], generationConfig: { responseMimeType: 'application/json', temperature: 1 } } } }];`);
+  const use = iff("Words by OpenAI?", [x + 110, y - 480], "={{ $('The picked design').first().json.on === true && $('Settings').first().json.design_words === 'openai' }}");
+  const ask = node("Ask OpenAI", "code", 2, [x + 330, y - 480], {
+    jsCode: `const [q, photo] = $input.first().json.body.contents[0].parts;
+return [{ json: { body: { model: $('Settings').first().json.openai_text_model, reasoning: { effort: 'medium' }, store: false, text: { format: { type: 'json_object' } },
+  input: [{ role: 'user', content: [{ type: 'input_text', text: q.text }, { type: 'input_image', image_url: \`data:\${photo.inlineData.mimeType};base64,\${photo.inlineData.data}\` }] }] } } }];`,
+  });
+  const write = node("Write the words", "httpRequest", 4.2, [x + 550, y - 480], {
+    method: "POST", url: "https://api.openai.com/v1/responses", authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth",
+    sendBody: true, specifyBody: "json", jsonBody: "={{ JSON.stringify($json.body) }}", options: { timeout: 170000 },
+  }, { credentials: auth("openai"), onError: "continueRegularOutput", retryOnFail: true, maxTries: 2, waitBetweenTries: 5000 });
+  const answer = node("Words: answer", "code", 2, [x + 770, y - 480], {
+    jsCode: `// OpenAI's answer in the shape the next box knows, and what it cost.
+const r = $input.first().json, set = $('Settings').first().json;
+const text = (Array.isArray(r.output) ? r.output : []).flatMap(o => o.content || []).map(c => c.text || '').join('');
+const usd = ((Number(r.usage?.input_tokens) || 0) * Number(set.openai_usd_in) + (Number(r.usage?.output_tokens) || 0) * Number(set.openai_usd_out)) / 1e6;
+let ok = false; try { ok = !!JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)).texts; } catch (e) { ok = false; }
+if (ok) return [{ json: { ok, usd, candidates: [{ content: { parts: [{ text }] } }] } }];
+return [{ json: { ok, usd, why: JSON.stringify(r.error || r.message || 'no words').slice(0, 300), body: $('Think of 6 ideas').first().json.body } }];`,
+  });
+  const did = iff("OpenAI answered?", [x + 990, y - 480], "={{ $json.ok === true }}");
+  w.nodes.push(picked, use, ask, write, answer, did);
+
+  const after = w.connections["Settings"].main[0];
+  if (after.length !== 1 || after[0].node !== "Think of 6 ideas") throw new Error("Settings leads somewhere else now");
+  after[0].node = picked.name;
+  link(picked.name, "Think of 6 ideas");
+  const next = w.connections["Think of 6 ideas"].main[0][0].node;
+  w.connections["Think of 6 ideas"].main[0][0].node = use.name;
+  link(use.name, ask.name, 0); link(use.name, next, 1);
+  link(ask.name, write.name); link(write.name, answer.name); link(answer.name, did.name);
+  link(did.name, "Plan the poster", 0); link(did.name, next, 1);
+
+  // The words go into the recipe. The order for the picture maker is built by the box's own lines, copied here.
+  const plan = find("Plan the poster").parameters.jsCode;
+  const from = plan.indexOf("const url = x => `data:"), to = plan.indexOf("const total = x =>");
+  if (from < 0 || to < from) throw new Error('"Plan the poster" changed: the picture order is not where it was');
+  edit("Plan the poster", "if (!w.best || !(w.best.headline || p.headline) || !w.best.picture) {", `const design = $('The picked design').first().json;
+if (design.on && w.texts && (p.headline || w.texts.headline)) {
+  const clean = v => String(v ?? '').split('\\n').map(x => x.replace(/\\s+/g, ' ').trim()).filter(Boolean).join('\\n');
+  if (p.headline) w.texts.headline = p.headline;
+  const lines = design.order.flatMap(k => (Array.isArray(w.texts[k]) ? w.texts[k] : [w.texts[k]]).map(clean).filter(Boolean).map(text => ({ role: design.places[k] || k, text, loose: true })))
+    .concat(design.fixed.map(([text, role]) => ({ role, text, loose: true }))).filter((x, i, a) => a.findIndex(y => y.text === x.text) === i);
+  const c = w.colours || {}, hex = (v, or) => /^#[0-9a-f]{6}$/i.test(v || '') ? v : or;
+  const photo = design.photos[String(w.photo || '').toLowerCase().trim()] || design.photos.product;
+  const fill = { main: hex(c.main, '#005de0'), dark: hex(c.dark, '#0b1f4d'), accent: hex(c.accent, '#ffc83d'), hero: clean(w.hero), photo, texts: lines.map((x, i) => \`\${i + 1}. "\${x.text}" (\${x.role})\`).join('\\n') };
+  const prompt = design.art.replace(/«(\\w+)»/g, (_, k) => fill[k]);
+  const photos = [p.product, p.logo].filter(Boolean);
+  ${plan.slice(from, to).trim().replaceAll("\n", "\n  ")}
+  return [{ json: { ok: true, lines, prompt, otherPrompt: prompt, way: design.name, shot: clean(w.hero).slice(0, 200), otherShot: '', styleName: design.name, picture: clean(w.hero), headline: clean(w.texts.headline).replace(/\\n/g, ' '),
+    caption: String(w.caption || '').trim(), insight: '', hashtags: (Array.isArray(w.hashtags) ? w.hashtags : []).map(h => '#' + String(h).replace(/^#+/, '').replace(/\\s+/g, '')).filter(h => h.length > 1).slice(0, 6),
+    ideas: (Array.isArray(w.other_headlines) ? w.other_headlines : []).map(clean).filter(Boolean).slice(0, 4).map(h => ({ headline: h, picture: '' })),
+    body: body(prompt), otherBody: body(prompt) } }];
+}
+if (!w.best || !(w.best.headline || p.headline) || !w.best.picture) {`);
+
+  edit("Get the picture", "2. product_same: true only if the product's shape, colours and label match image 2.", "2. product_same: true only if the product's shape, colours and label match image 2. If image 2 shows a person, true only if it is clearly the same person. If it shows food, true if it is the same dish.");
+  // Words in cards, lists and tapes are read back in another order, so in a design every word is looked for by itself.
+  edit("Judge the picture", "  wrong = plan.lines.filter(l => !all.includes(norm(l.text)) && !again.includes(norm(l.text))).map(l => l.text);", `  const there = (l, text) => text.includes(norm(l.text)) || (l.loose && l.text.split(/\\s+/).map(norm).every(x => text.includes(x)));
+  wrong = plan.lines.filter(l => !there(l, all) && !there(l, again)).map(l => l.text);`);
+  edit("Judge the picture", "const misread = plan.lines.some(l => !all.includes(norm(l.text)) && again.includes(norm(l.text)));", "const misread = plan.lines.some(l => !there(l, all) && there(l, again));");
+  edit("Judge the picture", "  rest = rest.split(norm($('Read the form')", `  for (const x of plan.lines.filter(l => l.loose).flatMap(l => l.text.split(/\\s+/)).map(norm).filter(x => x.length > 1).sort((a, b) => b.length - a.length)) rest = rest.split(x).join('|');
+  rest = rest.split(norm($('Read the form')`);
+  edit("Question: Check the picture", "get('Question: Choose the best idea', x => x.links[0]) || ''", "get('Question: Choose the best idea', x => x.links[0]) || (() => { try { return $('kie: make the order').first(0, 0).json.urls[0]; } catch (e) { return ''; } })() || ''");
 }
 
 function build(file, kind) {
@@ -103,6 +202,10 @@ function build(file, kind) {
   const seed = kind === "post"
     ? "store.memory = { [String(job.form['Business name']).toLowerCase()]: job.memory };\nstore.taste = {};"
     : "store.moves = job.memory.map(x => x.move).filter(Boolean);";
+  const iff = (name, position, leftValue) => node(name, "if", 2.2, position, {
+    conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "loose", version: 2 }, combinator: "and", conditions: [{ id: randomUUID(), leftValue, rightValue: "", operator: { type: "boolean", operation: "true", singleValue: true } }] }, options: {},
+  });
+  if (kind === "post") designs(w, { node, iff, link });
   const form = node(start.name, "code", 2, [sx, sy], {
     jsCode: `// The website's order, in the same shape as the form. The shop's own memory comes from Supabase.
 const job = $('Take the job').first().json, names = $('Photos to get').all().map(x => x.json);
@@ -152,7 +255,8 @@ const set = one('Settings') || {};
 // What kie really took: every picture or video, and every time Lami thought or checked.
 const sum = l => l.reduce((a, x) => a + (Number(x.credits) || 0), 0);
 const credits = Math.round((sum(all('kie: read answer').filter(x => x.done)) + ${ASKS[kind].map((a) => `sum(all('Answer: ${a}'))`).join(" + ")}) * 100) / 100;
-const cost_lkr = Math.round(credits * 0.005 * Number(set.rupees_per_usd || 333) * 100) / 100;
+const openai_usd = sum(all('Words: answer').map(x => ({ credits: x.usd })));
+const cost_lkr = Math.round((credits * 0.005 + openai_usd) * Number(set.rupees_per_usd || 333) * 100) / 100;
 const path = String(saved.Key || saved.key || '').replace(/^lami-files\\//, '');
 const ok = page.ok === true && !!path;
 const problem = ok ? null : page.ok === true ? 'not_saved' : note || 'Something went wrong. Please try again.';
@@ -160,7 +264,7 @@ const problem = ok ? null : page.ok === true ? 'not_saved' : note || 'Something 
   const result = node("Result for the website", "code", 2, [ex + 440, ey], {
     jsCode: common + (kind === "post"
       ? `const plan = one('Plan the poster') || {}, judge = one('Judge the picture'), best = judge ? judge.best : {};
-return [{ json: { ok, path, problem, good: page.good === true, score: best.score, stop: best.stop, tries: page.tries || 0, credits, cost_lkr, headline: plan.headline || '', caption: page.caption || '',
+return [{ json: { ok, path, problem, good: page.good === true, score: best.score, stop: best.stop, tries: page.tries || 0, credits, openai_usd, cost_lkr, words_by: (one('Words: answer') || {}).ok ? 'openai' : 'kie', headline: plan.headline || '', caption: page.caption || '',
   wrong: best.wrong || [], why: best.why || [], notes: judge ? judge.problems : [], ideas: (plan.ideas || []).map(x => x.headline), memory: plan.way || plan.headline ? { way: plan.way, shot: plan.shot, headline: plan.headline } : null } }];`
       : `const first = one('Plan the first picture') || {};
 return [{ json: { ok, path, problem, good: page.good === true, score: page.score, stop: page.stop, tries: 1, credits, cost_lkr, caption: first.caption || '',

@@ -146,6 +146,60 @@ const [IDEA, CHECK] = ["Choose the best idea", "Check the picture"], [PLAN, WATC
   const r = await go(web2, video, { [PLAN]: () => said(motion, 0.9), [WATCH]: () => saysNo(422, "bad file") }, (q) => (q.url.endsWith("t1") ? 4 : 20)), x = result(r);
   ok("video: a refused check keeps the video and says so", x.ok && !x.good && x.credits === 24.9, JSON.stringify(x));
 }
+// The nine detailed designs: OpenAI writes the words, the recipe draws them.
+{
+  const WORDS = "Write the words";
+  const more = { kind: "Food", goal: "More orders", buyers: "Families", about: "Home food", details: [["Open", "Every day"]], post: [["Days", "Friday to Sunday"]], order_label: "ORDER NOW", delivery_line: "HOME DELIVERY RS. 450", website: "www.feeder.lk", colours: ["#aa0000"] };
+  const order = (style, form = {}, files = post.files) => ({ ...post, files, form: { ...postForm, "Design style": style, More: more, ...form } });
+  const openai = (o) => ({ json: { output: [{ content: [{ type: "output_text", text: JSON.stringify(o) }] }], usage: { input_tokens: 2000, output_tokens: 500 } } });
+  const feast = { photo: "food", texts: { tag: "Weekend", kicker: "එකට බත් කමුද?", script: "ඔයා වෙනුවෙන්", headline: "කීරිසම්බා\nFried Rice", closing: "" }, hero: "A plate of rice.", colours: { main: "#7a1020", dark: "#120406", accent: "nonsense" }, caption: "බඩගිනිද?", hashtags: ["rice", "#sri lanka"], other_headlines: ["අ", "ආ"] };
+  const seen = ["Feeder", "Weekend එකට බත් කමුද?", "ඔයා වෙනුවෙන්", "කීරිසම්බා", "Fried Rice", "රු. 1,650", "ORDER NOW", "0770570109", "HOME DELIVERY", "RS. 450"];
+  const night = order("Food night", {}, [{ name: "Product_photo", path: "s/p.jpg" }, { name: "Logo", path: "s/l.jpg" }]);
+  {
+    const r = await go(web1, night, { [WORDS]: () => openai(feast), [CHECK]: () => said(judge({ text_seen: seen.slice(1) }), 0.5) }), x = result(r), start = r.sent.find((s) => s.name === "kie: start").body.input, q = r.sent.find((s) => s.name === WORDS);
+    ok("design: made, good, headline and caption saved", x.ok && x.good && x.tries === 1 && x.headline === "කීරිසම්බා Fried Rice" && /බඩගිනිද/.test(x.caption) && /#srilanka/.test(x.caption), JSON.stringify(x));
+    ok("design: cost = picture + check + OpenAI", x.credits === 6.5 && x.openai_usd === 0.009 && x.cost_lkr === 13.82 && x.words_by === "openai", JSON.stringify([x.credits, x.openai_usd, x.cost_lkr]));
+    ok("design: OpenAI sees the photo and everything the shop told us", q.url.startsWith("https://api.openai.com/") && q.body.model === "gpt-6.2-sol" && q.body.input[0].content[1].image_url.startsWith("data:image/jpeg;base64,") && ["Families", "Friday to Sunday", "Home food", "#aa0000"].every((t) => q.body.input[0].content[0].text.includes(t)));
+    ok("design: kie is not asked for ideas", !r.order.includes(IDEA));
+    ok("design: the recipe is filled in, nothing is left open", /ad for a restaurant/.test(start.prompt) && start.prompt.includes("#7a1020") && start.prompt.includes("#ffc83d") && !/[«»]|undefined/.test(start.prompt) && start.prompt.includes('"HOME DELIVERY RS. 450"') && !start.prompt.includes('"Feeder"'), start.prompt.slice(0, 400));
+    const orders = r.sent.filter((s) => s.name === "kie: start");
+    ok("design: the picture is drawn by Nano Banana 3 on kie, in 2K, and by nothing else", orders.length === 1 && orders.every((s) => s.url.startsWith("https://api.kie.ai/") && s.body.model === "nano-banana-3" && s.body.input.resolution === "2K") && !r.order.some((n) => /^Make with/.test(n)), JSON.stringify(orders.map((s) => [s.url, s.body.model, s.body.input.resolution])));
+    ok("design: product first, then the logo", start.image_input.length === 2 && /Image 2 is the logo/.test(start.prompt) && /real food/.test(start.prompt));
+    ok("design: the check compares with the product photo by its link", r.sent.find((s) => s.name === CHECK).body.messages[0].content[2].image_url.url === start.image_input[0]);
+    ok("design: Lami remembers it for the next post", x.memory.way === "Food night" && x.memory.headline.startsWith("කීරිසම්බා"));
+  }
+  {
+    const r = await go(web1, night, { [WORDS]: () => openai(feast), [CHECK]: (c) => said(judge({ text_seen: c.times === 1 ? seen.slice(1).map((t) => t.replace("කීරිසම්බා", "කිරිසම්බා")) : seen.slice(1) }), 0.5) }), x = result(r);
+    ok("design: a wrong letter is found and repaired", x.good && x.tries === 2 && /must read exactly: "කීරිසම්බා/.test(r.sent.filter((s) => s.name === "kie: start")[1].body.input.prompt), JSON.stringify(x));
+  }
+  {
+    const extra = [...seen.slice(1), "සුපිරි රසයි"], r = await go(web1, night, { [WORDS]: () => openai(feast), [CHECK]: () => said(judge({ text_seen: extra }), 0.5) }), x = result(r);
+    ok("design: words nobody asked for are found", !x.good && x.why.join() === "invented", JSON.stringify(x));
+  }
+  {
+    const cards = { photo: "food", texts: { side_en: "LUNCH PACKS", headline: "උයන්න වෙලාවක් නැද්ද?", card1: ["Single Pack", "දවල් කෑම Rs. 450"], card2: [] }, hero: "Pots.", colours: {}, caption: "a", hashtags: [] };
+    const r = await go(web1, order("Price cards"), { [WORDS]: () => openai(cards), [CHECK]: () => said(judge({ text_seen: ["Feeder", "උයන්න", "වෙලාවක් නැද්ද?", "LUNCH PACKS", "Single Pack", "දවල් කෑම", "ORDER NOW", "0770570109", "HOME DELIVERY RS.", "Rs. 450", "450"] }), 0.5) }), x = result(r), p = r.sent.find((s) => s.name === "kie: start").body.input.prompt;
+    ok("design: price cards are read in any order, and use only their own prices", x.good && !p.includes("1,650") && p.includes('"Feeder"'), JSON.stringify(x));
+  }
+  {
+    const r = await go(web1, night, { [WORDS]: () => ({ json: { error: { message: "You exceeded your current quota" } } }), [IDEA]: () => said(feast, 1), [CHECK]: () => said(judge({ text_seen: seen.slice(1) }), 0.5) }), x = result(r);
+    ok("design: OpenAI is down = kie writes the words", x.good && x.words_by === "kie" && x.credits === 7.5 && r.sent.find((s) => s.name === IDEA).body.messages[0].content[0].text.includes("THE PLACES FOR WORDS"), JSON.stringify(x));
+  }
+  {
+    const r = await go(web1, order("Food night", { Headline: "අපේ බත්" }), { [WORDS]: () => openai(feast), [CHECK]: () => said(judge(), 0.5) });
+    ok("design: the owner's own headline is used", r.sent.find((s) => s.name === "kie: start").body.input.prompt.includes('"අපේ බත්" (HEADLINE'));
+  }
+  {
+    const r = await go(web1, order("Food night", { Language: "English" }), { [IDEA]: () => said(idea, 1), [CHECK]: () => said(judge(), 0.5) });
+    ok("design: an English post takes the old way until the English designs are ready", !r.order.includes(WORDS) && r.order.includes(IDEA));
+  }
+  const { DESIGNS, recipe } = await import("./lami-designs.mjs");
+  for (const d of Object.values(DESIGNS)) {
+    const x = recipe({ style: d.en, sinhala: true, business: "B", productName: "P", facts: "", phone: "1", price: "2", ratio: "9:16", more });
+    if (!x.on || /undefined|\[object/.test(x.art + x.ask) || !x.order.every((k) => x.places[k]) || !/9:16/.test(x.art) || (x.art + "").length > 12000) ok(`design ${d.en}: complete`, false, x.order.filter((k) => !x.places[k]).join());
+  }
+  ok("design: all nine recipes are complete", Object.keys(DESIGNS).length === 9);
+}
 // The two form versions, up to the page they show.
 for (const [f, start, form, files, think, credits] of [
   ["Lami 1 - Create post picture - v4 kie thinking.json", "Create a post", postForm, { Product_photo: 1 }, { [IDEA]: () => said(idea, 1.3), [CHECK]: () => said(judge(), 0.45) }, 6],

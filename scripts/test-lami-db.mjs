@@ -55,7 +55,21 @@ const kept = (await q(`select * from public.lami_posts where id = $1`, [r1.post_
 ok(kept.status === "ready" && kept.picture_path.endsWith("1.jpg"), "a failed redo keeps the old picture");
 ok((await fn("lami_left", sa)).redos.left === 10, "a failed redo is not counted");
 
+console.log("Setup answers and designs (0075)");
+await q(`insert into public.lami_profiles (shop_id, kind, answers, designs) values ($1, 'food', '{"hours":"Every day"}', '["Food night"]'), ($2, 'classes', '{}', '[]')`, [sa, sb]);
+const dj = await start(a, { kind: "post", product_id: pa, style: "Food night", more: { kind: "Food", details: [["Open", "Every day"]] } });
+const dc = await fn("lami_claim", dj.job_id);
+ok(dc.form["Design style"] === "Food night" && dc.form.More.details[0][1] === "Every day" && dc.form.Price === "1,250", "n8n gets the design and what the shop told us");
+const od = await start(a, { kind: "post", product_id: pa, more: "text" });
+ok(JSON.stringify((await fn("lami_claim", od.job_id)).form.More) === "{}", "an order without details still works");
+for (const x of [dj, od]) await finish(x.job_id, { ok: false, problem: "test" });
+for (const [what, sql] of [["a third design", `update public.lami_profiles set designs = '["a","b","c"]'`], ["an unknown kind", `update public.lami_profiles set kind = 'casino'`], ["answers that are too long", `update public.lami_profiles set answers = jsonb_build_object('x', (select string_agg(md5(i::text), '') from generate_series(1, 900) i))`]]) {
+  let stopped = false; try { await q(sql); } catch { stopped = true; } ok(stopped, `the database refuses ${what}`);
+}
+
 console.log("Two shops");
+const pr = (await as("authenticated", a, `select shop_id from public.lami_profiles`)).rows;
+ok(pr.length === 1 && pr[0].shop_id === sa, "a shop reads only its own setup answers");
 const mine = async (u, t) => (await as("authenticated", u, `select * from public.${t}`)).rows;
 ok((await mine(a, "lami_shops")).length === 1 && (await mine(a, "lami_shops"))[0].id === sa, "shop A sees only shop A");
 ok((await mine(b, "lami_posts")).length === 0 && (await mine(b, "lami_jobs")).length === 0, "shop B sees none of A's posts or orders");
