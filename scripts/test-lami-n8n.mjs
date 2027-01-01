@@ -101,9 +101,19 @@ const [IDEA, CHECK] = ["Choose the best idea", "Check the picture"], [PLAN, WATC
   ok("post: nothing goes to Google", !r.sent.some((s) => /google/.test(s.url)));
 }
 {
-  const r = await go(web1, post, { [IDEA]: () => pieces(idea, 1), [CHECK]: (q) => (q.times === 1 ? said(judge({ text_seen: words.slice(1) }), 0.5) : pieces(judge(), 0.5)) }), x = result(r);
-  ok("post: small pieces are joined, a wrong word is repaired on try 2", x.ok && x.good && x.tries === 2 && x.credits === 14, JSON.stringify(x));
+  const r = await go(web1, post, { [IDEA]: () => pieces(idea, 1), [CHECK]: (q) => (q.times === 1 ? said(judge({ text_seen: words.filter((w) => w !== "0770570109") }), 0.5) : pieces(judge(), 0.5)) }), x = result(r);
+  ok("post: small pieces are joined, a wrong phone number is repaired on try 2", x.ok && x.good && x.tries === 2 && x.credits === 14, JSON.stringify(x));
+  const drawn = r.sent.filter((s) => s.name === "kie: start").map((s) => s.body.input.resolution);
+  ok("post: the first picture is 1K (4 credits), the rare repair is 2K", drawn.join() === "1K,2K", drawn.join());
   ok("post: try 2 is checked with the new picture", r.sent.filter((s) => s.name === CHECK)[1].body.messages[0].content[1].image_url.url === `${LINK}t2.jpg`);
+}
+for (const [what, fault, why] of [["a word the check can't read", { text_seen: words.slice(1) }, "words"], ["a low score", { score: 4, stop: 4, problems: ["Remove the leaves."] }, "weak"], ["a cheap look", { fake_look: true }, "look"]]) {
+  const r = await go(web1, post, { [IDEA]: () => said(idea, 1), [CHECK]: () => said(judge(fault), 0.5) }), x = result(r);
+  ok(`post: ${what} = one picture is paid, and the owner is told`, x.ok && !x.good && x.tries === 1 && x.credits === 7.5 && x.why.join() === why && r.sent.filter((s) => s.name === "kie: start").length === 1, JSON.stringify(x));
+}
+{
+  const r = await go(web1, post, { [IDEA]: () => said(idea, 1), [CHECK]: (q) => said(judge(q.times === 1 ? { product_same: false } : {}), 0.5) }), x = result(r);
+  ok("post: another product in the picture is drawn again", x.good && x.tries === 2, JSON.stringify(x));
 }
 {
   const r = await go(web1, post, { [IDEA]: () => said(idea, 1), [CHECK]: () => said(judge({ text_seen: ["අමමේ! ජූස්?", ...words.slice(1)], text_again: [...words].reverse() }), 0.5) }), x = result(r);
@@ -111,9 +121,9 @@ const [IDEA, CHECK] = ["Choose the best idea", "Check the picture"], [PLAN, WATC
 }
 {
   const r = await go(web1, post, { [IDEA]: () => said(idea, 1), [CHECK]: () => said(judge({ invented: ["a green WhatsApp sign next to the phone number"] }), 0.5) }), x = result(r);
-  const fix = r.sent.filter((s) => s.name === "kie: start").at(-1).body.input.prompt;
+  ok("post: the checker knows which decorations the design asks for", /small order, phone and delivery icons belong to the chosen design/.test(r.sent.find((s) => s.name === CHECK).body.messages[0].content[0].text));
   ok("post: the checker knows whose ad it is", r.sent.find((s) => s.name === CHECK).body.messages[0].content[0].text.includes('The ad is for the business "'));
-  ok("post: an invented WhatsApp sign is repaired, and the owner is told why", !x.good && x.tries === 2 && x.why.join() === "invented" && /Remove this, nobody gave it: a green WhatsApp sign/.test(fix), JSON.stringify(x));
+  ok("post: an invented WhatsApp sign is shown to the owner, with the reason", !x.good && x.tries === 1 && x.why.join() === "invented" && /Remove this, nobody gave it: a green WhatsApp sign/.test(x.notes.join()), JSON.stringify(x));
   const said1 = JSON.stringify(r.sent.find((s) => s.name === IDEA).body), drawn = r.sent.find((s) => s.name === "kie: start").body.input.prompt;
   ok("post: the idea and the picture are told not to add contacts or box words", /Never mention WhatsApp/.test(said1) && /never the WhatsApp sign/.test(drawn) && /do not make up words for it/.test(drawn));
 }
@@ -134,7 +144,7 @@ const [IDEA, CHECK] = ["Choose the best idea", "Check the picture"], [PLAN, WATC
   ok("post: the check has no credits = the picture is kept and marked", x.ok && !x.good && x.tries === 1 && x.credits === 7, JSON.stringify(x));
 }
 {
-  const r = await go(web1, post, { [IDEA]: () => said(idea, 1), [CHECK]: () => said(judge({ score: 4 }), 0.5), "kie: start": (q) => ({ json: q.times === 1 ? { code: 200, data: { taskId: "t1" } } : { code: 402, msg: "Insufficient credits" } }) }), x = result(r);
+  const r = await go(web1, post, { [IDEA]: () => said(idea, 1), [CHECK]: () => said(judge({ product_same: false }), 0.5), "kie: start": (q) => ({ json: q.times === 1 ? { code: 200, data: { taskId: "t1" } } : { code: 402, msg: "Insufficient credits" } }) }), x = result(r);
   ok("post: credits run out before try 2 = the first picture is kept", x.ok && !x.good && x.credits === 7.5, JSON.stringify(x));
 }
 {
@@ -150,6 +160,7 @@ const [IDEA, CHECK] = ["Choose the best idea", "Check the picture"], [PLAN, WATC
 // The nine detailed designs: OpenAI writes the words, the recipe draws them.
 {
   const WORDS = "Write the words";
+  const webO = structuredClone(web1); webO.nodes.find((n) => n.name === "Settings").parameters.assignments.assignments.find((a) => a.name === "design_words").value = "openai"; // the other setting
   const more = { kind: "Food", goal: "More orders", buyers: "Families", about: "Home food", details: [["Open", "Every day"]], post: [["Days", "Friday to Sunday"]], order_label: "ORDER NOW", delivery_line: "HOME DELIVERY RS. 450", website: "www.feeder.lk", colours: ["#aa0000"] };
   const order = (style, form = {}, files = post.files) => ({ ...post, files, form: { ...postForm, "Design style": style, More: more, ...form } });
   const openai = (o) => ({ json: { output: [{ content: [{ type: "output_text", text: JSON.stringify(o) }] }], usage: { input_tokens: 2000, output_tokens: 500 } } });
@@ -157,51 +168,55 @@ const [IDEA, CHECK] = ["Choose the best idea", "Check the picture"], [PLAN, WATC
   const seen = ["Feeder", "Weekend එකට බත් කමුද?", "ඔයා වෙනුවෙන්", "කීරිසම්බා", "Fried Rice", "රු. 1,650", "ORDER NOW", "0770570109", "HOME DELIVERY", "RS. 450"];
   const night = order("Food night", {}, [{ name: "Product_photo", path: "s/p.jpg" }, { name: "Logo", path: "s/l.jpg" }]);
   {
-    const r = await go(web1, night, { [WORDS]: () => openai(feast), [CHECK]: () => said(judge({ text_seen: seen.slice(1) }), 0.5) }), x = result(r), start = r.sent.find((s) => s.name === "kie: start").body.input, q = r.sent.find((s) => s.name === WORDS);
+    const r = await go(webO, night, { [WORDS]: () => openai(feast), [CHECK]: () => said(judge({ text_seen: seen.slice(1) }), 0.5) }), x = result(r), start = r.sent.find((s) => s.name === "kie: start").body.input, q = r.sent.find((s) => s.name === WORDS);
     ok("design: made, good, headline and caption saved", x.ok && x.good && x.tries === 1 && x.headline === "කීරිසම්බා Fried Rice" && /බඩගිනිද/.test(x.caption) && /#srilanka/.test(x.caption), JSON.stringify(x));
     ok("design: cost = picture + check + OpenAI", x.credits === 6.5 && x.openai_usd === 0.009 && x.cost_lkr === 13.82 && x.words_by === "openai", JSON.stringify([x.credits, x.openai_usd, x.cost_lkr]));
     ok("design: OpenAI sees the photo and everything the shop told us", q.url.startsWith("https://api.openai.com/") && q.body.model === "gpt-6.2-sol" && q.body.input[0].content[1].image_url.startsWith("data:image/jpeg;base64,") && ["Families", "Friday to Sunday", "Home food", "#aa0000"].every((t) => q.body.input[0].content[0].text.includes(t)));
     ok("design: kie is not asked for ideas", !r.order.includes(IDEA));
     ok("design: the recipe is filled in, nothing is left open", /ad for a restaurant/.test(start.prompt) && start.prompt.includes("#7a1020") && start.prompt.includes("#ffc83d") && !/[«»]|undefined/.test(start.prompt) && start.prompt.includes('"HOME DELIVERY RS. 450"') && !start.prompt.includes('"Feeder"'), start.prompt.slice(0, 400));
     const orders = r.sent.filter((s) => s.name === "kie: start");
-    ok("design: the picture is drawn by Nano Banana 3 on kie, in 2K, and by nothing else", orders.length === 1 && orders.every((s) => s.url.startsWith("https://api.kie.ai/") && s.body.model === "nano-banana-3" && s.body.input.resolution === "2K") && !r.order.some((n) => /^Make with/.test(n)), JSON.stringify(orders.map((s) => [s.url, s.body.model, s.body.input.resolution])));
+    ok("design: the picture is drawn by Nano Banana 3 on kie, in 1K, and by nothing else", orders.length === 1 && orders.every((s) => s.url.startsWith("https://api.kie.ai/") && s.body.model === "nano-banana-3" && s.body.input.resolution === "1K") && !r.order.some((n) => /^Make with/.test(n)), JSON.stringify(orders.map((s) => [s.url, s.body.model, s.body.input.resolution])));
     ok("design: product first, then the logo", start.image_input.length === 2 && /Image 2 is the logo/.test(start.prompt) && /real food/.test(start.prompt));
     ok("design: the check compares with the product photo by its link", r.sent.find((s) => s.name === CHECK).body.messages[0].content[2].image_url.url === start.image_input[0]);
     ok("design: Lami remembers it for the next post", x.memory.way === "Food night" && x.memory.headline.startsWith("කීරිසම්බා"));
   }
   {
-    const r = await go(web1, night, { [WORDS]: () => openai(feast), [CHECK]: (c) => said(judge({ text_seen: c.times === 1 ? seen.slice(1).map((t) => t.replace("කීරිසම්බා", "කිරිසම්බා")) : seen.slice(1) }), 0.5) }), x = result(r);
-    ok("design: a wrong letter is found and repaired", x.good && x.tries === 2 && /must read exactly: "කීරිසම්බා/.test(r.sent.filter((s) => s.name === "kie: start")[1].body.input.prompt), JSON.stringify(x));
+    const r = await go(webO, night, { [WORDS]: () => openai(feast), [CHECK]: (c) => said(judge({ text_seen: seen.slice(1).map((t) => t.replace("කීරිසම්බා", "කිරිසම්බා")) }), 0.5) }), x = result(r);
+    ok("design: a wrong letter is shown to the owner, no second picture is paid", !x.good && x.tries === 1 && x.wrong.some((t) => t.includes("කීරිසම්බා")), JSON.stringify(x));
   }
   {
-    const extra = [...seen.slice(1), "සුපිරි රසයි"], r = await go(web1, night, { [WORDS]: () => openai(feast), [CHECK]: () => said(judge({ text_seen: extra }), 0.5) }), x = result(r);
+    const extra = [...seen.slice(1), "සුපිරි රසයි"], r = await go(webO, night, { [WORDS]: () => openai(feast), [CHECK]: () => said(judge({ text_seen: extra }), 0.5) }), x = result(r);
     ok("design: words nobody asked for are found", !x.good && x.why.join() === "invented", JSON.stringify(x));
   }
   {
     const cards = { photo: "food", texts: { side_en: "LUNCH PACKS", headline: "උයන්න වෙලාවක් නැද්ද?", card1: ["Single Pack", "දවල් කෑම Rs. 450"], card2: [] }, hero: "Pots.", colours: {}, caption: "a", hashtags: [] };
-    const r = await go(web1, order("Price cards"), { [WORDS]: () => openai(cards), [CHECK]: () => said(judge({ text_seen: ["Feeder", "උයන්න", "වෙලාවක් නැද්ද?", "LUNCH PACKS", "Single Pack", "දවල් කෑම", "ORDER NOW", "0770570109", "HOME DELIVERY RS.", "Rs. 450", "450"] }), 0.5) }), x = result(r), p = r.sent.find((s) => s.name === "kie: start").body.input.prompt;
+    const r = await go(webO, order("Price cards"), { [WORDS]: () => openai(cards), [CHECK]: () => said(judge({ text_seen: ["Feeder", "උයන්න", "වෙලාවක් නැද්ද?", "LUNCH PACKS", "Single Pack", "දවල් කෑම", "ORDER NOW", "0770570109", "HOME DELIVERY RS.", "Rs. 450", "450"] }), 0.5) }), x = result(r), p = r.sent.find((s) => s.name === "kie: start").body.input.prompt;
     ok("design: price cards are read in any order, and use only their own prices", x.good && !p.includes("1,650") && p.includes('"Feeder"'), JSON.stringify(x));
   }
   {
-    const r = await go(web1, night, { [WORDS]: () => ({ json: { error: { message: "You exceeded your current quota" } } }), [IDEA]: () => said(feast, 1), [CHECK]: () => said(judge({ text_seen: seen.slice(1) }), 0.5) }), x = result(r);
+    const r = await go(webO, night, { [WORDS]: () => ({ json: { error: { message: "You exceeded your current quota" } } }), [IDEA]: () => said(feast, 1), [CHECK]: () => said(judge({ text_seen: seen.slice(1) }), 0.5) }), x = result(r);
     ok("design: OpenAI is down = kie writes the words", x.good && x.words_by === "kie" && x.credits === 7.5 && r.sent.find((s) => s.name === IDEA).body.messages[0].content[0].text.includes("THE PLACES FOR WORDS"), JSON.stringify(x));
   }
   {
-    const r = await go(web1, order("Food night", { Headline: "අපේ බත්" }), { [WORDS]: () => openai(feast), [CHECK]: () => said(judge(), 0.5) });
+    const r = await go(web1, night, { [IDEA]: () => said(feast, 0.66), [CHECK]: () => said(judge({ text_seen: seen.slice(1) }), 0.5) }, 4), x = result(r);
+    ok("design: as it is live: kie writes the words, one 1K picture, one check = about 9 rupees", x.good && x.words_by === "kie" && x.openai_usd === 0 && x.credits === 5.16 && x.cost_lkr === 8.59 && !r.order.includes(WORDS), JSON.stringify(x));
+  }
+  {
+    const r = await go(webO, order("Food night", { Headline: "අපේ බත්" }), { [WORDS]: () => openai(feast), [CHECK]: () => said(judge(), 0.5) });
     ok("design: the owner's own headline is used", r.sent.find((s) => s.name === "kie: start").body.input.prompt.includes('"අපේ බත්" (HEADLINE'));
   }
   {
     const sly = { ...feast, caption: "බඩගිනිද?\nකෝල් කරන්න නැත්නම් WhatsApp කරන්න: 0770570109" };
-    const r = await go(web1, night, { [WORDS]: () => openai(sly), [CHECK]: () => said(judge({ text_seen: seen.slice(1) }), 0.5) }), x = result(r);
+    const r = await go(webO, night, { [WORDS]: () => openai(sly), [CHECK]: () => said(judge({ text_seen: seen.slice(1) }), 0.5) }), x = result(r);
     ok("design: a WhatsApp nobody gave never reaches the caption", !/whatsapp/i.test(x.caption) && /බඩගිනිද/.test(x.caption) && /0770570109/.test(x.caption) && /Never write WhatsApp/.test(r.sent.find((s) => s.name === WORDS).body.input[0].content[0].text), x.caption);
   }
   {
-    const rude = judge({ text_seen: seen, score: 5, problems: [`Remove the word '${night.form["Business name"]}' which makes no sense.`, "Make the shadow softer."] });
-    const r = await go(web1, night, { [WORDS]: () => openai(feast), [CHECK]: () => said(rude, 0.5) }), fix = JSON.stringify(r.sent.filter((s) => s.name === "kie: start").at(-1).body);
+    const rude = judge({ text_seen: seen, product_same: false, problems: [`Remove the word '${night.form["Business name"]}' which makes no sense.`, "Make the shadow softer."] });
+    const r = await go(webO, night, { [WORDS]: () => openai(feast), [CHECK]: () => said(rude, 0.5) }), fix = JSON.stringify(r.sent.filter((s) => s.name === "kie: start").at(-1).body);
     ok("design: a repair never takes the shop's own name away", !/makes no sense/.test(fix) && /Make the shadow softer/.test(fix), fix.slice(-600));
   }
   {
-    const r = await go(web1, order("Food night", { Language: "English" }), { [IDEA]: () => said(idea, 1), [CHECK]: () => said(judge(), 0.5) });
+    const r = await go(webO, order("Food night", { Language: "English" }), { [IDEA]: () => said(idea, 1), [CHECK]: () => said(judge(), 0.5) });
     ok("design: an English post takes the old way until the English designs are ready", !r.order.includes(WORDS) && r.order.includes(IDEA));
   }
   const { DESIGNS, recipe } = await import("./lami-designs.mjs");

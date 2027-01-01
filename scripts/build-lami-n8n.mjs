@@ -34,7 +34,12 @@ const STRICT = {
     ["2. product_same:", "   text_again: now read the ad once more with fresh eyes, from the last line to the first, and copy every line again in the same way.\n2. product_same:"],
     ["8. problems:", "8. invented: list everything on the ad that is not real information: an app sign such as WhatsApp or Messenger, a QR code, badge, award or stars, and words, buttons or icons on the product or its box that are not on it in image 2. Empty if there is nothing.\n9. problems:"],
     ['{"text_seen":[""],', '{"text_seen":[""],"text_again":[""],"invented":[""],'],
-    ["Be strict. Do not be polite.", "The ad is for the business \"${p.business}\". Its name, the product name, price, phone number, order words and delivery line come from the owner. Never ask to remove them, and never call them invented.\nBe strict. Do not be polite."],
+    ["Be strict. Do not be polite.", "The ad is for the business \"${p.business}\". Its name, the product name, price, phone number, order words and delivery line come from the owner. Never ask to remove them, and never call them invented. Leaves, small ingredients, spark strokes, dashed lines, steam, a small tag above the headline, a price tag, and small order, phone and delivery icons belong to the chosen design: never call them invented and never ask to remove them.\nBe strict. Do not be polite."],
+  ],
+  "Ask for a repair": [
+    // The rare second picture is made bigger, so small letters come out right.
+    ["  return [{ json: { body } }];", "  if (body.input?.resolution) body.input.resolution = '2K';\n  return [{ json: { body } }];"],
+    ["{ ...plan.body.input, prompt: text }", "{ ...plan.body.input, prompt: text, resolution: '2K' }"],
   ],
   "Judge the picture": [
     ["  wrong = plan.lines.filter(l => !all.includes(norm(l.text))).map(l => l.text);", "  // A small vowel sign is easy to misread, so a line is wrong only when both readings say so.\n  const again = (c.text_again || []).map(norm).join('');\n  wrong = plan.lines.filter(l => !all.includes(norm(l.text)) && !again.includes(norm(l.text))).map(l => l.text);\n  const misread = plan.lines.some(l => !all.includes(norm(l.text)) && again.includes(norm(l.text)));"],
@@ -44,6 +49,12 @@ const STRICT = {
     ["    ...(c.overlap ? ['Some words are covered", "    ...invented.map(t => `Remove this, nobody gave it: ${t}`),\n    ...(c.overlap ? ['Some words are covered"],
     ["const good = checked && !wrong.length && !extra.length &&", "const why = !checked ? ['unchecked'] : [wrong.length && 'words', (extra.length || invented.length) && 'invented', c.product_same === false && 'product', c.overlap && 'covered', c.strange_use && 'strange', c.fake_look && 'look', (score < Number(set.min_score) || stop < Number(set.min_stop)) && 'weak'].filter(Boolean);\nconst good = checked && !wrong.length && !extra.length && !invented.length &&"],
     ["attempt, good, checked,", "attempt, good, checked, why,"],
+    // A second picture costs as much as the first. In the first three posts that were drawn twice, the first picture was
+    // kept every time: the check had misread correct brush letters and disliked leaves and icons the design asks for.
+    // So Lami draws again by himself only when the post can't be used: a wrong phone number or price, another product,
+    // or most of the words broken. Everything else is shown to the owner, who can tap "Change it".
+    ["const best = past &&", "const form = $('Read the form').first().json, must = [form.phone, form.price].filter(Boolean).map(norm);\nconst broken = checked && (c.product_same === false || wrong.some(t => must.includes(norm(t))) || wrong.length >= Math.max(3, Math.ceil(plan.lines.length / 2)));\nconst best = past &&"],
+    ["done: good || !checked ||", "done: good || !checked || !broken ||"],
     // On 1 January the check asked to take the shop's own name away, and the repair did it.
     ["(c.problems || []).map(String).filter(Boolean)", "(c.problems || []).map(String).filter(x => x && !(/\\b(remove|delete|hide|drop|take out)\\b/i.test(x) && [...plan.lines.map(l => l.text), $('Read the form').first().json.business].some(l => norm(l).length > 2 && norm(x).includes(norm(l)))))"],
     ["- (extra.length ? 30 : 0)", "- (extra.length ? 30 : 0) - (invented.length ? 40 : 0)"],
@@ -74,7 +85,7 @@ function designs(w, { node, iff, link }) {
     p.jsCode = p.jsCode.replace(from, () => to);
   };
   const setting = (name, value) => find("Settings").parameters.assignments.assignments.push({ id: randomUUID(), name, value, type: typeof value === "number" ? "number" : "string" });
-  setting("design_words", "openai"); // or "kie"
+  setting("design_words", "kie"); // or "openai": about 3 rupees more for every post
   setting("openai_text_model", "gpt-6.2-sol");
   setting("openai_usd_in", 2); setting("openai_usd_out", 10); // dollars for a million tokens
 
@@ -186,7 +197,10 @@ function build(file, kind) {
 
   for (const n of w.nodes) {
     if (n.type.endsWith("httpRequest") && n.parameters.genericAuthType === "httpHeaderAuth" && !n.disabled) n.credentials = auth(n.parameters.url.includes("googleapis") ? "google" : "kie");
-    if (n.name === "Settings") for (const a of n.parameters.assignments.assignments) if (a.name === "max_tries") a.value = 2;
+    if (n.name === "Settings") for (const a of n.parameters.assignments.assignments) {
+      if (a.name === "max_tries") a.value = 2;
+      if (kind === "post" && a.name === "google_size") a.value = "1K"; // 4 credits; 2K = 6, 4K = 9
+    }
   }
 
   // ---- start
