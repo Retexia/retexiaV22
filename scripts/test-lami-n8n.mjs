@@ -104,7 +104,9 @@ const [IDEA, CHECK] = ["Choose the best idea", "Check the picture"], [PLAN, WATC
   const r = await go(web1, post, { [IDEA]: () => pieces(idea, 1), [CHECK]: (q) => (q.times === 1 ? said(judge({ text_seen: words.filter((w) => w !== "0770570109") }), 0.5) : pieces(judge(), 0.5)) }), x = result(r);
   ok("post: small pieces are joined, a wrong phone number is repaired on try 2", x.ok && x.good && x.tries === 2 && x.credits === 14, JSON.stringify(x));
   const drawn = r.sent.filter((s) => s.name === "kie: start").map((s) => s.body.input.resolution);
-  ok("post: the first picture is 1K (4 credits), the rare repair is 2K", drawn.join() === "1K,2K", drawn.join());
+  const orders = r.sent.filter((s) => s.name === "kie: start").map((s) => s.body);
+  ok("post: Muse draws the first picture, Nano Banana 3 repairs it, both in 2K", drawn.join() === "2K,2K" && orders.map((o) => o.model).join() === "muse/image-2-0,nano-banana-3", JSON.stringify(orders.map((o) => o.model)));
+  ok("post: the repair gets Muse's picture and the product, in Nano Banana's words", orders[1].input.image_input.length === 2 && !orders[1].input.images && /^Edit image 1/.test(orders[1].input.prompt) && !/@Image|LAST CHECK/.test(orders[1].input.prompt), orders[1].input.prompt.slice(0, 200));
   ok("post: try 2 is checked with the new picture", r.sent.filter((s) => s.name === CHECK)[1].body.messages[0].content[1].image_url.url === `${LINK}t2.jpg`);
 }
 for (const [what, fault, why] of [["a word the check can't read", { text_seen: words.slice(1) }, "words"], ["a low score", { score: 4, stop: 4, problems: ["Remove the leaves."] }, "weak"], ["a cheap look", { fake_look: true }, "look"]]) {
@@ -175,9 +177,11 @@ for (const [what, fault, why] of [["a word the check can't read", { text_seen: w
     ok("design: kie is not asked for ideas", !r.order.includes(IDEA));
     ok("design: the recipe is filled in, nothing is left open", /ad for a restaurant/.test(start.prompt) && start.prompt.includes("#7a1020") && start.prompt.includes("#ffc83d") && !/[«»]|undefined/.test(start.prompt) && start.prompt.includes('"HOME DELIVERY RS. 450"') && !start.prompt.includes('"Feeder"'), start.prompt.slice(0, 400));
     const orders = r.sent.filter((s) => s.name === "kie: start");
-    ok("design: the picture is drawn by Nano Banana 3 on kie, in 1K, and by nothing else", orders.length === 1 && orders.every((s) => s.url.startsWith("https://api.kie.ai/") && s.body.model === "nano-banana-3" && s.body.input.resolution === "1K") && !r.order.some((n) => /^Make with/.test(n)), JSON.stringify(orders.map((s) => [s.url, s.body.model, s.body.input.resolution])));
-    ok("design: product first, then the logo", start.image_input.length === 2 && /Image 2 is the logo/.test(start.prompt) && /real food/.test(start.prompt));
-    ok("design: the check compares with the product photo by its link", r.sent.find((s) => s.name === CHECK).body.messages[0].content[2].image_url.url === start.image_input[0]);
+    ok("design: the picture is drawn once, by Muse on kie, and by nothing else", orders.length === 1 && orders.every((s) => s.url.startsWith("https://api.kie.ai/") && s.body.model === "muse/image-2-0" && s.body.input.resolution === "2K") && !r.order.some((n) => /^Make with/.test(n)), JSON.stringify(orders.map((s) => [s.url, s.body.model, s.body.input.resolution])));
+    ok("design: product first, then the logo", start.images.length === 2 && /@Image2 is the logo/.test(start.prompt) && /real food/.test(start.prompt));
+    ok("design: the check compares with the product photo by its link", r.sent.find((s) => s.name === CHECK).body.messages[0].content[2].image_url.url === start.images[0]);
+    ok("muse: only the fields it accepts, and every photo by its @name", Object.keys(start).sort().join() === "aspect_ratio,images,output_format,prompt,resolution" && !/(?<!@)\b[Ii]mage [0-9]/.test(start.prompt) && start.images.every((u) => /^https:/.test(u)), Object.keys(start).join());
+    ok("muse: a given logo is used as it is", /The logo is used exactly as it is/.test(start.prompt) && !/There is no logo/.test(start.prompt));
     ok("design: Lami remembers it for the next post", x.memory.way === "Food night" && x.memory.headline.startsWith("කීරිසම්බා"));
   }
   {
@@ -253,10 +257,65 @@ for (const [what, fault, why] of [["a word the check can't read", { text_seen: w
   const change = ask(ANY, memory, { again: memory[5].headline });
   ok("new look: a change keeps the post's own look and scene", Object.keys(change.looks).length === 1 && /WANTS ONE CHANGE/.test(change.ask) && /Keep the look, the scene/.test(change.ask), Object.keys(change.looks).join());
   ok("new look: a picked design is drawn once, then it is only the taste", !ask("Food night", []).looks && Object.keys(ask("Food night", [{ way: "Food night", headline: "x" }]).looks).length === 4);
+  ok("new look: a real logo is never turned on its side", Array.from({ length: 12 }, (_, i) => { const past = []; for (let n = 0; n <= i; n++) { const x = recipe({ style: ANY, sinhala: true, business: "B", productName: "P", facts: "", phone: "1", price: "2", ratio: "4:5", logo: { data: "x" }, more }, past), l = Object.values(x.looks)[0]; past.push({ way: l.name, headline: `h${n}`, look: { world: Object.keys(x.looks)[0], letters: l.letters, strip: l.strip, price: l.price, name: l.name_at, tone: l.tone, colours: [], scene: "", layout: "" } }); } return past.at(-1).look.name; }).every((n) => n !== "side"));
   const inside = (v) => (Array.isArray(v) ? (typeof v[0] === "object" ? parts(v[0]) : []) : v && typeof v === "object" ? parts(v) : []), parts = (o) => Object.entries(o).flatMap(([k, v]) => [k, ...inside(v)]).sort();
   const formed = (f) => Object.entries(f.properties).flatMap(([k, v]) => [k, ...(v.properties ? formed(v) : v.items?.properties ? formed(v.items) : [])]).sort();
   ok("new look: the fixed form has every part the question asks for", [ask(ANY, memory), change].every((d) => parts(JSON.parse(d.ask.slice(d.ask.lastIndexOf("\n{") + 1))).join() === formed(d.form).join()), formed(change.form).join());
   ok("new look: every look is complete", Object.values(LOOKS).every((l) => l.en && l.group && l.fits.length && l.letters && l.look) && Object.keys(LOOKS).length === 20);
+}
+// Muse draws first. When it can't, Nano Banana 3 draws the same order, once.
+{
+  const think = { [IDEA]: () => said(idea, 1), [CHECK]: () => said(judge(), 0.5) }, credits = (q) => (q.url.endsWith("t1") ? 1 : 4);
+  const orders = (r) => r.sent.filter((s) => s.name === "kie: start").map((s) => s.body), models = (r) => orders(r).map((o) => o.model).join();
+  const state = (n, o) => (q) => (q.url.endsWith(`t${n}`) ? { json: { code: 200, data: { creditsConsumed: 0, ...o } } } : { json: { code: 200, data: { state: "success", creditsConsumed: 4, resultJson: JSON.stringify({ resultUrls: [`${LINK}${q.url.split("=").pop()}.jpg`] }) } } });
+  {
+    const r = await go(web1, post, think, credits), x = result(r), [o] = orders(r);
+    ok("muse: one picture, 1 credit", x.good && x.tries === 1 && models(r) === "muse/image-2-0" && x.credits === 2.5, JSON.stringify(x));
+    ok("muse: a shop without a logo gets plain letters, and the headline is spelled out", /"Feeder" is only a name. There is no logo/.test(o.input.prompt) && o.input.prompt.includes("අම්මේ! = අ + ම් + මේ + !") && /in ට් it is a small open flag/.test(o.input.prompt), o.input.prompt.slice(-900));
+  }
+  {
+    const r = await go(web1, post, { ...think, "kie: ask": state(1, { state: "fail", failMsg: "blocked by the content policy" }) }), x = result(r), o = orders(r);
+    ok("muse: it fails = Nano Banana 3 draws the same order, and only its price counts", x.ok && x.good && x.tries === 1 && models(r) === "muse/image-2-0,nano-banana-3" && x.credits === 5.5 && o[1].input.resolution === "1K" && o[1].input.image_input.join() === o[0].input.images.join() && /Image 1 = THE PRODUCT/.test(o[1].input.prompt) && !/@Image|LAST CHECK/.test(o[1].input.prompt), JSON.stringify([x, models(r)]));
+    ok("muse: the check looks at the backup's picture", r.sent.find((s) => s.name === CHECK).body.messages[0].content[1].image_url.url === `${LINK}t2.jpg`);
+  }
+  {
+    const r = await go(web1, post, { ...think, "kie: start": (q) => ({ json: q.times === 1 ? { code: 422, msg: "This field is not supported", data: null } : { code: 200, data: { taskId: "t2" } } }) }, 4), x = result(r);
+    ok("muse: it refuses the order = the backup draws it", x.ok && x.good && models(r) === "muse/image-2-0,nano-banana-3" && x.credits === 5.5, JSON.stringify(x));
+  }
+  {
+    const r = await go(web1, post, { ...think, "kie: start": (q) => ({ json: q.times === 1 ? { error: { message: "timeout of 120000ms exceeded" } } : { code: 200, data: { taskId: "t2" } } }) }, 4), x = result(r);
+    ok("muse: no answer at all = the backup draws it", x.ok && x.good && models(r) === "muse/image-2-0,nano-banana-3", JSON.stringify(x));
+  }
+  {
+    const r = await go(web1, post, { ...think, "kie: ask": () => ({ json: { code: 200, data: { state: "fail", failMsg: "no luck", creditsConsumed: 0 } } }) }), x = result(r);
+    ok("muse: both fail = it stops after two, says why, costs no picture", !x.ok && /no luck/.test(x.problem) && models(r) === "muse/image-2-0,nano-banana-3" && x.credits === 1, JSON.stringify(x));
+  }
+  {
+    const r = await go(web1, post, { ...think, "kie: start": (q) => ({ json: q.times === 1 ? { code: 200, data: { taskId: "t1" } } : { code: 500, msg: "server error" } }), "kie: ask": () => ({ json: { code: 200, data: { state: "fail", failMsg: "no luck", creditsConsumed: 0 } } }) }), x = result(r);
+    ok("muse: it fails and the backup does not start = it stops", !x.ok && x.problem && orders(r).length === 2, JSON.stringify(x));
+  }
+  {
+    const r = await go(web1, post, { ...think, "kie: start": () => ({ json: { code: 402, msg: "Insufficient credits" } }) }), x = result(r);
+    ok("muse: no credits = the backup is not asked", !x.ok && /credits are used up/.test(x.problem) && orders(r).length === 1, JSON.stringify(x));
+  }
+  {
+    const r = await go(web1, post, { ...think, "Upload: Choose the best idea": () => ({ json: { error: { message: "down" } } }), "kie: upload": () => ({ json: { error: { message: "down" } } }) }), x = result(r);
+    ok("muse: the photos can't be sent = no picture is ordered", !x.ok && orders(r).length === 0, JSON.stringify(x));
+  }
+  {
+    const r = await go(web1, post, { ...think, "kie: ask": state(1, { state: "fail", failMsg: "no" }), [CHECK]: (q) => said(judge(q.times === 1 ? { product_same: false } : {}), 0.5) }), x = result(r);
+    ok("muse: backup, then a repair = three orders at most", x.ok && x.good && models(r) === "muse/image-2-0,nano-banana-3,nano-banana-3" && x.tries === 2, JSON.stringify([x, models(r)]));
+  }
+  {
+    const old = structuredClone(web1); old.nodes.find((n) => n.name === "Settings").parameters.assignments.assignments.find((a) => a.name === "kie_picture_model").value = "nano-banana-3";
+    const r = await go(old, post, think, 4), x = result(r), [o] = orders(r);
+    ok("muse: one word in Settings goes back to Nano Banana 3, exactly as before", x.good && models(r) === "nano-banana-3" && o.input.resolution === "1K" && o.input.image_input.length === 1 && !/@Image|LAST CHECK/.test(o.input.prompt) && x.credits === 5.5, JSON.stringify([x, o.input.resolution]));
+  }
+  {
+    const r = await go(web1, post, { ...think, [CHECK]: () => said(judge({ invented: ["a whisk emblem next to the name Feeder"] }), 0.5) }, credits), x = result(r);
+    ok("muse: an invented logo is found and shown to the owner", !x.good && x.why.join() === "invented" && x.tries === 1 && /this business has no logo/.test(r.sent.find((s) => s.name === CHECK).body.messages[0].content[0].text), JSON.stringify(x));
+  }
+  ok("muse: the video workflow is not touched", !JSON.stringify(web2).includes("muse/"));
 }
 // The two form versions, up to the page they show.
 for (const [f, start, form, files, think, credits] of [

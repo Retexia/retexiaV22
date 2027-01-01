@@ -388,7 +388,7 @@ function director(p, past, same = null) {
   const pool = mix(other.length >= 4 ? other : unused.length >= 4 ? unused : all), liked = pool.find((k) => LOOKS[k].like.some((x) => likes.includes(x)));
   const keys = same ? [same.look.world] : [...new Set([liked, ...pool].filter(Boolean))].slice(0, 4);
   const used = (what) => looks.slice(-3).map((l) => l[what]).filter(Boolean);
-  const set = same ? same.look : { strip: fresh(Object.keys(STRIP), used("strip")), price: fresh(Object.keys(PRICE), used("price")), name: fresh(Object.keys(NAME), used("name")), tone: fresh(Object.keys(TONE), used("tone")) };
+  const set = same ? same.look : { strip: fresh(Object.keys(STRIP), used("strip")), price: fresh(Object.keys(PRICE), used("price")), name: fresh(Object.keys(NAME).filter((k) => !p.logo || k !== "side"), used("name")), tone: fresh(Object.keys(TONE), used("tone")) };
   const ways = mix(Object.keys(WAYS).filter((k) => (k !== "price" || p.price) && !looks.slice(-5).some((l) => l.idea === k))).slice(0, 3);
   const strip = STRIP[set.strip] || STRIP.line, price = PRICE[set.price] || PRICE.plain, name = NAME[set.name] || NAME.left;
   const colours = (m.colours || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c)), lead = colours.length && !looks.slice(-2).some((l) => l.brand) && !same;

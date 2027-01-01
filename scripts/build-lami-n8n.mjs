@@ -177,6 +177,53 @@ if (!w.best || !(w.best.headline || p.headline) || !w.best.picture) {`);
   edit("Question: Check the picture", "get('Question: Choose the best idea', x => x.links[0]) || ''", "get('Question: Choose the best idea', x => x.links[0]) || (() => { try { return $('kie: make the order').first(0, 0).json.urls[0]; } catch (e) { return ''; } })() || ''");
 }
 
+/**
+ * Who draws the picture. Muse Image 2.0 on kie draws it first (1 credit, 2K). Nano Banana 3 on kie is the backup (4 credits):
+ * when Muse can't make the picture, and for the rare repair of a picture that can't be used. The order is written once, for
+ * Nano Banana 3, and put into Muse's words in "kie: make the order". To go back: set kie_picture_model to "nano-banana-3".
+ *
+ *   kie: did it work? -- no --> kie: other maker -> Is there another maker? -- yes --> kie: start
+ *                                                                          \-- no --> Get the picture (as before)
+ */
+function makers(w, { node, iff, link }) {
+  const find = (name) => w.nodes.find((n) => n.name === name);
+  // Muse drew a small logo for a shop that has none: the check looks for that too.
+  const check = find("Get the picture").parameters, badge = "a QR code, badge, award or stars, and words";
+  if (check.jsCode.split(badge).length !== 2) throw new Error('"Get the picture" changed');
+  check.jsCode = check.jsCode.replace(badge, () => "a QR code, badge, award or stars, ${p.logo ? '' : 'a logo, symbol or emblem next to the business name (this business has no logo), '}and words");
+  for (const [name, value] of [["kie_picture_model", "muse/image-2-0"], ["kie_backup_model", "nano-banana-3"]]) find("Settings").parameters.assignments.assignments.push({ id: randomUUID(), name, value, type: "string" });
+
+  const order = find("kie: make the order").parameters, last = "return [{ json: { ok: true, urls, body: { ...order, input: { ...order.input, image_input: urls } } } }];";
+  if (order.jsCode.split(last).length !== 2) throw new Error('"kie: make the order" changed');
+  order.jsCode = order.jsCode.replace(last, () => `const set = $('Settings').first().json, form = $('Read the form').first().json, plan = $('Plan the poster').first().json;
+const nano = { ...order, model: set.kie_backup_model, input: { ...order.input, image_input: urls } };
+// The first picture is drawn by Muse. A repair stays with the backup.
+if ($runIndex > 0 || !/^muse\\//.test(set.kie_picture_model)) return [{ json: { ok: true, urls, body: $runIndex > 0 ? nano : { ...nano, model: set.kie_picture_model } } }];
+// Muse calls the photos @Image1, @Image2. It likes to add a logo, and to mix up Sinhala signs that look alike.
+const letters = String(plan.headline || '').split(/\\s+/).filter(x => /[\\u0D80-\\u0DFF]/.test(x)).map(x => \`\${x} = \${(x.match(/[^\\p{M}\\u200D](?:\\p{M}|\\u200D[^\\p{M}\\u200D]?)*/gu) || [x]).join(' + ')}\`);
+const rules = [
+  form.logo ? 'The logo is used exactly as it is in the given image: the same shape, the same words and its own colours, upright, never turned on its side. If the background is too dark for it, it sits on a small plain white area. Draw no other logo, symbol or emblem.' : form.business && \`"\${form.business}" is only a name. There is no logo. Write it in one plain typeface, and nothing else: no symbol, drawing, icon, emblem, frame, heart or swash next to it, around it or inside its letters.\`,
+  'Show only the things that are named above. Add no other objects, tools, cups, books, papers or decorations.',
+  letters.length && \`The Sinhala headline, sign by sign: \${letters.join('; ')}. \${/[ටමඩවචබධ][්ි]/.test(plan.headline) ? 'Two signs on top look alike but are not the same: in ට් it is a small open flag, in ටි it is a closed round curve. ' : ''}Draw each one as written. The plus signs are never printed.\`,
+].filter(Boolean);
+const prompt = \`\${order.input.prompt}\\n\\nLAST CHECK. These lines are for you, never print them:\\n\${rules.map(x => '- ' + x).join('\\n')}\`.replace(/\\b[Ii]mage (\\d+)\\b/g, (t, k) => Number(k) <= urls.length ? '@Image' + k : t);
+return [{ json: { ok: true, urls, backup: nano, body: { model: set.kie_picture_model, input: { prompt, images: urls, aspect_ratio: order.input.aspect_ratio, resolution: '2K', output_format: 'jpeg' } } } }];`);
+
+  const [x, y] = find("kie: did it work?").position;
+  const other = node("kie: other maker", "code", 2, [x + 60, y + 260], {
+    jsCode: `// The first maker could not make the picture (kie doesn't charge for that): ask the other one, once.
+const was = $input.first().json; let order = {}; try { order = $('kie: make the order').last().json; } catch (e) { order = {}; }
+const go = $runIndex === 0 && !!order.backup && !/credits are used up|did not accept the key/.test(was.problem || '');
+return [{ json: go ? { go, body: order.backup, first_problem: was.problem || '' } : { ...was, go } }];`,
+  });
+  const has = iff("Is there another maker?", [x + 280, y + 260], "={{ $json.go === true }}");
+  w.nodes.push(other, has);
+  const no = w.connections["kie: did it work?"].main[1];
+  if (no.length !== 1 || no[0].node !== "Get the picture") throw new Error('"kie: did it work?" leads somewhere else now');
+  no[0].node = other.name;
+  link(other.name, has.name); link(has.name, "kie: start", 0); link(has.name, "Get the picture", 1);
+}
+
 function build(file, kind) {
   const w = thinkWithKie(JSON.parse(readFileSync(file, "utf8")), kind, CRED.kie);
   const original = `${out}/${w.name} - v4 kie thinking.json`;
@@ -232,6 +279,7 @@ function build(file, kind) {
     conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "loose", version: 2 }, combinator: "and", conditions: [{ id: randomUUID(), leftValue, rightValue: "", operator: { type: "boolean", operation: "true", singleValue: true } }] }, options: {},
   });
   if (kind === "post") designs(w, { node, iff, link });
+  if (kind === "post") makers(w, { node, iff, link });
   const form = node(start.name, "code", 2, [sx, sy], {
     jsCode: `// The website's order, in the same shape as the form. The shop's own memory comes from Supabase.
 const job = $('Take the job').first().json, names = $('Photos to get').all().map(x => x.json);
