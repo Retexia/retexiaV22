@@ -369,6 +369,15 @@ THE TEXTS. Copy each one letter by letter from inside the quotation marks:
 
 const WORN_OUT = "hanging light bulbs in a blurred café, flying green leaves, thin dashed lines, little spark strokes around the headline, a red tag with one English word such as Special, a black tab hanging from the top, a tall colour panel behind the hero, sunbursts, golden dust, a round stone stand";
 
+/** The fixed form of the art director's answer, so that no part can be missing or in another place. */
+const FORM = (keys, ways) => {
+  const t = { type: "string" }, list = (items) => ({ type: "array", items }), box = (properties) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+  return box({
+    ...(ways ? { ideas: list(box({ way: { type: "string", enum: ways }, headline: t, picture: t, score: { type: "integer" } })), way: { type: "string", enum: ways } } : {}),
+    pick: { type: "string", enum: keys }, photo: { type: "string", enum: ["product", "person", "food", "place"] }, texts: box({ top: t, headline: t, under: t, points: list(t) }), art: box({ idea: t, scene: t, layout: t, detail: t }),
+    hero: t, colours: box({ main: t, dark: t, accent: t }), caption: t, hashtags: list(t),
+  });
+};
 /** The art director: a new look, idea and scene for every post. */
 function director(p, past, same = null) {
   const m = p.more || {}, last = past.slice(-8), looks = last.map((x) => x.look || {}), likes = [p.style, ...(m.likes || [])];
@@ -501,7 +510,7 @@ THE TEXTS. Copy each one letter by letter from inside the quotation marks:
     m.address_line && [text(m.address_line), "address, small, near the phone number"],
   ].filter(Boolean);
   return {
-    on: true, name: p.style, ask, art: "", looks: Object.fromEntries(keys.map((k) => [k, art(k)])), fixed, photos: PHOTO, order: ["top", "headline", "under", "points"],
+    on: true, name: p.style, ask, form: FORM(keys, same ? null : ways), art: "", looks: Object.fromEntries(keys.map((k) => [k, art(k)])), fixed, photos: PHOTO, order: ["top", "headline", "under", "points"],
     places: { top: "small line that leads into the headline", headline: "HEADLINE, by far the biggest", under: "small line that finishes the headline", points: "detail, small and neat" }, rule: "",
   };
 }

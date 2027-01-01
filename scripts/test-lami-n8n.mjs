@@ -170,8 +170,8 @@ for (const [what, fault, why] of [["a word the check can't read", { text_seen: w
   {
     const r = await go(webO, night, { [WORDS]: () => openai(feast), [CHECK]: () => said(judge({ text_seen: seen.slice(1) }), 0.5) }), x = result(r), start = r.sent.find((s) => s.name === "kie: start").body.input, q = r.sent.find((s) => s.name === WORDS);
     ok("design: made, good, headline and caption saved", x.ok && x.good && x.tries === 1 && x.headline === "කීරිසම්බා Fried Rice" && /බඩගිනිද/.test(x.caption) && /#srilanka/.test(x.caption), JSON.stringify(x));
-    ok("design: cost = picture + check + OpenAI", x.credits === 6.5 && x.openai_usd === 0.009 && x.cost_lkr === 13.82 && x.words_by === "openai", JSON.stringify([x.credits, x.openai_usd, x.cost_lkr]));
-    ok("design: OpenAI sees the photo and everything the shop told us", q.url.startsWith("https://api.openai.com/") && q.body.model === "gpt-6.2-sol" && q.body.input[0].content[1].image_url.startsWith("data:image/jpeg;base64,") && ["Families", "Friday to Sunday", "Home food", "#aa0000"].every((t) => q.body.input[0].content[0].text.includes(t)));
+    ok("design: cost = picture + check + OpenAI", x.credits === 6.5 && x.openai_usd === 0.0045 && x.cost_lkr === 12.32 && x.words_by === "openai", JSON.stringify([x.credits, x.openai_usd, x.cost_lkr]));
+    ok("design: OpenAI sees the photo and everything the shop told us", q.url.startsWith("https://api.openai.com/") && q.body.model === "gpt-6.1-terra" && q.body.prompt_cache_options.mode === "explicit" && q.body.input[0].content[1].image_url.startsWith("data:image/jpeg;base64,") && ["Families", "Friday to Sunday", "Home food", "#aa0000"].every((t) => q.body.input[0].content[0].text.includes(t)));
     ok("design: kie is not asked for ideas", !r.order.includes(IDEA));
     ok("design: the recipe is filled in, nothing is left open", /ad for a restaurant/.test(start.prompt) && start.prompt.includes("#7a1020") && start.prompt.includes("#ffc83d") && !/[«»]|undefined/.test(start.prompt) && start.prompt.includes('"HOME DELIVERY RS. 450"') && !start.prompt.includes('"Feeder"'), start.prompt.slice(0, 400));
     const orders = r.sent.filter((s) => s.name === "kie: start");
@@ -238,8 +238,10 @@ for (const [what, fault, why] of [["a word the check can't read", { text_seen: w
     if (n === 1) {
       const q = r.sent.find((s) => s.name === WORDS).body.input[0].content[0].text;
       ok("new look: 4 looks and 3 ways of thinking are offered", offered(r.sent.find((s) => s.name === WORDS)).length === 4 && /score it 1 to 10/.test(q) && !/undefined|\[object/.test(q));
+      const f = r.sent.find((s) => s.name === WORDS).body.text.format;
+      ok("new look: the writer must answer in the fixed form", f.type === "json_schema" && f.strict && f.schema.required.includes("texts") && f.schema.properties.pick.enum.length === 4 && f.schema.properties.texts.required.join() === "top,headline,under,points", JSON.stringify(f).slice(0, 300));
       ok("new look: the picture order has the idea, scene, layout and detail, and nothing is open", ["IDEA1", "SCENE1", "LAYOUT1", "DETAIL1", "#58c9b5", "ඒ කොනද?"].every((t) => p.includes(t)) && !/[«»]|undefined|\[object/.test(p), p.slice(0, 600));
-      ok("new look: one picture, one check, about 12 rupees", x.tries === 1 && r.sent.filter((s) => s.name === "kie: start").length === 1 && x.credits === 4.5 && x.cost_lkr < 13, JSON.stringify(x));
+      ok("new look: one picture, one check, about 10 rupees", x.tries === 1 && r.sent.filter((s) => s.name === "kie: start").length === 1 && x.credits === 4.5 && x.cost_lkr < 10, JSON.stringify(x));
       ok("new look: Lami remembers the look, the idea and the colours", x.memory.way === key && x.memory.look.world === key && x.memory.look.idea === "two_sides" && x.memory.look.scene === "SCENE1" && x.memory.look.colours.includes("#58c9b5"), JSON.stringify(x.memory));
     }
     if (n === 2) ok("new look: the next order names the last post to stay away from", r.sent.find((s) => s.name === WORDS).body.input[0].content[0].text.includes("SCENE1"));
@@ -251,6 +253,9 @@ for (const [what, fault, why] of [["a word the check can't read", { text_seen: w
   const change = ask(ANY, memory, { again: memory[5].headline });
   ok("new look: a change keeps the post's own look and scene", Object.keys(change.looks).length === 1 && /WANTS ONE CHANGE/.test(change.ask) && /Keep the look, the scene/.test(change.ask), Object.keys(change.looks).join());
   ok("new look: a picked design is drawn once, then it is only the taste", !ask("Food night", []).looks && Object.keys(ask("Food night", [{ way: "Food night", headline: "x" }]).looks).length === 4);
+  const inside = (v) => (Array.isArray(v) ? (typeof v[0] === "object" ? parts(v[0]) : []) : v && typeof v === "object" ? parts(v) : []), parts = (o) => Object.entries(o).flatMap(([k, v]) => [k, ...inside(v)]).sort();
+  const formed = (f) => Object.entries(f.properties).flatMap(([k, v]) => [k, ...(v.properties ? formed(v) : v.items?.properties ? formed(v.items) : [])]).sort();
+  ok("new look: the fixed form has every part the question asks for", [ask(ANY, memory), change].every((d) => parts(JSON.parse(d.ask.slice(d.ask.lastIndexOf("\n{") + 1))).join() === formed(d.form).join()), formed(change.form).join());
   ok("new look: every look is complete", Object.values(LOOKS).every((l) => l.en && l.group && l.fits.length && l.letters && l.look) && Object.keys(LOOKS).length === 20);
 }
 // The two form versions, up to the page they show.

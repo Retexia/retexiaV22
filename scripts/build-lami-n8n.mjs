@@ -85,9 +85,9 @@ function designs(w, { node, iff, link }) {
     p.jsCode = p.jsCode.replace(from, () => to);
   };
   const setting = (name, value) => find("Settings").parameters.assignments.assignments.push({ id: randomUUID(), name, value, type: typeof value === "number" ? "number" : "string" });
-  setting("design_words", "openai"); // or "kie": about 3 rupees less for every post, but ordinary ideas
-  setting("openai_text_model", "gpt-6.2-sol");
-  setting("openai_usd_in", 2); setting("openai_usd_out", 10); // dollars for a million tokens
+  setting("design_words", "openai"); // or "kie": about 1 rupee less for every post, but ordinary ideas
+  setting("openai_text_model", "gpt-6.1-terra"); // as good as gpt-6.2-sol side by side, for half the price; gpt-6-luna was weaker and misspelled
+  setting("openai_usd_in", 1); setting("openai_usd_out", 5); // dollars for a million tokens
 
   edit("Read the form", "style: s(j['Design style']),", "style: s(j['Design style']), more: j['More'] && typeof j['More'] === 'object' ? j['More'] : {},");
   const source = readFileSync(new URL("./lami-designs.mjs", import.meta.url), "utf8").replace(/^export /gm, "");
@@ -106,7 +106,8 @@ if (design.on) return [{ json: { styleName: design.name, styleRule: design.rule,
   const use = iff("Words by OpenAI?", [x + 110, y - 480], "={{ $('The picked design').first().json.on === true && $('Settings').first().json.design_words === 'openai' }}");
   const ask = node("Ask OpenAI", "code", 2, [x + 330, y - 480], {
     jsCode: `const [q, photo] = $input.first().json.body.contents[0].parts;
-return [{ json: { body: { model: $('Settings').first().json.openai_text_model, reasoning: { effort: 'low' }, store: false, text: { format: { type: 'json_object' } },
+return [{ json: { body: { model: $('Settings').first().json.openai_text_model, reasoning: { effort: 'low' }, store: false, prompt_cache_options: { mode: 'explicit' }, // every question is new: no fee for keeping it
+  text: { format: $('The picked design').first().json.form ? { type: 'json_schema', name: 'post', strict: true, schema: $('The picked design').first().json.form } : { type: 'json_object' } },
   input: [{ role: 'user', content: [{ type: 'input_text', text: q.text }, { type: 'input_image', image_url: \`data:\${photo.inlineData.mimeType};base64,\${photo.inlineData.data}\`, detail: 'low' }] }] } } }];`,
   });
   const write = node("Write the words", "httpRequest", 4.2, [x + 550, y - 480], {
@@ -117,7 +118,7 @@ return [{ json: { body: { model: $('Settings').first().json.openai_text_model, r
     jsCode: `// OpenAI's answer in the shape the next box knows, and what it cost.
 const r = $input.first().json, set = $('Settings').first().json;
 const text = (Array.isArray(r.output) ? r.output : []).flatMap(o => o.content || []).map(c => c.text || '').join('');
-const usd = ((Number(r.usage?.input_tokens) || 0) * Number(set.openai_usd_in) + (Number(r.usage?.output_tokens) || 0) * Number(set.openai_usd_out)) / 1e6;
+const usd = ((Number(r.usage?.input_tokens) || 0) * Number(set.openai_usd_in) + (Number(r.usage?.input_tokens_details?.cache_write_tokens) || 0) * Number(set.openai_usd_in) / 4 + (Number(r.usage?.output_tokens) || 0) * Number(set.openai_usd_out)) / 1e6;
 let ok = false; try { ok = !!JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)).texts; } catch (e) { ok = false; }
 if (ok) return [{ json: { ok, usd, candidates: [{ content: { parts: [{ text }] } }] } }];
 return [{ json: { ok, usd, why: JSON.stringify(r.error || r.message || 'no words').slice(0, 300), body: $('Think of 6 ideas').first().json.body } }];`,
