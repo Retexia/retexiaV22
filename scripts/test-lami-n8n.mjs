@@ -160,7 +160,7 @@ for (const [what, fault, why] of [["a word the check can't read", { text_seen: w
 // The nine detailed designs: OpenAI writes the words, the recipe draws them.
 {
   const WORDS = "Write the words";
-  const webO = structuredClone(web1); webO.nodes.find((n) => n.name === "Settings").parameters.assignments.assignments.find((a) => a.name === "design_words").value = "openai"; // the other setting
+  const webO = web1, webK = structuredClone(web1); webK.nodes.find((n) => n.name === "Settings").parameters.assignments.assignments.find((a) => a.name === "design_words").value = "kie"; // the other setting
   const more = { kind: "Food", goal: "More orders", buyers: "Families", about: "Home food", details: [["Open", "Every day"]], post: [["Days", "Friday to Sunday"]], order_label: "ORDER NOW", delivery_line: "HOME DELIVERY RS. 450", website: "www.feeder.lk", colours: ["#aa0000"] };
   const order = (style, form = {}, files = post.files) => ({ ...post, files, form: { ...postForm, "Design style": style, More: more, ...form } });
   const openai = (o) => ({ json: { output: [{ content: [{ type: "output_text", text: JSON.stringify(o) }] }], usage: { input_tokens: 2000, output_tokens: 500 } } });
@@ -198,8 +198,8 @@ for (const [what, fault, why] of [["a word the check can't read", { text_seen: w
     ok("design: OpenAI is down = kie writes the words", x.good && x.words_by === "kie" && x.credits === 7.5 && r.sent.find((s) => s.name === IDEA).body.messages[0].content[0].text.includes("THE PLACES FOR WORDS"), JSON.stringify(x));
   }
   {
-    const r = await go(web1, night, { [IDEA]: () => said(feast, 0.66), [CHECK]: () => said(judge({ text_seen: seen.slice(1) }), 0.5) }, 4), x = result(r);
-    ok("design: as it is live: kie writes the words, one 1K picture, one check = about 9 rupees", x.good && x.words_by === "kie" && x.openai_usd === 0 && x.credits === 5.16 && x.cost_lkr === 8.59 && !r.order.includes(WORDS), JSON.stringify(x));
+    const r = await go(webK, night, { [IDEA]: () => said(feast, 0.66), [CHECK]: () => said(judge({ text_seen: seen.slice(1) }), 0.5) }, 4), x = result(r);
+    ok("design: the cheaper setting: kie writes the words, one 1K picture, one check = about 9 rupees", x.good && x.words_by === "kie" && x.openai_usd === 0 && x.credits === 5.16 && x.cost_lkr === 8.59 && !r.order.includes(WORDS), JSON.stringify(x));
   }
   {
     const r = await go(webO, order("Food night", { Headline: "අපේ බත්" }), { [WORDS]: () => openai(feast), [CHECK]: () => said(judge(), 0.5) });
@@ -225,6 +225,33 @@ for (const [what, fault, why] of [["a word the check can't read", { text_seen: w
     if (!x.on || /undefined|\[object/.test(x.art + x.ask) || !x.order.every((k) => x.places[k]) || !/9:16/.test(x.art) || (x.art + "").length > 12000) ok(`design ${d.en}: complete`, false, x.order.filter((k) => !x.places[k]).join());
   }
   ok("design: all nine recipes are complete", Object.keys(DESIGNS).length === 9);
+
+  // "New look every time": Lami is the art director.
+  const { LOOKS } = await import("./lami-designs.mjs"), ANY = "Let Lami choose";
+  const plan = (key, n = 1) => ({ ideas: [{ way: "two_sides", headline: "දෙන්නටම ඒ කොනද?", score: 9 }, { way: "secret", headline: "රහසක්", score: 5 }], way: "two_sides", pick: key, texts: { top: "", headline: "දෙන්නටම\nඒ කොනද?", under: "පිස්ටා කේක්", points: [] }, art: { idea: `IDEA${n}`, scene: `SCENE${n}`, layout: `LAYOUT${n}`, detail: `DETAIL${n}` }, hero: "A cake.", colours: { main: "#58c9b5", dark: "#103f3c", accent: "#cff8ea" }, caption: "කන්න එන්න", hashtags: [] });
+  const offered = (q) => Object.keys(LOOKS).filter((k) => q.body.input[0].content[0].text.includes(`- ${k} (`));
+  const words = ["Feeder", "දෙන්නටම", "ඒ කොනද?", "පිස්ටා කේක්", "රු. 1,650", "ORDER NOW", "0770570109", "HOME DELIVERY RS. 450"];
+  let memory = []; const used = [];
+  for (let n = 1; n <= 6; n++) {
+    let key;
+    const r = await go(webO, { ...order(ANY), memory }, { [WORDS]: (c) => openai(plan(key = offered(c)[0], n)), [CHECK]: () => said(judge({ text_seen: words }), 0.5) }, 4), x = result(r), p = r.sent.find((s) => s.name === "kie: start").body.input.prompt;
+    if (n === 1) {
+      const q = r.sent.find((s) => s.name === WORDS).body.input[0].content[0].text;
+      ok("new look: 4 looks and 3 ways of thinking are offered", offered(r.sent.find((s) => s.name === WORDS)).length === 4 && /score it 1 to 10/.test(q) && !/undefined|\[object/.test(q));
+      ok("new look: the picture order has the idea, scene, layout and detail, and nothing is open", ["IDEA1", "SCENE1", "LAYOUT1", "DETAIL1", "#58c9b5", "ඒ කොනද?"].every((t) => p.includes(t)) && !/[«»]|undefined|\[object/.test(p), p.slice(0, 600));
+      ok("new look: one picture, one check, about 12 rupees", x.tries === 1 && r.sent.filter((s) => s.name === "kie: start").length === 1 && x.credits === 4.5 && x.cost_lkr < 13, JSON.stringify(x));
+      ok("new look: Lami remembers the look, the idea and the colours", x.memory.way === key && x.memory.look.world === key && x.memory.look.idea === "two_sides" && x.memory.look.scene === "SCENE1" && x.memory.look.colours.includes("#58c9b5"), JSON.stringify(x.memory));
+    }
+    if (n === 2) ok("new look: the next order names the last post to stay away from", r.sent.find((s) => s.name === WORDS).body.input[0].content[0].text.includes("SCENE1"));
+    used.push(key); memory = [...memory, x.memory];
+  }
+  ok("new look: six posts in a row, six different looks", new Set(used).size === 6, used.join());
+  ok("new look: lettering and the place of the order details never repeat next to each other", memory.every((m, i) => !i || m.look.strip !== memory[i - 1].look.strip), memory.map((m) => m.look.strip).join());
+  const ask = (style, past, extra = {}) => recipe({ style, sinhala: true, business: "B", productName: "P", facts: "", phone: "1", price: "2", ratio: "4:5", more: { ...more, ...extra } }, past);
+  const change = ask(ANY, memory, { again: memory[5].headline });
+  ok("new look: a change keeps the post's own look and scene", Object.keys(change.looks).length === 1 && /WANTS ONE CHANGE/.test(change.ask) && /Keep the look, the scene/.test(change.ask), Object.keys(change.looks).join());
+  ok("new look: a picked design is drawn once, then it is only the taste", !ask("Food night", []).looks && Object.keys(ask("Food night", [{ way: "Food night", headline: "x" }]).looks).length === 4);
+  ok("new look: every look is complete", Object.values(LOOKS).every((l) => l.en && l.group && l.fits.length && l.letters && l.look) && Object.keys(LOOKS).length === 20);
 }
 // The two form versions, up to the page they show.
 for (const [f, start, form, files, think, credits] of [

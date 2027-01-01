@@ -34,7 +34,7 @@ const STRICT = {
     ["2. product_same:", "   text_again: now read the ad once more with fresh eyes, from the last line to the first, and copy every line again in the same way.\n2. product_same:"],
     ["8. problems:", "8. invented: list everything on the ad that is not real information: an app sign such as WhatsApp or Messenger, a QR code, badge, award or stars, and words, buttons or icons on the product or its box that are not on it in image 2. Empty if there is nothing.\n9. problems:"],
     ['{"text_seen":[""],', '{"text_seen":[""],"text_again":[""],"invented":[""],'],
-    ["Be strict. Do not be polite.", "The ad is for the business \"${p.business}\". Its name, the product name, price, phone number, order words and delivery line come from the owner. Never ask to remove them, and never call them invented. Leaves, small ingredients, spark strokes, dashed lines, steam, a small tag above the headline, a price tag, and small order, phone and delivery icons belong to the chosen design: never call them invented and never ask to remove them.\nBe strict. Do not be polite."],
+    ["Be strict. Do not be polite.", "The ad is for the business \"${p.business}\". Its name, the product name, price, phone number, order words and delivery line come from the owner. Never ask to remove them, and never call them invented. Props, ingredients, people, drawings, shapes, patterns, steam, tags, labels, a price tag, and small order, phone and delivery icons belong to the chosen design: never call them invented and never ask to remove them.\nBe strict. Do not be polite."],
   ],
   "Ask for a repair": [
     // The rare second picture is made bigger, so small letters come out right.
@@ -85,7 +85,7 @@ function designs(w, { node, iff, link }) {
     p.jsCode = p.jsCode.replace(from, () => to);
   };
   const setting = (name, value) => find("Settings").parameters.assignments.assignments.push({ id: randomUUID(), name, value, type: typeof value === "number" ? "number" : "string" });
-  setting("design_words", "kie"); // or "openai": about 3 rupees more for every post
+  setting("design_words", "openai"); // or "kie": about 3 rupees less for every post, but ordinary ideas
   setting("openai_text_model", "gpt-6.2-sol");
   setting("openai_usd_in", 2); setting("openai_usd_out", 10); // dollars for a million tokens
 
@@ -106,8 +106,8 @@ if (design.on) return [{ json: { styleName: design.name, styleRule: design.rule,
   const use = iff("Words by OpenAI?", [x + 110, y - 480], "={{ $('The picked design').first().json.on === true && $('Settings').first().json.design_words === 'openai' }}");
   const ask = node("Ask OpenAI", "code", 2, [x + 330, y - 480], {
     jsCode: `const [q, photo] = $input.first().json.body.contents[0].parts;
-return [{ json: { body: { model: $('Settings').first().json.openai_text_model, reasoning: { effort: 'medium' }, store: false, text: { format: { type: 'json_object' } },
-  input: [{ role: 'user', content: [{ type: 'input_text', text: q.text }, { type: 'input_image', image_url: \`data:\${photo.inlineData.mimeType};base64,\${photo.inlineData.data}\` }] }] } } }];`,
+return [{ json: { body: { model: $('Settings').first().json.openai_text_model, reasoning: { effort: 'low' }, store: false, text: { format: { type: 'json_object' } },
+  input: [{ role: 'user', content: [{ type: 'input_text', text: q.text }, { type: 'input_image', image_url: \`data:\${photo.inlineData.mimeType};base64,\${photo.inlineData.data}\`, detail: 'low' }] }] } } }];`,
   });
   const write = node("Write the words", "httpRequest", 4.2, [x + 550, y - 480], {
     method: "POST", url: "https://api.openai.com/v1/responses", authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth",
@@ -148,19 +148,24 @@ if (design.on && w.texts && (p.headline || w.texts.headline)) {
   // Safety net: a way to order that the owner never gave is replaced with the phone number.
   const apps = /whats\\s*app|messenger|inbox|වට්ස්|ඉන්බොක්ස්/i, told = JSON.stringify([p.facts, p.rules, p.more]);
   const caption = String(w.caption || '').trim().split('\\n').map(l => apps.test(l) && !apps.test(told) ? (p.phone ? 'Order කරන්න කෝල් කරන්න: ' + p.phone : '') : l).join('\\n').replace(/\\n{3,}/g, '\\n\\n').trim();
+  // A look of the art director: the one Lami picked, with his own idea, scene and layout in it.
+  const key = design.looks ? (design.looks[String(w.pick || '').trim()] ? String(w.pick).trim() : Object.keys(design.looks)[0]) : '', look = key ? design.looks[key] : null, a = w.art || {};
   const c = w.colours || {}, hex = (v, or) => /^#[0-9a-f]{6}$/i.test(v || '') ? v : or;
   const photo = design.photos[String(w.photo || '').toLowerCase().trim()] || design.photos.product;
-  const fill = { main: hex(c.main, '#005de0'), dark: hex(c.dark, '#0b1f4d'), accent: hex(c.accent, '#ffc83d'), hero: clean(w.hero), photo, texts: lines.map((x, i) => \`\${i + 1}. "\${x.text}" (\${x.role})\`).join('\\n') };
-  const prompt = design.art.replace(/«(\\w+)»/g, (_, k) => fill[k]);
+  const fill = { main: hex(c.main, '#005de0'), dark: hex(c.dark, '#0b1f4d'), accent: hex(c.accent, '#ffc83d'), hero: clean(w.hero), photo, idea: clean(a.idea), scene: clean(a.scene), layout: clean(a.layout), detail: clean(a.detail), texts: lines.map((x, i) => \`\${i + 1}. "\${x.text}" (\${x.role})\`).join('\\n') };
+  const prompt = (look ? look.art : design.art).replace(/«(\\w+)»/g, (_, k) => fill[k]);
   const photos = [p.product, p.logo].filter(Boolean);
   ${plan.slice(from, to).trim().replaceAll("\n", "\n  ")}
-  return [{ json: { ok: true, lines, prompt, otherPrompt: prompt, way: design.name, shot: clean(w.hero).slice(0, 200), otherShot: '', styleName: design.name, picture: clean(w.hero), headline: clean(w.texts.headline).replace(/\\n/g, ' '),
+  return [{ json: { ok: true, lines, prompt, otherPrompt: prompt, way: key || design.name, shot: clean(w.hero).slice(0, 200), otherShot: '', styleName: look ? look.name : design.name, styleRule: look ? look.rule + clean(a.idea) : design.rule,
+    look: look ? { world: key, scene: clean(a.scene).slice(0, 420), layout: clean(a.layout).slice(0, 420), colours: [fill.main, fill.dark, fill.accent], letters: look.letters, strip: look.strip, price: look.price, name: look.name_at, tone: look.tone, idea: String(w.way || '').trim().slice(0, 30), brand: look.brand } : null, picture: clean(w.hero), headline: clean(w.texts.headline).replace(/\\n/g, ' '),
     caption, insight: '', hashtags: (Array.isArray(w.hashtags) ? w.hashtags : []).map(h => '#' + String(h).replace(/^#+/, '').replace(/\\s+/g, '')).filter(h => h.length > 1).slice(0, 6),
-    ideas: (Array.isArray(w.other_headlines) ? w.other_headlines : []).map(clean).filter(Boolean).slice(0, 4).map(h => ({ headline: h, picture: '' })),
+    ideas: (Array.isArray(w.other_headlines) ? w.other_headlines : Array.isArray(w.ideas) ? w.ideas.map(x => x?.headline) : []).map(clean).filter(Boolean).slice(0, 4).map(h => ({ headline: h, picture: '' })),
     body: body(prompt), otherBody: body(prompt) } }];
 }
 if (!w.best || !(w.best.headline || p.headline) || !w.best.picture) {`);
 
+  // The checker judges the look that was really drawn.
+  edit("Get the picture", "${$('Think of 6 ideas').first().json.styleName}. ${$('Think of 6 ideas').first().json.styleRule}", "${$('Plan the poster').first().json.styleName || $('Think of 6 ideas').first().json.styleName}. ${$('Plan the poster').first().json.styleRule || $('Think of 6 ideas').first().json.styleRule}");
   edit("Get the picture", "2. product_same: true only if the product's shape, colours and label match image 2.", "2. product_same: true only if the product's shape, colours and label match image 2. If image 2 shows a person, true only if it is clearly the same person. If it shows food, true if it is the same dish.");
   // Words in cards, lists and tapes are read back in another order, so in a design every word is looked for by itself.
   edit("Judge the picture", "  wrong = plan.lines.filter(l => !all.includes(norm(l.text)) && !again.includes(norm(l.text))).map(l => l.text);", `  const there = (l, text) => text.includes(norm(l.text)) || (l.loose && l.text.split(/\\s+/).map(norm).every(x => text.includes(x)));
@@ -285,7 +290,7 @@ const problem = ok ? null : page.ok === true ? 'not_saved' : note || 'Something 
     jsCode: common + (kind === "post"
       ? `const plan = one('Plan the poster') || {}, judge = one('Judge the picture'), best = judge ? judge.best : {};
 return [{ json: { ok, path, problem, good: page.good === true, score: best.score, stop: best.stop, tries: page.tries || 0, credits, openai_usd, cost_lkr, words_by: (one('Words: answer') || {}).ok ? 'openai' : 'kie', headline: plan.headline || '', caption: page.caption || '',
-  wrong: best.wrong || [], why: best.why || [], notes: judge ? judge.problems : [], ideas: (plan.ideas || []).map(x => x.headline), memory: plan.way || plan.headline ? { way: plan.way, shot: plan.shot, headline: plan.headline } : null } }];`
+  wrong: best.wrong || [], why: best.why || [], notes: judge ? judge.problems : [], ideas: (plan.ideas || []).map(x => x.headline), memory: plan.way || plan.headline ? { way: plan.way, shot: plan.shot, headline: plan.headline, ...(plan.look ? { look: plan.look } : {}) } : null } }];`
       : `const first = one('Plan the first picture') || {};
 return [{ json: { ok, path, problem, good: page.good === true, score: page.score, stop: page.stop, tries: 1, credits, cost_lkr, caption: first.caption || '',
   notes: note.split('\\n').slice(1).filter(Boolean), move: page.move, memory: page.move ? { move: page.move } : null } }];`),

@@ -234,7 +234,7 @@ const annStory = async () => {
 
   // a new post
   await go(p, "/new");
-  check("the picked design is chosen at first", await p.getByRole("radio", { name: "Bright burst" }).isChecked()); await press(p, "Or use a simple look"); await pick(p, "Bright and funny");
+  check("a new look every time is chosen at first", await p.getByRole("radio", { name: "New look every time" }).isChecked()); await press(p, "Or use a simple look"); await pick(p, "Bright and funny");
   await press(p, "Something really funny");
   check("an idea button fills the box", /really funny/.test(await p.getByLabel("Say what you want, in your own words").inputValue()));
   await p.getByLabel("Say what you want, in your own words").fill("Show it on a study table. Make it funny!");
@@ -462,12 +462,14 @@ const dinaStory = async () => {
   await p.getByLabel("දැන් විශේෂ දෙයක් තියෙනවද?").fill("සති අන්තයේ විතරයි"); await look(p, "phone-86-si-new"); await go(d, "/new"); await look(d, "desk-86-si-new");
   await p.getByRole("button", { name: "පෝස්ට් එක හදන්න" }).dblclick(); await p.waitForURL(/\/posts\//); await ready(p);
   let j = await job(); const m = j.r.more;
-  check("the order carries the design and the real details", j.style === "Food night" && m.kind === "Food" && m.order_label === "ORDER NOW" && m.delivery_line === "HOME DELIVERY RS. 300" && JSON.stringify(m.post) === JSON.stringify([["Special now", "සති අන්තයේ විතරයි"]]) && m.details.some(([k, x]) => k === "Packs and prices" && x.includes("; ")) && m.colours.length === 2, JSON.stringify(m));
+  check("the order asks for a new look, with the shop's taste and real details", j.style === "Let Lami choose" && m.likes.join() === "Food night,Price cards" && m.kind === "Food" && m.order_label === "ORDER NOW" && m.delivery_line === "HOME DELIVERY RS. 300" && JSON.stringify(m.post) === JSON.stringify([["Special now", "සති අන්තයේ විතරයි"]]) && m.details.some(([k, x]) => k === "Packs and prices" && x.includes("; ")) && m.colours.length === 2, JSON.stringify(m));
   const more = p.getByRole("region", { name: "තව ඩිසයින් එකක්" }).getByRole("link");
-  check("a finished post offers the same product in 3 other designs", (await more.count()) === 3 && !(await more.evaluateAll((l) => l.map((a) => a.href))).some((h) => h.includes("design=feast"))); await look(p, "phone-89-si-result"); await go(d, p.url().replace(/^https?:\/\/[^/]+/, "")); await look(d, "desk-89-si-result");
+  check("a finished post offers the same product in 3 other designs", (await more.count()) === 3); await look(p, "phone-89-si-result"); await go(d, p.url().replace(/^https?:\/\/[^/]+/, "")); await look(d, "desk-89-si-result");
   check("this post's answer is remembered", (await profile()).answers.special === "සති අන්තයේ විතරයි");
   await press(p, "අලුතෙන් හදන්න"); await win(p).getByRole("radio").nth(1).click(); await win(p).getByRole("button", { name: "ආයෙත් හදන්න" }).click(); await until("redo", async () => (await job()).kind === "redo"); j = await job();
-  check("a simpler try keeps the picked design and the details", j.r.style === "Food night" && j.r.more?.kind === "Food" && Boolean(j.r.change), JSON.stringify(j)); await ready(p);
+  check("a simpler try keeps this post's look and the details", j.r.style === "Let Lami choose" && j.r.more?.kind === "Food" && Boolean(j.r.more.again) && Boolean(j.r.change), JSON.stringify(j)); await ready(p);
+  await press(p, "අලුතෙන් හදන්න"); await win(p).getByRole("radio").nth(0).click(); await win(p).getByRole("button", { name: "ආයෙත් හදන්න" }).click(); await until("new idea", async () => (await sql("select count(*)::int n from public.lami_jobs j join public.lami_shops s on s.id = j.shop_id where s.owner_id = $1 and j.kind = 'redo'", [dina.id]))[0].n === 2); j = await job();
+  check("a new idea without words is a completely new look", j.r.style === "Let Lami choose" && j.r.more?.again === "", JSON.stringify(j.r.more)); await ready(p);
   await go(p, "/new"); await p.getByRole("radio", { name: "ඉංග්‍රීසි" }).or(p.getByRole("radio", { name: "English" })).first().click();
   check("an English post can't take a Sinhala design yet, and the page says so", await p.getByRole("radio", { name: "රස රෑ" }).isDisabled() && await p.getByText("ඊළඟට ඉංග්‍රීසි").first().isVisible()); await look(p, "phone-87-si-new-english");
   await sql("insert into public.lami_products (shop_id, name, price, photo_path) select id, 'Kottu', '800', (select photo_path from public.lami_products x where x.shop_id = s.id limit 1) from public.lami_shops s where owner_id = $1", [dina.id]);

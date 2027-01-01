@@ -7,7 +7,7 @@ import { z } from "zod";
 import { lamiDb } from "@/lib/lami/db";
 import { todayInSriLanka } from "@/lib/lami/day";
 import { cleanPhoto, coloursOf, saveFile } from "@/lib/lami/files";
-import { ASK_KEYS, ASKS, asksFor, BUYER_KEYS, deliveryLine, designOf, DESIGNS, GOAL_KEYS, KIND_KEYS, KINDS, lookFor, PLAIN, type Answers, type AskKey } from "@/lib/lami/business";
+import { ASK_KEYS, ASKS, asksFor, BUYER_KEYS, deliveryLine, designOf, DESIGNS, directed, GOAL_KEYS, houseLook, KIND_KEYS, KINDS, PLAIN, type Answers, type AskKey } from "@/lib/lami/business";
 import { LANG_COOKIE, pageLang } from "@/lib/lami/lang";
 import { line, long, me, myShop, safely, values, type Done } from "@/lib/lami/act";
 import { brainOf, event } from "@/lib/lami/manager";
@@ -43,9 +43,9 @@ const settingsSchema = shopSchema.extend({ style: z.enum(values(LOOKS)), rules: 
 export async function saveSettings(input: unknown): Promise<Done> {
   return safely(async () => {
     const { userId, shop, mine } = await myShop();
-    const v = settingsSchema.parse(input), language = v.post_language ?? shop.post_language, picked = (await profileOf(mine))?.designs[0];
-    // Picked designs are the look of Sinhala posts; English posts keep a simple look for now.
-    v.style = picked && language === "Sinhala" ? picked : lookFor(v.style ?? shop.style, language);
+    const v = settingsSchema.parse(input), language = v.post_language ?? shop.post_language, picked = (await profileOf(mine))?.designs ?? [];
+    // Sinhala posts get a new look every time once designs are picked; English posts keep a simple look for now.
+    v.style = houseLook(v.style ?? shop.style, picked, language);
     const { error } = await lamiDb().from("lami_shops").update({ ...v, updated_at: new Date().toISOString() }).eq("id", shop.id).eq("owner_id", userId);
     if (error) throw error;
     revalidatePath("/lami", "layout");
@@ -78,8 +78,7 @@ export async function saveProfile(input: unknown): Promise<Done> {
       const { error } = await lamiDb().from("lami_shops").update({ about, updated_at: new Date().toISOString() }).eq("id", shop.id).eq("owner_id", userId);
       if (error) throw error;
     }
-    // A finished shop that picks again gets the new design as its look at once.
-    if (v.designs && shop.ready) await lamiDb().from("lami_shops").update({ style: lookFor(v.designs[0] ?? "Let Lami choose", shop.post_language), updated_at: new Date().toISOString() }).eq("id", shop.id).eq("owner_id", userId);
+    if (v.designs && shop.ready) await lamiDb().from("lami_shops").update({ style: houseLook(shop.style, v.designs, shop.post_language), updated_at: new Date().toISOString() }).eq("id", shop.id).eq("owner_id", userId);
     revalidatePath("/lami", "layout");
     return { ok: true };
   });
@@ -102,7 +101,7 @@ export async function finishSetup(): Promise<Done> {
     const { userId, shop, mine } = await myShop();
     const profile = await profileOf(mine);
     if (!profile) return { ok: false, problem: "bad_order" };
-    const chosen = lookFor(profile.designs[0] ?? "Let Lami choose", shop.post_language);
+    const chosen = houseLook(shop.style, profile.designs, shop.post_language);
     if (!shop.name || !shop.phone) return { ok: false, problem: "shopName" };
     const { count } = await mine.from("lami_products").select("id", { count: "exact", head: true });
     if (!count) return { ok: false, problem: "no_product" };
@@ -214,9 +213,9 @@ export async function makePost(input: unknown): Promise<Done<{ post: string }>> 
   return safely(async () => {
     const { userId, shop, mine } = await myShop();
     const { details, ...v } = postSchema.parse(input);
-    if (!designOf(v.style)) return start(userId, { kind: "post", ...v });
-    if (v.language !== "Sinhala") return { ok: false, problem: "design_sinhala" };
-    // Only the questions this design has for this kind of business. New answers are remembered for the next post.
+    if (designOf(v.style) && v.language !== "Sinhala") return { ok: false, problem: "design_sinhala" };
+    if (!directed(v.style, v.language)) return start(userId, { kind: "post", ...v });
+    // Only the questions this look has for this kind of business. New answers are remembered for the next post.
     const asks = asksFor(v.style, (await profileOf(mine))?.kind ?? "other"), told = Object.fromEntries(Object.entries(details).filter(([k]) => asks.includes(k as AskKey))) as Answers;
     if (Object.keys(told).length) await keepProfile(shop.id, { answers: told });
     return start(userId, { kind: "post", ...v, ...(await moreFor(shop, v.style, told)) });
@@ -231,15 +230,20 @@ const CHANGES = {
 
 export async function redoPost(input: unknown): Promise<Done<{ post: string }>> {
   return safely(async () => {
-    const { userId, mine } = await myShop();
+    const { userId, shop, mine } = await myShop();
     const v = z.object({ click: z.uuid(), post: z.uuid(), how: z.enum(["redo", "simple", "detailed"]), tell: long(200).default("") }).parse(input);
     // Same wish, feeling and language as the first time.
     const { data } = await mine.from("lami_jobs").select("request").eq("post_id", v.post).in("kind", ["post", "redo"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
     const before = { ...((data?.request as Record<string, unknown> | undefined) ?? {}) };
     delete before.change;
     delete before.product_id;
-    // A detailed design stays the same design: only the wish changes.
-    const { change } = CHANGES[v.how] as { change?: string }, how = designOf(String(before.style)) ? { change } : (CHANGES[v.how] as { style?: string; change?: string });
+    const { change } = CHANGES[v.how] as { change?: string }, style = String(before.style ?? ""), art = directed(style, String(before.language ?? ""));
+    const how = art ? { change } : (CHANGES[v.how] as { style?: string; change?: string });
+    if (art) {
+      // The owner's own words change this post and keep its look. Without words it is a completely new look.
+      const more = (before.more as Record<string, unknown> | undefined) ?? (await moreFor(shop, style)).more ?? {}, { data: now } = await mine.from("lami_posts").select("headline").eq("id", v.post).maybeSingle();
+      before.more = { ...more, again: v.tell.trim() || v.how !== "redo" ? ((now as { headline: string } | null)?.headline ?? "") : "" };
+    }
     return start(userId, { ...before, ...how, change: [v.tell, how.change].filter(Boolean).join(" ").slice(0, 480), kind: "redo", click: v.click, post_id: v.post });
   });
 }

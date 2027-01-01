@@ -83,6 +83,15 @@ export const DESIGNS = [
 export type DesignKey = (typeof DESIGNS)[number]["key"];
 export const designOf = (value: string | null | undefined) => DESIGNS.find((d) => d.value === value) ?? null;
 
+/** Not a design: Lami is the art director and invents a new look for every post (scripts/lami-designs.mjs). */
+export const ANY_LOOK = "Let Lami choose";
+/** Posts the art director makes: a picked design, or a new look every time. Sinhala for now. */
+export const directed = (style: string, language: string) => language === "Sinhala" && (style === ANY_LOOK || Boolean(designOf(style)));
+/** What a post starts with. Picked designs are the shop's taste, not a stencil, so every Sinhala post gets a new look. */
+export const houseLook = (style: string, designs: readonly string[], language: string) => (language === "Sinhala" && (designs.length || designOf(style)) ? ANY_LOOK : lookFor(style, language));
+/** Details that change from post to post. */
+const NOW: readonly AskKey[] = ["special", "start", "time"];
+
 /** Best designs for this kind first. */
 export const designsFor = (kind: string) => {
   const place = (d: (typeof DESIGNS)[number]) => { const i = (d.fits as readonly string[]).indexOf(kind); return i < 0 ? 99 : i; };
@@ -91,7 +100,7 @@ export const designsFor = (kind: string) => {
 /** What this design shows and this kind of business has: "days and times" is for a class, not for a gift shop. */
 export const asksFor = (value: string, kind: string): AskKey[] => {
   const d = designOf(value), own = (KINDS[kind as Kind] ?? KINDS.other).asks as readonly AskKey[];
-  return d ? (d.asks as readonly AskKey[]).filter((k) => own.includes(k)) : [];
+  return (d ? (d.asks as readonly AskKey[]) : value === ANY_LOOK ? NOW : []).filter((k) => own.includes(k));
 };
 
 export type Pair = { product: string; name: string; design: string };
@@ -130,6 +139,6 @@ export function moreOf(p: Profile | null, about: string, style: string, post: An
   return {
     kind: p ? KINDS[kind].en : "", goal: goal?.en ?? "", buyers: (p?.buyers ?? []).map((b) => BUYERS[b]?.en).filter(Boolean).join(", "), about,
     details: (KINDS[kind].asks as readonly AskKey[]).filter((k) => !now.includes(k)).flatMap(line), post: now.flatMap(line),
-    order_label: goal?.label ?? "ORDER NOW", delivery_line: deliveryLine(a), website: (a.website ?? "").trim(), address_line: p?.goal === "visits" ? (a.address ?? "").trim() : "", colours: p?.colours ?? [],
+    order_label: goal?.label ?? "ORDER NOW", delivery_line: deliveryLine(a), website: (a.website ?? "").trim(), address_line: p?.goal === "visits" ? (a.address ?? "").trim() : "", colours: p?.colours ?? [], likes: p?.designs ?? [],
   };
 }

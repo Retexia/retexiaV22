@@ -1,7 +1,7 @@
 import "server-only";
 
 import { planPrompt } from "./brain/prompts";
-import { lookFor } from "./business";
+import { houseLook } from "./business";
 import { readPlan } from "./brain/read";
 import type { Brain, Format } from "./brain/types";
 import { lamiDb, type Shop } from "./db";
@@ -36,9 +36,9 @@ export async function planWeek(shop: Shop, wish = "", from = addDays(todayInSriL
   if (!open.length) return { ok: false, problem: "week_full" };
   const t = await think(shop.id, "plan", planPrompt({ ...f, days: open, perDay, stories: b.stories_a_day, occasions: special(from, addDays(days[6]!, 3)).map((s) => ({ day: s.day, name: s.en })), recent: ((before as { title: string }[] | null) ?? []).map((x) => x.title), language: shop.post_language, wish }));
   if (!t.ok) return { ok: false, problem: t.problem };
-  // The one or two designs the owner picked take turns.
+  // Every planned post gets its own new look. The designs the owner picked only show Lami the taste.
   const { data: mine } = await db.from("lami_profiles").select("designs").eq("shop_id", shop.id).maybeSingle();
-  const picked = ((mine?.designs as string[] | undefined) ?? []).filter(Boolean), looks = (picked.length ? picked : [shop.style]).map((x) => lookFor(x, shop.post_language));
+  const picked = ((mine?.designs as string[] | undefined) ?? []).filter(Boolean), look = houseLook(shop.style, picked, shop.post_language);
   const taken = there.map((s) => ({ day: s.day, story: s.format === "story", time: s.time }));
   const rows = [];
   for (const s of readPlan(t.text, open, perDay, b.stories_a_day, f.products.map((p) => p.id))) {
@@ -46,7 +46,7 @@ export async function planWeek(shop: Shop, wish = "", from = addDays(todayInSriL
     if (taken.filter((x) => x.day === s.day && x.story === story).length >= (story ? b.stories_a_day : perDay)) continue;
     const time = timeFor(b, s.format, taken.filter((x) => x.day === s.day && x.story === story).map((x) => x.time));
     taken.push({ day: s.day, story, time });
-    rows.push({ ...s, shop_id: shop.id, time, style: looks[rows.length % looks.length]!, made_by: "lami", product_id: s.product_id ?? f.products[rows.length % f.products.length]!.id });
+    rows.push({ ...s, shop_id: shop.id, time, style: look, made_by: "lami", product_id: s.product_id ?? f.products[rows.length % f.products.length]!.id });
   }
   if (!rows.length) return { ok: false, problem: "no_thinking" };
   const { error } = await db.from("lami_slots").insert(rows);

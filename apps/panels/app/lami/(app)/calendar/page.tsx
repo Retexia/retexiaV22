@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Playlist } from "@/components/lami/panel/playlist";
+import { houseLook } from "@/lib/lami/business";
 import { todayInSriLanka } from "@/lib/lami/day";
 import { brainOf } from "@/lib/lami/manager";
 import { special } from "@/lib/lami/occasions";
@@ -25,7 +26,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   for (const j of (jobs as { post_id: string; step: string }[] | null) ?? []) if (!step.has(j.post_id)) step.set(j.post_id, j.step);
   return (
     <Playlist
-      view={view} from={first} today={today} days={days} specials={special(days[0]!, days.at(-1)!)} perDay={brain.posts_a_day} style={shop.style} openPlan={q.plan === "1"}
+      view={view} from={first} today={today} days={days} specials={special(days[0]!, days.at(-1)!)} perDay={brain.posts_a_day} style={houseLook(shop.style, [], shop.post_language)} openPlan={q.plan === "1"}
       slots={list.map((s) => { const p = all.find((x) => x.id === s.post_id); return { ...s, picture: p?.picture_path ? `/media/post/${p.id}?w=400&v=${p.picture_path.slice(-16, -4)}` : null, video: Boolean(p?.video_path), working: isRunning(step.get(s.post_id ?? "")) }; })}
       products={items.map((p) => ({ id: p.id, name: p.name, price: p.price }))}
     />

@@ -8,6 +8,7 @@ import { answerChat, answerComment, doComment, say } from "@/lib/lami/answer";
 import { talkPrompt } from "@/lib/lami/brain/prompts";
 import { readTalk } from "@/lib/lami/brain/read";
 import { FORMATS, TOPICS } from "@/lib/lami/brain/types";
+import { houseLook } from "@/lib/lami/business";
 import { lamiDb } from "@/lib/lami/db";
 import { todayInSriLanka } from "@/lib/lami/day";
 import { cleanPhoto, saveFile } from "@/lib/lami/files";
@@ -327,7 +328,7 @@ export async function doStep(talkId: string, n: number): Promise<Done> {
     else if (step.do === "set") r = await saveBrain({ [step.key]: step.value });
     else if (step.do === "add_slot") {
       const b = await brainOf(shop.id);
-      r = await saveSlot({ ...step.slot, why: undefined, time: (step.slot.format === "story" ? b.story_times : b.post_times)[0] ?? "18:30", style: shop.style, language: null });
+      r = await saveSlot({ ...step.slot, why: undefined, time: (step.slot.format === "story" ? b.story_times : b.post_times)[0] ?? "18:30", style: houseLook(shop.style, [], shop.post_language), language: null });
     }
     if (!r.ok) return r;
     await db.from("lami_talks").update({ steps: steps.map((s, i) => (i === n ? { ...s, done: true } : s)) }).eq("id", talkId);

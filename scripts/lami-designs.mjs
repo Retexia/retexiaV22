@@ -1,5 +1,9 @@
-// Lami's nine detailed designs. How each one is laid out, which words it needs, and how the words should sound.
-// Learned from the posts the owner showed on 1 January 2027: style only, no brand, words, photos or people from them.
+// How Lami designs a post. Two ways:
+//  1. DESIGNS, nine detailed recipes. A picked one is used for its first post, so the owner gets what the card showed.
+//  2. LOOKS, the art director. Every other post: Lami gets four very different looks that this shop has not had lately,
+//     picks one, and invents the idea, the scene and the layout for exactly this product. He sees what the last posts
+//     looked like and must not come near them. (On 1 January 2027 three posts in a row had the same café, panel and leaves.)
+// Learned from the posts the owner showed on 1 January 2027: the level of craft only. No brand, words, photos, people or layouts from them.
 // build-lami-n8n.mjs puts this file into the box "The picked design". It has no imports, so it runs in n8n as it is.
 // The names (en) are the same as in apps/panels/lib/lami/options.ts.
 
@@ -20,6 +24,8 @@ const CRAFT = `DESIGN CRAFT
 - A logo that is only a name is set in plain clean letters. Never invent a symbol, year, slogan or extra words for it.
 - Print ONLY the texts listed below, once each. No other words, letters, numbers, prices, watermarks, QR codes, stars, awards or app logos. No filler text and no letter-like marks anywhere, also not in the background.`;
 
+const any = (list) => list[Math.floor(Math.random() * list.length)];
+
 export const DESIGNS = {
   feast: {
     en: "Food night",
@@ -27,12 +33,12 @@ export const DESIGNS = {
     colours: "main = a deep appetising red, maroon or dark green that suits the dish; dark = almost black version of it; accent = warm golden yellow.",
     roles: { tag: "1 English word people use, such as Weekend, Special, New, Hot", kicker: "2-3 Sinhala words that continue the tag", script: "2-3 Sinhala words, warm, for the brush script", headline: "the dish name, 2-3 words, Sinhala first; an English word may stay in English", closing: "4-6 Sinhala words that say who makes it" }, brush: true,
     art: (c) => `LAYOUT (portrait ad for a restaurant)
-- Background: a dim, warm restaurant at night, strongly blurred, amber lights. It fades to near black at the bottom, with a faint wrinkled plastic-wrap shine.
-- A tall ${c.main} colour panel (soft gradient to ${c.dark}) stands behind the middle, from about 20% to 65% of the height, narrower than the picture.
+- Background: ${any(["a dim, warm restaurant at night, strongly blurred, amber lights", "glowing charcoal and thin smoke in the dark, strongly blurred", "a rough, deep-coloured plaster wall with one warm light from the side", "a dark home kitchen in the evening, clay pots far behind, strongly blurred", "a night food street with small coloured bulbs far away, strongly blurred"])}. It fades to near black at the bottom.
+- ${any([`A tall ${c.main} colour panel (soft gradient to ${c.dark}) stands`, `A big ${c.main} circle (soft gradient to ${c.dark}) glows`, `A wide ${c.main} arch (soft gradient to ${c.dark}) stands`])} behind the middle, from about 20% to 65% of the height, narrower than the picture.
 - Logo tab: a small black tab with rounded bottom corners hangs from the top edge in the centre.
 - Under it, centred over the panel: the tag on a tilted-free red pill with accent-yellow italic letters, and right after it the kicker in white. Below, the brush-script line, half white and half ${c.accent}. Below, the giant headline in two lines, white and ${c.accent}, with three small hand-drawn spark strokes at two corners.
 - Hero: the food in a wide plate, huge, from edge to edge at 55% to 80% of the height, in front of the panel, steam-fresh, glossy, every ingredient sharp.
-- Two fresh green leaves and one more real ingredient of this dish fly near the edges: one very big and blurred in the lower left corner, the others small and sharper. One thin white dashed line curves behind the plate.
+- ${any(["Two or three real ingredients of this dish fly near the edges: one very big and blurred in a lower corner, the others small and sharper.", "A light dust of spice, cocoa or flour that belongs to this dish hangs in the air around it, lit from behind.", "Nothing flies around. One real ingredient of this dish lies big and blurred right in front of the camera, in a lower corner."])}
 - Under the plate, centred: the closing line in small white and ${c.accent} letters.
 - Bottom strip on black: left, the order label with the phone number under it and a small ${c.accent} clipboard icon; right, the delivery line with a small ${c.accent} scooter icon.`,
   },
@@ -150,10 +156,122 @@ export const DESIGNS = {
   },
 };
 
+/**
+ * The art director's looks. Each is a whole different world: place, light, camera and way of designing.
+ * group = photo | graphic | craft: two posts in a row never come from the same group. fits = food, thing, person.
+ * like = the recipes with the same feeling, so a shop's picks still count. letters = which lettering suits it.
+ */
+export const LOOKS = {
+  morning: { en: "Bright morning", group: "photo", fits: "food thing person", like: ["Photo frame", "Family brand"], letters: ["round", "classic", "clean"],
+    look: "Real daylight photo. Pale plaster, linen or light wood in soft cream, sage or sky colours. Low hard sun from one side throws one clear window shadow across everything. Camera at table height, natural lens. The hero is large in the lower right or lower left; the opposite upper part is calm bright wall, and the big headline is printed right on it in one deep colour, as on a magazine page." },
+  macro: { en: "So close", group: "photo", fits: "food", like: ["Food night", "Bright burst"], letters: ["block", "round", "slant"],
+    look: "Extreme close-up. The most beautiful part of the hero fills the whole picture from edge to edge and runs out of it: gloss, drops, crumbs, layers, threads. Very thin focus, one soft light from behind, so the texture shines. It stays clear what it is. No table, no room, no shapes. The headline sits huge in the soft, out-of-focus part." },
+  above: { en: "From above", group: "photo", fits: "food", like: ["Price cards"], letters: ["tall", "clean", "round"],
+    look: "Seen straight from above, perfectly flat. One real surface with character: coloured tiles, dark slate, washed wood, a woven mat or bright paper. The hero is big and cut by one edge. The few things that belong to it lie around it in a strict, beautiful order with even gaps, and one hand reaches in. The headline lies on the empty half of the surface as if it was printed there." },
+  frozen: { en: "Frozen action", group: "photo", fits: "food thing", like: ["Bright burst", "Food night"], letters: ["slant", "block", "brush"],
+    look: "High-speed photo of one violent, beautiful moment: a pour, a splash, a drop, a throw. The hero is slightly tilted in the middle. Everything follows one strong diagonal. Pieces that truly belong to it fly in three sizes: huge and blurred near the camera, sharp in the middle, tiny behind. A plain, saturated background from light to dark, a bright rim light on every edge. The headline is set along the same diagonal." },
+  moment: { en: "Real moment", group: "photo", fits: "food thing person", like: ["Family brand", "One big person"], letters: ["brush", "classic", "clean"],
+    look: "A still from a good Sri Lankan film: ordinary people caught in the exact second when something small and true happens around the hero. Real home, garden, shop or office, window or evening light, 35mm lens, people not looking at the camera. The hero is sharp and large in front. The upper or lower third is naturally calm, and the headline stands there like a film title." },
+  outside: { en: "Out in the open", group: "photo", fits: "food thing person", like: ["Big opportunity", "Photo frame"], letters: ["slant", "clean", "tall"],
+    look: "Shot outdoors in a real Sri Lankan place that fits the story: misty tea hills, a beach in gold light, rain behind a veranda, a paddy field at dawn, a village road under big trees. No famous building. Wide lens, very low camera: the hero stands huge in front on a natural surface, the land is far and small behind it. The big sky carries the headline." },
+  spotlight: { en: "One light", group: "photo", fits: "food thing person", like: ["Food night", "One big person"], letters: ["classic", "clean", "tall"],
+    look: "Almost everything is deep dark colour, not plain black. One narrow light from the back side draws the edge of the hero and a soft glow on a glossy dark surface with a clean reflection. Slow, quiet, very expensive. Few words, lots of dark space. The headline is large but calm, in one warm light colour, no outline and no gradient." },
+  oneColour: { en: "One colour world", group: "graphic", fits: "food thing person", like: ["Bright burst", "Colour wave"], letters: ["round", "block", "clean"],
+    look: "A studio set where wall, floor and every prop are the same single bold colour in three shades. Only the hero keeps its real colours, so it jumps out. Hard studio light with short, crisp shadows. Two or three big simple objects that belong to the story, painted in that one colour. The headline stands very large on the back wall in a lighter or darker shade of the same colour." },
+  giantWord: { en: "Giant word", group: "graphic", fits: "food thing person", like: ["Colour wave", "Bright burst"], letters: ["block", "slant", "tall"],
+    look: "The headline is the picture. Its letters run from edge to edge and take the upper 55% of a flat, strong colour with fine print grain. Only two colours plus the hero. The hero is cut out razor sharp and plays with the letters: it leans on them, sits on the last line or looks out between two lines, with a real shadow on them. No letter is hidden. Nothing else around." },
+  tiles: { en: "Neat tiles", group: "graphic", fits: "food thing person", like: ["Clear offer", "Price cards"], letters: ["clean", "round", "tall"],
+    look: "A modern board of 5 or 6 tiles with round corners, different sizes and perfectly even gaps. One very large tile holds the hero, which breaks out over its edge. One tile shows a real close-up of a detail of it. One holds the headline, one the price, one the details. Every tile has its own flat colour from one fresh family of four colours. Razor-clean, nothing else on the board." },
+  popOut: { en: "Out of the frame", group: "graphic", fits: "food thing person", like: ["Photo frame", "Big opportunity"], letters: ["round", "block", "slant"],
+    look: "One big bold shape, such as an arch, a circle or a tall window, is cut into a flat bright background. Inside it is a complete real scene with depth and light. The hero bursts out of it towards us, much bigger than the scene, with a real shadow on the flat colour. The headline sits on the flat colour and hugs the shape." },
+  split: { en: "Two halves", group: "graphic", fits: "food thing person", like: ["Clear offer", "Colour wave"], letters: ["block", "clean", "tall"],
+    look: "The picture is two worlds divided by one razor-sharp straight or diagonal line: morning and night, raw and finished, empty and full, dull grey and full colour, whatever tells this story in one look. The hero stands exactly on the line and belongs to both halves, lit differently on each side. Top and under line sit in one half, the headline crosses both. Never a before-and-after of a body." },
+  comic: { en: "Comic pop", group: "graphic", fits: "food thing", like: ["Bright burst"], letters: ["slant", "round", "block"],
+    look: "Pop-art print: big halftone dots, thick dark outlines, hard speed lines and flat burst shapes in four loud colours. The hero stays a real photo with a thick white sticker edge and a hard offset shadow. The headline is inside or breaking out of one huge speech shape, slightly turned, with a thick outline. Funny, loud, still tidy." },
+  glow: { en: "Soft glow", group: "graphic", fits: "thing person", like: ["Big opportunity", "Clear offer"], letters: ["clean", "slant"],
+    look: "Modern technology feeling. A smooth, blurred flow of three fresh colours fills the background, with fine grain. The hero floats, sharp and large, with soft coloured light from the background on its edges. One sheet of frosted glass with round corners stands partly behind it and carries the small details. Everything is airy and exact." },
+  weave: { en: "Island pattern", group: "graphic", fits: "food thing person", like: ["Family brand", "Price cards"], letters: ["tall", "painted", "classic"],
+    look: "A bold, modern version of Sri Lankan craft: woven mat bands, batik leaves or lacquer rings, drawn big, flat and perfectly regular in three colours. It fills the edges or one half of the picture. The hero sits in a calm single-colour field in the middle with a real shadow. No religious sign. The headline is set in the calm field like the name on a beautiful old tin." },
+  paper: { en: "Paper world", group: "craft", fits: "food thing person", like: ["Colour wave"], letters: ["paper", "round"],
+    look: "A handmade world of thick cut paper: hills, houses, waves, clouds or plants in five matching colours, in many layers with real soft shadows between them. The camera looks into it like into a small stage. The real hero, a true photo, stands in the middle and the paper world is built around its story. The headline is cut from paper too." },
+  print: { en: "Old print", group: "craft", fits: "food thing person", like: ["Price cards", "Family brand"], letters: ["tall", "painted", "classic"],
+    look: "An old Ceylon travel or cinema poster: four flat inks, a wide border, big simple shapes of land, sun and trees, slightly misprinted edges, paper grain. The hero is the only full-colour real photo in it, cut out sharply, standing in the printed landscape with a flat printed shadow. The headline arches or stands over it, built into the poster." },
+  doodle: { en: "Drawn on top", group: "craft", fits: "food thing person", like: ["Bright burst"], letters: ["marker", "round"],
+    look: "A clean real photo of the hero on one plain coloured paper background. On top of it somebody drew by hand with one thick white or black marker and gave it a life: little arms and legs, a crown, a face, a small scene around it, arrows. Loose, witty, few lines, all in one pen. The drawing and the headline tell one joke together. The product itself stays a true, unchanged photo." },
+  signboard: { en: "Painted board", group: "craft", fits: "food thing", like: ["Family brand", "Food night"], letters: ["painted"],
+    look: "The art of Sri Lankan painted lorries and old boutique boards: shiny enamel paint on real boards with small scratches, pinstripes, simple painted flowers and a painted frame in strong red, yellow, green and blue. Warm side light. The headline is truly painted on the board. The real hero stands in front of it on a narrow wooden shelf, large, with its shadow on the paint." },
+  tiny: { en: "Tiny people", group: "craft", fits: "food thing", like: ["Bright burst", "Big opportunity"], letters: ["round", "clean", "slant"],
+    look: "The hero is as big as a hill and tiny realistic people, two centimetres tall, work on it or live around it: they climb, paint, measure, carry, have a picnic. Each little group tells a small joke that fits the product. Macro photo with a soft background in one clean colour. The closer you look, the more you find. The headline stands big in the plain sky above." },
+};
+const LETTERING = {
+  block: "extra-heavy modern Sinhala display letters with wide strokes, some corners cut sharp like a stencil; the lines are packed close and lock together like bricks",
+  round: "very fat, soft, rounded Sinhala letters, friendly and tight, like rising dough; no sharp corner anywhere",
+  tall: "tall, narrow, heavy Sinhala letters in the style of old cinema posters, every line stretched to the same width",
+  classic: "elegant Sinhala letters with a strong change from thick to thin, like the title of a beautiful printed book, set very large with plenty of air",
+  brush: "the headline painted by hand with one wide wet brush: fast, confident Sinhala strokes with dry ends, easy to read",
+  marker: "thick hand-written marker letters in Sinhala, a little uneven, charming and very easy to read",
+  slant: "wide, heavy Sinhala letters that lean forward like a sports brand, with flat clean cuts",
+  painted: "sign-painter's Sinhala letters: heavy, slightly curved, with a second colour as a solid shade on one side and one thin highlight line",
+  paper: "Sinhala letters cut from thick coloured paper, heavy and simple, each with a small real shadow",
+  clean: "precise, modern, heavy Sinhala sans letters, calm and perfectly even, one single colour",
+};
+const STRIP = {
+  corners: "Bottom: two small, neat blocks on one line, without boxes. Left: the order label small, the phone number under it. Right: the delivery line.",
+  line: "Bottom: one fine straight line from side to side. Under it, on one centred line: the order label small, the phone number bigger, the delivery line small.",
+  button: "Bottom: one solid rounded bar, about 60% of the width, holds a plain telephone receiver icon and the phone number, big. The order label is small above it, the delivery line small below it.",
+  block: "Bottom: one solid band of colour from edge to edge, about 12% of the height. In it, left: the order label small and the phone number very big. Right: the delivery line in two short lines.",
+  column: "The order label, the phone number and the delivery line are one tidy left-aligned column directly under the small texts. The bottom edge belongs to the picture.",
+  card: "The order label, the phone number and the delivery line are printed on one real small thing that belongs to the scene, such as a folded card, a paper label or a ticket, near the bottom, straight enough and big enough to read on a phone.",
+};
+const PRICE = {
+  tag: "a real card tag that leans on the hero or hangs from it on a string",
+  circle: "one flat solid circle that overlaps the edge of the hero like a sticker",
+  plain: "no box at all: the number itself is giant and stands right beside the hero",
+  strip: "a slim slanted strip of colour that runs in from the nearest edge and ends at the hero",
+  corner: "one solid quarter circle in a free corner, the number big inside it",
+  sign: "a small standing sign next to the hero, like on a market table",
+};
+const NAME = {
+  left: "top left, no box behind it", right: "top right, no box behind it", centre: "top centre, no box or tab behind it",
+  foot: "small, centred, at the very bottom edge under everything", side: "small, running from bottom to top along the right edge",
+};
+/** The thought behind a post. Three are offered each time, never the ones of the last posts. */
+const WAYS = {
+  craving: "The second before the first bite, touch or use. People feel it in their own mouth or hands.",
+  true_moment: "A small, true, funny thing that happens in every Sri Lankan home, school, bus or office. The product belongs in it.",
+  for_someone: "It is about one person the reader loves and what their face will do. Name who: mother, friend, boss, neighbour.",
+  secret: "A cheeky confession everybody knows from themselves, said the way a friend whispers it.",
+  question: "The question people really ask, or secretly think, before they buy exactly this.",
+  wrong_size: "One thing is impossibly big or small, but looks completely real, and that says something about the product.",
+  visual_joke: "The picture alone is a clever joke about what the product does. It works with the words covered.",
+  just_before: "The frozen second before something happens. People must look to know what comes next.",
+  two_sides: "A playful fight between two choices or two people, so everybody wants to answer.",
+  old_way: "The annoying old way against the easy way, exaggerated and funny.",
+  maker: "The hands, the hour or the care behind it. Honest and close, never sentimental.",
+  price: "The real price as the surprise: what else costs that, or what you get for it. Only true comparisons.",
+};
+const TONE = {
+  vivid: "loud, saturated, happy colour over the whole picture", dark: "deep and dark, with one strong light",
+  pale: "light and airy, one clean fresh colour, not beige", rich: "warm, full mid-tones such as rust, mustard, moss or plum", cool: "cool and fresh: blues, greens, mint, silver",
+};
+/** What earlier posts looked like, for posts made before Lami wrote it down. */
+const SEEN = {
+  "Food night": ["photo", "a dim café at night with hanging bulbs, a tall dark-red or brown colour panel in the middle, a red tag with one English word, the dish on a white stand in front, green leaves and a dashed line, price on a yellow tag"],
+  "Bright burst": ["graphic", "a white sunburst with one wide slanted colour band, the product cut out in the middle, a white card at the bottom"],
+  "Colour wave": ["graphic", "two flat colours divided by an S-shaped wave, a turned headline at the upper right"],
+  "Price cards": ["graphic", "one flat earthy colour, cream price cards, dishes along the bottom"],
+  "One big person": ["photo", "a dark studio, one person at the right, a text column at the left"],
+  "Clear offer": ["graphic", "a white background, one big rounded colour panel, a person at the upper right"],
+  "Big opportunity": ["graphic", "a blue curtain-like gradient, people at the left, text at the right, a white card at the bottom"],
+  "Family brand": ["photo", "a warm home scene melting into a dark colour at the left, the pack in the centre"],
+  "Photo frame": ["photo", "one rounded photo on white, slanted headline at the upper left"],
+};
+
 const LISTS = new Set(["points", "card1", "card2", "areas", "facts"]);
 const COPY_RULES = `HOW GOOD SRI LANKAN ADS SOUND
 - Spoken Sinhala, the way people really talk: a question to the reader ("...කමුද?"), a friendly promise, a small rhyme or a play on words. Warm and confident. Use ඔයා, never ඔබ.
 - Mix in the English words people really use (Weekend, Budget, Special, Order, Delivery, Online). Keep those in English letters when they are the strong word.
+- Something that is in the box is not "free", and a feature is not a promise: say exactly what the fact says.
 - Short. Every line must fit its place. Never a translated sentence, never stiff company or news language, never empty praise such as උසස් තත්ත්වයේ, විශේෂ, නවතම, අත්විඳින්න.
 - Perfect spelling: check න/ණ, ල/ළ, every vowel sign and al-lakuna twice.
 - Say what the fact means for the reader, in normal talk. Never translate a fact word by word from English.
@@ -170,10 +288,21 @@ const PHOTO = {
 const text = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
 const pairs = (list) => (Array.isArray(list) ? list : []).map(([k, v]) => `- ${text(k)}: ${text(v)}`).join("\n");
 
-/** p = the form as "Read the form" gives it. past = what this shop's last posts said. */
+const ANY_LOOK = "Let Lami choose";
+const mix = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+/** One of the keys that the last posts did not use. */
+const fresh = (keys, used) => { const free = keys.filter((k) => !used.includes(k)); return any(free.length ? free : keys); };
+const FITS = { Food: "food", Classes: "person", Beauty: "person", Services: "person", "Travel and study": "person", "Product shop": "thing", Fashion: "thing", "My own brand": "thing" };
+
+/** p = the form as "Read the form" gives it. past = what this shop's last posts said and looked like, newest last. */
 export function recipe(p, past = []) {
   const d = Object.values(DESIGNS).find((x) => x.en === p.style), m = p.more || {};
-  if (!d || !p.sinhala) return { on: false };
+  if ((!d && p.style !== ANY_LOOK) || !p.sinhala) return { on: false };
+  // "Change it" with the owner's own words: the same look again, only the wish is new.
+  const same = m.again ? [...past].reverse().find((x) => text(x.headline) === text(m.again)) : null;
+  if (same?.look?.world && LOOKS[same.look.world]) return director(p, past, same);
+  // A picked design is drawn from its own recipe once. After that it is a taste, not a stencil.
+  if (!d || (past.some((x) => x.way === d.en) && same?.way !== d.en)) return director(p, past);
   const colours = (m.colours || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c));
   const old = past.map((x) => text(x.headline)).filter(Boolean).slice(-8);
   const ask = `You are the best Sinhala advertising copywriter in Colombo. Write the words for one social media poster, and describe its hero photo. A designer has already fixed the layout, so every text must fit its place.
@@ -235,5 +364,144 @@ THE TEXTS. Copy each one letter by letter from inside the quotation marks:
   return {
     on: true, name: d.en, ask, art, fixed, places: PLACES, photos: PHOTO, order: Object.keys(d.roles),
     rule: "This is a detailed, organised information ad. Panels, rounded shapes, small icons, price tags and a neat order strip are wanted here and are not a fault. Judge the order for the eye, the lettering, the hero photo and the finish.",
+  };
+}
+
+const WORN_OUT = "hanging light bulbs in a blurred café, flying green leaves, thin dashed lines, little spark strokes around the headline, a red tag with one English word such as Special, a black tab hanging from the top, a tall colour panel behind the hero, sunbursts, golden dust, a round stone stand";
+
+/** The art director: a new look, idea and scene for every post. */
+function director(p, past, same = null) {
+  const m = p.more || {}, last = past.slice(-8), looks = last.map((x) => x.look || {}), likes = [p.style, ...(m.likes || [])];
+  const fits = FITS[m.kind], group = (x) => (x ? (LOOKS[x.look?.world] || {}).group || (SEEN[x.way] || [])[0] : "");
+  // Four looks: none from the last posts, not the same group as the very last one, one the shop is known to like.
+  const all = Object.keys(LOOKS).filter((k) => !fits || LOOKS[k].fits.includes(fits));
+  const unused = all.filter((k) => !looks.some((l) => l.world === k)), other = unused.filter((k) => LOOKS[k].group !== group(past[past.length - 1]));
+  const pool = mix(other.length >= 4 ? other : unused.length >= 4 ? unused : all), liked = pool.find((k) => LOOKS[k].like.some((x) => likes.includes(x)));
+  const keys = same ? [same.look.world] : [...new Set([liked, ...pool].filter(Boolean))].slice(0, 4);
+  const used = (what) => looks.slice(-3).map((l) => l[what]).filter(Boolean);
+  const set = same ? same.look : { strip: fresh(Object.keys(STRIP), used("strip")), price: fresh(Object.keys(PRICE), used("price")), name: fresh(Object.keys(NAME), used("name")), tone: fresh(Object.keys(TONE), used("tone")) };
+  const ways = mix(Object.keys(WAYS).filter((k) => (k !== "price" || p.price) && !looks.slice(-5).some((l) => l.idea === k))).slice(0, 3);
+  const strip = STRIP[set.strip] || STRIP.line, price = PRICE[set.price] || PRICE.plain, name = NAME[set.name] || NAME.left;
+  const colours = (m.colours || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c)), lead = colours.length && !looks.slice(-2).some((l) => l.brand) && !same;
+  const seen = last.map((x) => `- ${x.look?.scene ? `${(LOOKS[x.look.world] || {}).en || ""}: ${text(x.look.scene)}${x.look.colours ? ` Colours ${[].concat(x.look.colours).join(", ")}.` : ""}` : (SEEN[x.way] || [])[1] || text(x.shot).slice(0, 160)}${x.headline ? ` Headline: "${text(x.headline)}"` : ""}`);
+
+  const ask = `You are the art director and the Sinhala copywriter of the best small advertising agency in Colombo. Other designers save your work to learn from it, and it still sells the same day. Plan one social media post. A picture maker will draw it exactly as you describe, so be precise.
+
+THE BUSINESS
+${p.business}${m.kind ? `. Kind of business: ${text(m.kind)}` : ""}${m.about ? `. ${text(m.about)}` : ""}
+${m.goal ? `What the owner wants from posts: ${text(m.goal)}\n` : ""}${p.buyers || m.buyers ? `Who buys: ${text(p.buyers || m.buyers)}\n` : ""}${pairs(m.details)}
+
+THIS POST
+It is about: ${p.productName}. Image 1 is its real photo.
+True facts: ${p.facts || "none given"}
+${pairs(m.post)}
+${p.mood ? `Feeling: ${p.mood}\n` : ""}${p.rules ? `THE OWNER'S OWN WISHES. They win over everything except the truth. Follow them, but never print them as they are:\n${p.rules}\n` : ""}${p.headline ? `The owner wrote the headline. Use it exactly, letter by letter: "${p.headline}"\n` : ""}
+${same ? `THE OWNER LIKES THIS POST AND WANTS ONE CHANGE
+It looked like this: ${text(same.look.scene)} ${text(same.look.layout)} Colours ${[].concat(same.look.colours || []).join(", ")}. Headline: "${text(same.headline)}".
+Keep the look, the scene, the colours and the headline. Change only what the owner's wishes ask for.
+
+THE LOOK` : `${seen.length ? `THIS SHOP'S LAST POSTS, newest last
+${seen.join("\n")}
+The new post must look as if a different designer made it on a different day: another place, another light, another camera height, another main colour, other props, another kind of headline. It also gives another reason to buy: if the last headlines talk about one fact, leave that fact for the caption. If someone puts it next to these, nothing may look repeated except the product.
+
+` : ""}FOUR LOOKS. Choose the one that makes the strongest post for exactly this product`}
+${keys.map((k) => `- ${k} (${LOOKS[k].en}): ${LOOKS[k].look}`).join("\n")}
+
+HOW TO WORK
+1. Look at image 1 like a photographer. What is the most beautiful or surprising thing about it? What does the buyer dream of, fear or joke about?
+2. Find the idea. ${same ? "It stays the same this time." : `Write one for each of these three ways of thinking, in "ideas", and score it 1 to 10 for "would a stranger stop, smile and understand it in two seconds?". Be harsh: a normal ad is 5. Then take the best one and make it simpler and bolder.
+${ways.map((k) => `   - ${k}: ${WAYS[k]}`).join("\n")}
+   Picture and headline need each other: neither says it alone. This is the level (other products, never use these again):
+   - a pillow: the alarm clock has fallen asleep on it. Headline: who will wake the clock?
+   - a chilli sauce: a fire extinguisher stands beside the plate like a dinner guest. Headline: shall we start?
+   - an umbrella: at the bus stop a wet cat has already taken half of it. Headline: is there room for me too?`} "The product on a table in nice light" is not an idea. Neither are big letters, a nice background or a style of drawing.
+3. Build the scene for that idea inside the chosen look. Name real things, materials, the direction and colour of the light, the height and distance of the camera, what is near and what is far. A place is a real Sri Lankan place. 1 hero, at most 5 other things, each with a reason.
+4. Place everything: where the hero stands and how big it is, where the headline goes and how wide it runs, where the calm areas are. Big against small: the headline or the hero takes at least half of the picture.
+5. Read your plan again. If it could be used for any other product, or if it is the first thing everybody would think of, start again.
+
+TRUTH ABOUT THE PICTURE
+- The hero is what image 1 really shows, and it stays exactly the same. If it shows a person, that same person is the hero and nobody else is added.
+- Nobody writes, prints or pipes letters in the picture, and no prop has a place for writing: the picture maker would invent words there.
+- It works like in real life. Show only the sides that image 1 shows. No other brands, no famous people or buildings, no religious signs, no writing on props.
+- Never use these worn-out things: ${WORN_OUT}.
+- Steam only on food that is served hot. Only ingredients that are really in the product.
+
+TONE OF THIS POST: ${TONE[set.tone] || TONE.rich}. If the chosen look needs something else, the look wins.
+COLOURS: main = the biggest area, dark = its depth and the dark letters, accent = one hot or light opposite colour. They fit the idea and make the product look its best.${colours.length ? (lead ? ` The brand's own colours are ${colours.join(" and ")}. Use one of them as main or accent this time.` : ` The brand's own colours are ${colours.join(" and ")}. This time use them only in one small place, and choose a new main colour.`) : ""}
+
+THE WORDS ON THE PICTURE
+- headline: 2 to 5 Sinhala words, by far the biggest. It opens a question, makes a small joke or says the wish out loud. Not the product name with an adjective. Write it in 1 to 3 lines with \\n between them.
+- top: 2 to 5 words that lead into the headline, or ""
+- under: 2 to 6 words that finish the thought and make clear what is sold, or ""
+- points: only true details the buyer needs, such as days and times, grade, packs with prices, sizes or places, 1 to 5 words each, at most 4. Never repeat what the headline, top or under already says. [] for most posts about one product: fewer words sell better. Days, times and pack prices that are given above must be here.
+The ${p.price ? "price, " : ""}phone number, delivery line, business name and logo are printed by us. Do not put them into your texts.
+
+${COPY_RULES}
+- Days, dates and times are written the Sinhala way, such as "ඉරිදා ප.ව. 1.00 - 4.00".
+- top, headline and under read as one natural sentence or a question with its answer.
+
+Write the headline of every idea, read it aloud in your head like a Sri Lankan friend would say it, and throw away what sounds translated, stiff or bent to fit.
+
+Then write the caption for under the post: 2 to 4 short Sinhala lines. The first line makes people stop. Then what it is, the price if there is one, and how to order with the phone number ${p.phone || "(none given)"}. The same rules. 2 emojis at most. Then 3 to 5 hashtags.
+
+Everything inside "art" is in English. Reply with JSON only:
+{${same ? "" : `"ideas":[{"way":"${ways.join(" or ")}","headline":"","picture":"1 short sentence","score":0}],"way":"the way of the best idea",`}"pick":"${keys.join(" or ")}","photo":"product, person, food or place","texts":{"top":"","headline":"","under":"","points":[]},"art":{"idea":"1 sentence: what makes people stop","scene":"3 or 4 sentences: place, things, materials, light","layout":"3 or 4 sentences: where hero, headline, small texts and calm areas are, and how big","detail":"1 sentence: one small thing people notice second"},"hero":"1 or 2 sentences: how the hero looks, its angle and light","colours":{"main":"#","dark":"#","accent":"#"},"caption":"","hashtags":[""]}`;
+
+  const shape = { "9:16": "\nThe picture is a tall 9:16 phone story. The scene fills the whole height, the hero is at least half of it. Only the words stay out of the top 9% and the bottom 11%. No large empty area at the top.", "1:1": "\nThe picture is a square. Keep everything a little tighter, and leave out props before you make any words small." }[p.ratio] || "";
+  const art = (k) => { const letters = same?.look.letters || fresh(LOOKS[k].letters, used("letters")); return { name: LOOKS[k].en, group: LOOKS[k].group, letters, brand: Boolean(lead), strip: set.strip, price: set.price, name_at: set.name, tone: set.tone, rule: `${LOOKS[k].look} The idea of this post: `, art: `Design one finished social media post. It must look as if the best designer and the best photographer of an agency worked on it for two days: one clear idea, rich real materials, perfect lettering. Never like a template.${shape}
+
+THE LOOK: ${LOOKS[k].en}
+${LOOKS[k].look}
+
+THE IDEA
+«idea»
+
+THE SCENE
+«scene»
+
+THE HERO
+«hero»
+
+WHERE THINGS ARE
+«layout»
+One small detail people notice second: «detail»
+
+COLOURS
+Mostly «main», with «dark» for depth and «accent» only for the key word and one or two small things. The product keeps its own colours.
+
+THE PHOTOS GIVEN
+«photo»${p.logo ? "\nImage 2 is the logo. Place it unchanged, once, where the business name belongs. Give it a calm plain area so it is easy to see." : ""}
+
+LETTERING, as important as the photo
+- Headline: ${LETTERING[letters]}. It looks drawn for this post by hand, not typed. One word is clearly bigger or in another colour.
+- The headline is at least five times bigger than the small texts. The small texts use one clean, medium-weight Sinhala sans. An English word uses a strong modern English sans. Two lettering styles in the whole picture, not more.
+- Every Sinhala letter is perfect: each vowel sign, al-lakuna, rakaransaya and yansaya exactly as written. There is room for the signs above and below each line. The hero may touch the headline, but no letter and no sign is ever covered or cut.
+
+ORDER DETAILS, small, neat and easy to find
+- ${strip}
+- Business name or logo: ${name}.${p.price ? `\n- Price: ${price}. The රු. or Rs. part is smaller than the number.` : ""}
+- At most one icon in the whole picture: a plain telephone receiver next to the number. If the scene needs the place, move these a little, but keep them straight and together.
+
+CRAFT
+- The eye goes: headline or hero first, then the other, then the small texts, then how to order. Everything sits on an invisible grid with equal margins, all text at least 5% from the edges.
+- A photo is a real photo: true materials, real light with one direction, real contact shadows, natural depth, natural skin and hands. Clean edges, no halo, no plastic shine.
+- Few colours, strong contrast behind every word, and a calm place for the eye. Nothing is there only to fill space.
+- The hero appears once. Never a second copy of it or its box.
+- None of these: ${WORN_OUT}.
+- Print ONLY the texts listed below, once each. The words in brackets only say where a text goes, never print them. No other words, letters, numbers, watermarks, QR codes, rating stars, awards, app logos or letter-like marks anywhere, also not in the background or on props. What is printed on the product itself stays.
+
+THE TEXTS. Copy each one letter by letter from inside the quotation marks:
+«texts»` }; };
+  const fixed = [
+    !p.logo && p.business && [p.business, "business name, plain letters, printed only once"],
+    p.price && [p.price, "price"],
+    p.phone && [text(m.order_label) || "ORDER NOW", "order label, small"],
+    p.phone && [p.phone, "phone number"],
+    m.delivery_line && [text(m.delivery_line), "delivery line, small"],
+    m.address_line && [text(m.address_line), "address, small, near the phone number"],
+  ].filter(Boolean);
+  return {
+    on: true, name: p.style, ask, art: "", looks: Object.fromEntries(keys.map((k) => [k, art(k)])), fixed, photos: PHOTO, order: ["top", "headline", "under", "points"],
+    places: { top: "small line that leads into the headline", headline: "HEADLINE, by far the biggest", under: "small line that finishes the headline", points: "detail, small and neat" }, rule: "",
   };
 }

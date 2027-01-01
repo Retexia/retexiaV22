@@ -236,7 +236,7 @@ function DesignStep({ profile, english, next }: { profile: Profile | null; engli
   const t = useT(), { problem, busy, save } = useSave(), kind = profile?.kind ?? "other";
   const [picked, setPicked] = useState<string[]>(profile?.designs ?? []);
   return (
-    <Frame title={t("Which of these feels like you?", "මේවයින් ඔයාට ගැළපෙන්නේ මොකක්ද?")} sub={t("Pick 1 or 2. I'll make your posts like that.", "1ක් හරි 2ක් තෝරන්න. මම ඔයාගේ පෝස්ට් හදන්නේ ඒ විදිහට.")} problem={problem} busy={busy} off={!picked.length} onNext={() => save(() => saveProfile({ designs: picked }), next)}>
+    <Frame title={t("Which of these feels like you?", "මේවයින් ඔයාට ගැළපෙන්නේ මොකක්ද?")} sub={t("Pick 1 or 2. They show me your taste. Every post still gets its own new look.", "1ක් හරි 2ක් තෝරන්න. ඒකෙන් මම ඔයාගේ රසය අඳුනගන්නවා. ඒත් හැම පෝස්ට් එකක්ම හදන්නේ අලුත් පෙනුමකින්.")} problem={problem} busy={busy} off={!picked.length} onNext={() => save(() => saveProfile({ designs: picked }), next)}>
       {english ? <p className="rounded-md bg-warning-soft px-4 py-3 type-body text-ink">{t("These designs are ready for Sinhala posts. English comes next. Until then your English posts use the simple looks.", "මේ ඩිසයින් දැනට සිංහල පෝස්ට් වලට විතරයි. ඊළඟට ඉංග්‍රීසි. එතකන් ඔයාගේ ඉංග්‍රීසි පෝස්ට් සරල පෙනුමෙන් හදනවා.")}</p> : null}
       <DesignPicker kind={kind} value={picked} onChange={setPicked} disabled={busy} />
       <button type="button" className="l-link mx-auto" disabled={busy} onClick={() => { const two = designsFor(kind).slice(0, 2).map((d) => d.value as string); setPicked(two); save(() => saveProfile({ designs: two }), next); }}><Sparkles aria-hidden size={16} className="me-1.5" />{t("Let Lami choose for me", "ලාමිට තෝරන්න දෙන්න")}</button>

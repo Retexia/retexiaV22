@@ -1,6 +1,6 @@
 import "server-only";
 
-import { designOf, lookFor, moreOf, type Answers, type Profile } from "./business";
+import { directed, lookFor, moreOf, type Answers, type Profile } from "./business";
 import { lamiDb, type Shop } from "./db";
 import { SIZES, TALL } from "./options";
 import { sendToN8n } from "./send";
@@ -16,9 +16,9 @@ export async function startJob(userId: string, order: Record<string, unknown>): 
   return { ok: true, post: r.post_id, fresh: r.new === true };
 }
 
-/** For a detailed design: what the shop told Lami, so the writer has real details to work with. */
+/** What the shop told Lami, so the art director has real details to work with. */
 export async function moreFor(shop: Pick<Shop, "id" | "about">, style: string, post: Answers = {}): Promise<{ more?: ReturnType<typeof moreOf> }> {
-  if (!designOf(style)) return {};
+  if (!directed(style, "Sinhala")) return {};
   const { data } = await lamiDb().from("lami_profiles").select("*").eq("shop_id", shop.id).maybeSingle();
   return { more: moreOf(data as Profile | null, shop.about, style, post) };
 }
