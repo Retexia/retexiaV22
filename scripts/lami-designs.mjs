@@ -378,21 +378,40 @@ const FORM = (keys, ways) => {
     hero: t, colours: box({ main: t, dark: t, accent: t }), caption: t, hashtags: list(t),
   });
 };
+/** What a 👎 with a reason means for the next picture: [for the writer, for the picture maker]. */
+const BETTER = {
+  busy: ["Fewer things: the hero and at most 2 other things, and more empty space.", "Keep it calm: the hero and at most 2 other things."],
+  fake: ["Everything looks real or really made by hand: true materials, small natural faults, no plastic shine, no perfect computer surfaces.", "Nothing looks like a computer picture: true materials and small natural faults."],
+  product: ["The product stands the way image 1 shows it, from the same side, large and not covered.", "The product has exactly the shape, parts, colours and label of the photo, seen from the same side."],
+  words: ["Only simple everyday Sinhala words with the spelling everybody knows. No word games that could be read as a mistake.", ""],
+};
+const LIKED = { look: "the whole style", idea: "the idea", colours: "the colours", letters: "the letters", clear: "easy to read", busy: "too many things in it", fake: "it looked fake", product: "the product looked different", words: "the words" };
 /** The art director: a new look, idea and scene for every post. */
 function director(p, past, same = null) {
-  const m = p.more || {}, last = past.slice(-8), looks = last.map((x) => x.look || {}), likes = [p.style, ...(m.likes || [])];
+  const m = p.more || {}, last = past.slice(-8), looks = last.map((x) => x.look || {});
+  // The owner's 👍 and 👎. They move the choice towards their taste; what the last posts looked like still stays away.
+  const taste = m.taste || {}, vote = (what, k) => Number((taste[what] || {})[k]) || 0, likes = [p.style, ...(m.likes || [])].filter((x) => vote("worlds", x) >= 0);
+  const fit = (what, list) => { const ok = list.filter((k) => vote(what, k) >= 0), l = ok.length ? ok : list; return [...l, ...l.filter((k) => vote(what, k) > 0)]; };
   const fits = FITS[m.kind], group = (x) => (x ? (LOOKS[x.look?.world] || {}).group || (SEEN[x.way] || [])[0] : "");
   // Four looks: none from the last posts, not the same group as the very last one, one the shop is known to like.
-  const all = Object.keys(LOOKS).filter((k) => !fits || LOOKS[k].fits.includes(fits));
-  const unused = all.filter((k) => !looks.some((l) => l.world === k)), other = unused.filter((k) => LOOKS[k].group !== group(past[past.length - 1]));
-  const pool = mix(other.length >= 4 ? other : unused.length >= 4 ? unused : all), liked = pool.find((k) => LOOKS[k].like.some((x) => likes.includes(x)));
-  const keys = same ? [same.look.world] : [...new Set([liked, ...pool].filter(Boolean))].slice(0, 4);
+  const every = Object.keys(LOOKS).filter((k) => !fits || LOOKS[k].fits.includes(fits)), good = every.filter((k) => vote("worlds", k) >= 0), all = good.length >= 6 ? good : every;
+  const unused = all.filter((k) => !(vote("worlds", k) > 0 ? looks.slice(-5) : looks).some((l) => l.world === k)), other = unused.filter((k) => LOOKS[k].group !== group(past[past.length - 1]));
+  const weak = (k) => (taste.weak || []).includes(k) && vote("worlds", k) <= 0;
+  const pool = mix(other.length >= 4 ? other : unused.length >= 4 ? unused : all).sort((a, b) => weak(a) - weak(b)), liked = pool.find((k) => LOOKS[k].like.some((x) => likes.includes(x))), loved = pool.find((k) => vote("worlds", k) > 0);
+  const keys = same ? [same.look.world] : [...new Set([loved, liked, ...pool].filter(Boolean))].slice(0, 4);
   const used = (what) => looks.slice(-3).map((l) => l[what]).filter(Boolean);
-  const set = same ? same.look : { strip: fresh(Object.keys(STRIP), used("strip")), price: fresh(Object.keys(PRICE), used("price")), name: fresh(Object.keys(NAME).filter((k) => !p.logo || k !== "side"), used("name")), tone: fresh(Object.keys(TONE), used("tone")) };
-  const ways = mix(Object.keys(WAYS).filter((k) => (k !== "price" || p.price) && !looks.slice(-5).some((l) => l.idea === k))).slice(0, 3);
+  const set = same ? same.look : { strip: fresh(Object.keys(STRIP), used("strip")), price: fresh(Object.keys(PRICE), used("price")), name: fresh(Object.keys(NAME).filter((k) => !p.logo || k !== "side"), used("name")), tone: fresh(fit("tones", Object.keys(TONE)), used("tone")) };
+  const ways = [...new Set(mix(fit("ideas", Object.keys(WAYS).filter((k) => (k !== "price" || p.price) && !looks.slice(-5).some((l) => l.idea === k)))))].slice(0, 3);
   const strip = STRIP[set.strip] || STRIP.line, price = PRICE[set.price] || PRICE.plain, name = NAME[set.name] || NAME.left;
   const colours = (m.colours || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c)), lead = colours.length && !looks.slice(-2).some((l) => l.brand) && !same;
   const seen = last.map((x) => `- ${x.look?.scene ? `${(LOOKS[x.look.world] || {}).en || ""}: ${text(x.look.scene)}${x.look.colours ? ` Colours ${[].concat(x.look.colours).join(", ")}.` : ""}` : (SEEN[x.way] || [])[1] || text(x.shot).slice(0, 160)}${x.headline ? ` Headline: "${text(x.headline)}"` : ""}`);
+  const better = (taste.better || []).filter((k) => BETTER[k]), said = (x) => `- ${(LOOKS[x.world] || {}).en ? `${LOOKS[x.world].en}: ` : ""}${text(x.scene)}${x.headline ? ` Headline: "${text(x.headline)}".` : ""}${(x.why || []).length ? ` Because of: ${x.why.map((k) => LIKED[k]).filter(Boolean).join(", ")}.` : ""}`;
+  const loves = (taste.loved || []).map(said), nots = (taste.not || []).map(said), noColours = (taste.colours || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c));
+  const owner = same ? "" : [
+    loves.length && `The owner loved these:\n${loves.join("\n")}`, nots.length && `The owner did not like these:\n${nots.join("\n")}`,
+    (loves.length || nots.length) && "Learn the taste behind it, such as the mood, the closeness, the amount of things and the kind of joke. Never repeat a place, an idea or a headline from here.",
+  ].filter(Boolean).join("\n");
+  const wishes = [...better.map((k) => BETTER[k][0]), !same && noColours.length ? `Not as main colour, nor anything close to it: ${noColours.join(", ")}.` : ""].filter(Boolean).map((x) => `- ${x}`).join("\n");
 
   const ask = `You are the art director and the Sinhala copywriter of the best small advertising agency in Colombo. Other designers save your work to learn from it, and it still sells the same day. Plan one social media post. A picture maker will draw it exactly as you describe, so be precise.
 
@@ -413,8 +432,8 @@ THE LOOK` : `${seen.length ? `THIS SHOP'S LAST POSTS, newest last
 ${seen.join("\n")}
 The new post must look as if a different designer made it on a different day: another place, another light, another camera height, another main colour, other props, another kind of headline. It also gives another reason to buy: if the last headlines talk about one fact, leave that fact for the caption. If someone puts it next to these, nothing may look repeated except the product.
 
-` : ""}FOUR LOOKS. Choose the one that makes the strongest post for exactly this product`}
-${keys.map((k) => `- ${k} (${LOOKS[k].en}): ${LOOKS[k].look}`).join("\n")}
+` : ""}${owner ? `THE OWNER'S TASTE, from their own votes\n${owner}\n\n` : ""}FOUR LOOKS. Choose the one that makes the strongest post for exactly this product`}
+${keys.map((k) => `- ${k} (${LOOKS[k].en}): ${LOOKS[k].look}`).join("\n")}${wishes ? `\n\nDO BETTER THAN LAST TIME. The owner asked for this\n${wishes}` : ""}
 
 HOW TO WORK
 1. Look at image 1 like a photographer. What is the most beautiful or surprising thing about it? What does the buyer dream of, fear or joke about?
@@ -457,7 +476,7 @@ Everything inside "art" is in English. Reply with JSON only:
 {${same ? "" : `"ideas":[{"way":"${ways.join(" or ")}","headline":"","picture":"1 short sentence","score":0}],"way":"the way of the best idea",`}"pick":"${keys.join(" or ")}","photo":"product, person, food or place","texts":{"top":"","headline":"","under":"","points":[]},"art":{"idea":"1 sentence: what makes people stop","scene":"3 or 4 sentences: place, things, materials, light","layout":"3 or 4 sentences: where hero, headline, small texts and calm areas are, and how big","detail":"1 sentence: one small thing people notice second"},"hero":"1 or 2 sentences: how the hero looks, its angle and light","colours":{"main":"#","dark":"#","accent":"#"},"caption":"","hashtags":[""]}`;
 
   const shape = { "9:16": "\nThe picture is a tall 9:16 phone story. The scene fills the whole height, the hero is at least half of it. Only the words stay out of the top 9% and the bottom 11%. No large empty area at the top.", "1:1": "\nThe picture is a square. Keep everything a little tighter, and leave out props before you make any words small." }[p.ratio] || "";
-  const art = (k) => { const letters = same?.look.letters || fresh(LOOKS[k].letters, used("letters")); return { name: LOOKS[k].en, group: LOOKS[k].group, letters, brand: Boolean(lead), strip: set.strip, price: set.price, name_at: set.name, tone: set.tone, rule: `${LOOKS[k].look} The idea of this post: `, art: `Design one finished social media post. It must look as if the best designer and the best photographer of an agency worked on it for two days: one clear idea, rich real materials, perfect lettering. Never like a template.${shape}
+  const art = (k) => { const letters = same?.look.letters || fresh(fit("letters", LOOKS[k].letters), used("letters")); return { name: LOOKS[k].en, group: LOOKS[k].group, letters, brand: Boolean(lead), strip: set.strip, price: set.price, name_at: set.name, tone: set.tone, rule: `${LOOKS[k].look} The idea of this post: `, art: `Design one finished social media post. It must look as if the best designer and the best photographer of an agency worked on it for two days: one clear idea, rich real materials, perfect lettering. Never like a template.${shape}
 
 THE LOOK: ${LOOKS[k].en}
 ${LOOKS[k].look}
@@ -495,7 +514,7 @@ CRAFT
 - The eye goes: headline or hero first, then the other, then the small texts, then how to order. Everything sits on an invisible grid with equal margins, all text at least 5% from the edges.
 - A photo is a real photo: true materials, real light with one direction, real contact shadows, natural depth, natural skin and hands. Clean edges, no halo, no plastic shine.
 - Few colours, strong contrast behind every word, and a calm place for the eye. Nothing is there only to fill space.
-- The hero appears once. Never a second copy of it or its box.
+- The hero appears once. Never a second copy of it or its box.${better.map((b) => (BETTER[b][1] ? `\n- ${BETTER[b][1]}` : "")).join("")}
 - None of these: ${WORN_OUT}.
 - Print ONLY the texts listed below, once each. The words in brackets only say where a text goes, never print them. No other words, letters, numbers, watermarks, QR codes, rating stars, awards, app logos or letter-like marks anywhere, also not in the background or on props. What is printed on the product itself stays.
 

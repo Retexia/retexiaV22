@@ -12,7 +12,8 @@ import { LANG_COOKIE, pageLang } from "@/lib/lami/lang";
 import { line, long, me, myShop, safely, values, type Done } from "@/lib/lami/act";
 import { brainOf, event } from "@/lib/lami/manager";
 import { ENERGIES, LANGUAGES, MOODS, MOTIONS, LOOKS, MUSIC, SIZES, TALL } from "@/lib/lami/options";
-import { moreFor, startJob } from "@/lib/lami/orders";
+import { moreFor, startJob, tasteFor } from "@/lib/lami/orders";
+import { whyKeys, type Look } from "@/lib/lami/taste";
 import { getLami, profileOf } from "@/lib/lami/session";
 
 /* ------------------------------------------------------------------ the shop --- */
@@ -242,7 +243,7 @@ export async function redoPost(input: unknown): Promise<Done<{ post: string }>> 
     if (art) {
       // The owner's own words change this post and keep its look. Without words it is a completely new look.
       const more = (before.more as Record<string, unknown> | undefined) ?? (await moreFor(shop, style)).more ?? {}, { data: now } = await mine.from("lami_posts").select("headline").eq("id", v.post).maybeSingle();
-      before.more = { ...more, again: v.tell.trim() || v.how !== "redo" ? ((now as { headline: string } | null)?.headline ?? "") : "" };
+      before.more = { ...more, taste: await tasteFor(shop.id), again: v.tell.trim() || v.how !== "redo" ? ((now as { headline: string } | null)?.headline ?? "") : "" };
     }
     return start(userId, { ...before, ...how, change: [v.tell, how.change].filter(Boolean).join(" ").slice(0, 480), kind: "redo", click: v.click, post_id: v.post });
   });
@@ -253,6 +254,34 @@ export async function makeVideo(input: unknown): Promise<Done<{ post: string }>>
     const { userId } = await myShop();
     const v = z.object({ click: z.uuid(), post: z.uuid(), motion: z.enum(values(MOTIONS)), energy: z.enum(values(ENERGIES)), music: z.enum(values(MUSIC)), wish: long(200) }).parse(input);
     return start(userId, { kind: "video", click: v.click, post_id: v.post, motion: v.motion, energy: v.energy, music: v.music, wish: v.wish, length: "5 seconds", quality: "Test (cheap, not sharp)" });
+  });
+}
+
+/* -------------------------------------------------------------------- votes --- */
+
+/** 👍 or 👎 on the picture that is on the page now. It is kept with that picture, so a new try starts without a vote. */
+export async function ratePost(input: unknown): Promise<Done> {
+  return safely(async () => {
+    const { shop, mine } = await myShop();
+    const v = z.object({ post: z.uuid(), v: z.union([z.literal(1), z.literal(-1), z.literal(0)]), why: z.array(z.string().max(20)).max(10).default([]) }).parse(input);
+    const { data } = await mine.from("lami_jobs").select("id, result").eq("post_id", v.post).eq("step", "done").in("kind", ["post", "redo"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const job = data as { id: string; result: Record<string, unknown> } | null;
+    if (!job) return { ok: false, problem: "no_post" };
+    const result = { ...job.result };
+    if (!v.v) delete result.rating;
+    else {
+      result.rating = { v: v.v, why: whyKeys(v.v).filter((k) => v.why.includes(k)), at: new Date().toISOString() };
+      // Pictures made before votes existed: their look is still in Lami's memory.
+      if (!result.look && result.headline) {
+        const { data: old } = await lamiDb().from("lami_memory").select("item").eq("shop_id", shop.id).eq("kind", "picture").order("id", { ascending: false }).limit(10);
+        const found = ((old as { item: { headline?: string; way?: string; look?: Look } }[] | null) ?? []).find((x) => x.item.headline === result.headline)?.item;
+        if (found) result.look = found.look ?? (found.way ? { world: found.way } : null);
+      }
+    }
+    const { error } = await lamiDb().from("lami_jobs").update({ result }).eq("id", job.id).eq("shop_id", shop.id);
+    if (error) throw error;
+    revalidatePath("/lami", "layout");
+    return { ok: true };
   });
 }
 

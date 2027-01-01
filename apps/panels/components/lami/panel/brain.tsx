@@ -10,11 +10,12 @@ import { TOPIC } from "@/lib/lami/words";
 import { Face } from "../face";
 import { useLang, useT } from "../lang";
 import { Field, Modes, useAct } from "./bits";
+import { TasteCard, type Learned } from "./taste-card";
 
 type Faq = { id: string; question: string; answer: string };
 const KEYS = ["tone", "reply_length", "emojis", "address", "delivery", "payment", "returns", "hours", "extra", "never_say", "human_words", "take_orders", "posts_a_day", "stories_a_day", "post_times", "story_times", "mix"] as const;
 
-export function BrainView({ brain, faqs, left, missed, facts }: { brain: Brain; faqs: Faq[]; left: number; missed: { id: string; last_text: string }[]; facts: { products: number; withFacts: number; about: boolean } }) {
+export function BrainView({ brain, faqs, left, missed, facts, taste }: { taste: Learned; brain: Brain; faqs: Faq[]; left: number; missed: { id: string; last_text: string }[]; facts: { products: number; withFacts: number; about: boolean } }) {
   const t = useT(), i = useLang() === "si" ? 1 : 0;
   const { act, busy } = useAct();
   const [v, setV] = useState(brain), [saved, setSaved] = useState(brain), [human, setHuman] = useState(brain.human_words.join(", ")), [faq, setFaq] = useState<{ id?: string; question: string; answer: string } | null>(null);
@@ -41,6 +42,7 @@ export function BrainView({ brain, faqs, left, missed, facts }: { brain: Brain; 
           <p className="type-small text-ink-muted">{t(`${left} answers left this month.`, `මේ මාසේ උත්තර ${left}ක් ඉතුරුයි.`)}</p>
         </div>
       </Card>
+      <TasteCard taste={taste} />
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="grid gap-6">

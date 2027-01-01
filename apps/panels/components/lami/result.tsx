@@ -11,10 +11,12 @@ import { shortDay, weekday } from "@/lib/lami/words";
 import { Face } from "./face";
 import { useLang, useT, useText } from "./lang";
 import { Field, Modes } from "./panel/bits";
+import { Rate } from "./rate";
+import type { Vote } from "@/lib/lami/taste";
 
 type P = {
   id: string; status: string; product: string; productId: string | null; ratio: number; tall: boolean; version: string; has: boolean; caption: string; headline: string; sure: boolean; words: string[]; why: string[];
-  video: string | null; videoSure: boolean; day: string | null; cost: number;
+  video: string | null; videoSure: boolean; day: string | null; cost: number; vote: Vote | null;
 };
 /** What Lami's check saw, in the owner's words. The codes come from the picture workflow. */
 const WHY: Record<string, [string, string]> = {
@@ -65,6 +67,7 @@ export function Result({ post, failed, redos, more, children }: { post: P; faile
             <img src={`/media/post/${post.id}?w=1400&v=${post.version}`} alt={post.headline || post.product} className="size-full object-cover" />
           )}
         </div>
+        <Rate post={post.id} vote={post.vote} again={approved || redos === 0 ? undefined : () => { setHow("redo"); setTell(""); setAgain(true); }} />
       </div>
       <div className="grid gap-5">
         <header className="flex items-start gap-3"><Face size={48} mood="happy" /><div className="min-w-0"><h1 className="type-h2 text-ink">{approved ? tx.result.approvedSay : tx.result.say}</h1><p className="mt-0.5 type-body text-ink-muted">{approved ? fill(tx.result.approved, { d: dayText }) : post.sure ? tx.result.saySure : post.product}</p></div></header>

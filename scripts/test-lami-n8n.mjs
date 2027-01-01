@@ -247,6 +247,7 @@ for (const [what, fault, why] of [["a word the check can't read", { text_seen: w
       ok("new look: the picture order has the idea, scene, layout and detail, and nothing is open", ["IDEA1", "SCENE1", "LAYOUT1", "DETAIL1", "#58c9b5", "ඒ කොනද?"].every((t) => p.includes(t)) && !/[«»]|undefined|\[object/.test(p), p.slice(0, 600));
       ok("new look: one picture, one check, about 10 rupees", x.tries === 1 && r.sent.filter((s) => s.name === "kie: start").length === 1 && x.credits === 4.5 && x.cost_lkr < 10, JSON.stringify(x));
       ok("new look: Lami remembers the look, the idea and the colours", x.memory.way === key && x.memory.look.world === key && x.memory.look.idea === "two_sides" && x.memory.look.scene === "SCENE1" && x.memory.look.colours.includes("#58c9b5"), JSON.stringify(x.memory));
+      ok("votes: the look comes back with the picture, so a vote knows what it is about", x.look.world === key && x.look.idea === "two_sides", JSON.stringify(x.look));
     }
     if (n === 2) ok("new look: the next order names the last post to stay away from", r.sent.find((s) => s.name === WORDS).body.input[0].content[0].text.includes("SCENE1"));
     used.push(key); memory = [...memory, x.memory];
@@ -261,6 +262,22 @@ for (const [what, fault, why] of [["a word the check can't read", { text_seen: w
   const inside = (v) => (Array.isArray(v) ? (typeof v[0] === "object" ? parts(v[0]) : []) : v && typeof v === "object" ? parts(v) : []), parts = (o) => Object.entries(o).flatMap(([k, v]) => [k, ...inside(v)]).sort();
   const formed = (f) => Object.entries(f.properties).flatMap(([k, v]) => [k, ...(v.properties ? formed(v) : v.items?.properties ? formed(v.items) : [])]).sort();
   ok("new look: the fixed form has every part the question asks for", [ask(ANY, memory), change].every((d) => parts(JSON.parse(d.ask.slice(d.ask.lastIndexOf("\n{") + 1))).join() === formed(d.form).join()), formed(change.form).join());
+  {
+    const V = (x) => ({ worlds: {}, letters: {}, tones: {}, ideas: {}, colours: [], better: [], loved: [], not: [], weak: [], ...x }), many = (past, taste) => Array.from({ length: 60 }, () => ask(ANY, past, { taste: V(taste) }));
+    const before = { way: "x", headline: "x", look: { world: "paper" } };
+    ok("votes: a loved look is offered again and again, next to new ones", many([], { worlds: { morning: 2 } }).every((d) => d.looks.morning && Object.keys(d.looks).length === 4));
+    ok("votes: but never right after a post that had it", many([{ ...before, look: { world: "morning" } }], { worlds: { morning: 2 } }).every((d) => !d.looks.morning));
+    ok("votes: a look they don't like is not offered", many([], { worlds: { morning: -1, tiles: -2 } }).every((d) => !d.looks.morning && !d.looks.tiles));
+    ok("votes: when they dislike nearly everything, there are still four looks", many([], { worlds: Object.fromEntries(Object.keys(LOOKS).slice(1).map((k) => [k, -1])) }).every((d) => Object.keys(d.looks).length === 4));
+    ok("votes: letters and feeling follow them too", many([], { letters: { round: -1 }, tones: { dark: -1 }, ideas: { secret: -1 } }).every((d) => !/- secret:/.test(d.ask) && Object.values(d.looks).every((l) => l.letters !== "round" && l.tone !== "dark")));
+    ok("votes: still many different looks", new Set(many([], { worlds: { morning: 2 } }).flatMap((d) => Object.keys(d.looks))).size >= 9);
+    const d = ask(ANY, [], { taste: V({ better: ["busy", "product"], colours: ["#ff0000"], loved: [{ world: "paper", scene: "LOVEDSCENE", headline: "HH", why: ["colours"] }], not: [{ world: "tiles", scene: "BADSCENE", headline: "", why: ["busy"] }] }) });
+    ok("votes: the art director reads them in plain words", ["THE OWNER'S TASTE", "LOVEDSCENE", "BADSCENE", "the colours", "too many things in it", "#ff0000", "Fewer things"].every((x) => d.ask.includes(x)) && !/undefined|\[object/.test(d.ask), d.ask.slice(900, 2600));
+    ok("votes: the picture maker is told what to do better", Object.values(d.looks).every((l) => /at most 2 other things/.test(l.art) && /exactly the shape/.test(l.art)));
+    ok("votes: a shop without votes gets the same question as before", !/OWNER'S TASTE|DO BETTER/.test(ask(ANY, []).ask) && !/OWNER'S TASTE|DO BETTER/.test(ask(ANY, [], { taste: null }).ask));
+    const again = ask(ANY, memory, { again: memory[5].headline, taste: V({ worlds: { [memory[5].look.world]: -2 }, better: ["busy"] }) });
+    ok("votes: a small change keeps its look, and still does it better", Object.keys(again.looks).join() === memory[5].look.world && /Fewer things/.test(again.ask) && !/OWNER'S TASTE/.test(again.ask));
+  }
   ok("new look: every look is complete", Object.values(LOOKS).every((l) => l.en && l.group && l.fits.length && l.letters && l.look) && Object.keys(LOOKS).length === 20);
 }
 // Muse draws first. When it can't, Nano Banana 3 draws the same order, once.

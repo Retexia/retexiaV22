@@ -339,7 +339,8 @@ const problem = ok ? null : page.ok === true ? 'not_saved' : note || 'Something 
     jsCode: common + (kind === "post"
       ? `const plan = one('Plan the poster') || {}, judge = one('Judge the picture'), best = judge ? judge.best : {};
 return [{ json: { ok, path, problem, good: page.good === true, score: best.score, stop: best.stop, tries: page.tries || 0, credits, openai_usd, cost_lkr, words_by: (one('Words: answer') || {}).ok ? 'openai' : 'kie', headline: plan.headline || '', caption: page.caption || '',
-  wrong: best.wrong || [], why: best.why || [], notes: judge ? judge.problems : [], ideas: (plan.ideas || []).map(x => x.headline), memory: plan.way || plan.headline ? { way: plan.way, shot: plan.shot, headline: plan.headline, ...(plan.look ? { look: plan.look } : {}) } : null } }];`
+  wrong: best.wrong || [], why: best.why || [], notes: judge ? judge.problems : [], ideas: (plan.ideas || []).map(x => x.headline), memory: plan.way || plan.headline ? { way: plan.way, shot: plan.shot, headline: plan.headline, ...(plan.look ? { look: plan.look } : {}) } : null,
+  look: plan.look || (plan.way ? { world: plan.way } : null) } }];`
       : `const first = one('Plan the first picture') || {};
 return [{ json: { ok, path, problem, good: page.good === true, score: page.score, stop: page.stop, tries: 1, credits, cost_lkr, caption: first.caption || '',
   notes: note.split('\\n').slice(1).filter(Boolean), move: page.move, memory: page.move ? { move: page.move } : null } }];`),

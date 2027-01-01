@@ -84,5 +84,25 @@ ok(quick("do you have a shop to visit?").reply.startsWith("We are online only"),
 ok(quick("can I pay with crypto coins") === null, "something unknown: no guess");
 const night = new Date("2027-01-01T18:00:00Z"); // 23:30 in Sri Lanka
 ok(!G.openNow({ always: false, from: "09:00", to: "20:00" }, night) && G.openNow({ always: false, from: "20:00", to: "02:00" }, night), "shop hours use Sri Lanka time, also over midnight");
+console.log("👍 and 👎");
+{
+  const T = await import(`${dir}../taste.ts`), look = { world: "paper", scene: "A paper kitchen", colours: ["#ff0000", "#220000", "#ffffff"], letters: "round", tone: "vivid", idea: "secret" };
+  const row = (v, why = [], x = {}) => ({ rating: { v, why }, look: { ...look, ...x }, headline: "H" });
+  ok(T.voteOf({ v: 5 }) === null && T.voteOf(null) === null && T.voteOf({ v: -1, why: ["busy", "clear", "<b>"] }).why.join() === "busy", "only real votes with known reasons count");
+  ok(T.tasteOf([]) === null, "no votes: nothing changes");
+  ok(T.tasteOf([row(1)]).worlds.paper === 1 && T.tasteOf([row(-1)]).worlds.paper === -1, "a vote without a reason is about the whole style");
+  const c = T.tasteOf([row(-1, ["colours"])]);
+  ok(c.worlds.paper === undefined && c.colours.join() === "#ff0000", "'the colours' never blames the style");
+  const d = T.tasteOf([row(-1, ["letters", "idea", "busy"]), row(1, ["letters"], { letters: "slant" })]);
+  ok(d.letters.round === -1 && d.letters.slant === 1 && d.ideas.secret === -1 && d.better.join() === "busy", "letters, idea and 'too much' are learned one by one");
+  ok(!T.tasteOf([...Array.from({ length: 12 }, () => row(1)), row(-1, ["busy"])]).better.length, "an old mistake is forgotten after 12 new votes");
+  const many = T.tasteOf(Array.from({ length: 40 }, () => row(-1)));
+  ok(many.not.length === 3 && JSON.stringify(many).length < 1500, "40 votes still make a short note, so a post costs the same");
+  ok(T.tasteOf([{ rating: { v: 1, why: [] }, look: null, headline: "" }]).loved.length === 0, "a very old picture without a note is no problem");
+  const crowd = (n, shops, v) => Array.from({ length: n }, (_, i) => ({ shop_id: `s${i % shops}`, rating: { v, why: [] }, look }));
+  ok(T.weakLooks(crowd(30, 2, -1)).length === 0 && T.weakLooks(crowd(9, 9, -1)).length === 0 && T.weakLooks(crowd(12, 3, -1)).join() === "paper" && T.weakLooks([...crowd(6, 3, -1), ...crowd(6, 3, 1)]).length === 0, "other shops count only together: 10 votes from 3 shops");
+  ok(!JSON.stringify(T.tasteOf([], ["paper"])).includes("s1"), "no other shop's name or picture is ever in it");
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

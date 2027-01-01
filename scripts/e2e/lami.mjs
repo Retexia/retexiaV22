@@ -86,7 +86,7 @@ const hook = createServer(async (req, res) => {
   const bytes = video ? FILM : await sharp(OURS).resize(ratio[0], ratio[1], { fit: "cover", position: "top" }).jpeg().toBuffer();
   const up = await root.storage.from("lami-files").upload(path, bytes, { contentType: video ? "video/mp4" : "image/jpeg" });
   if (up.error) console.log("upload:", up.error.message);
-  await root.rpc("lami_finish", { p_job: job, p_result: { ok: true, path, good: how !== "unsure", wrong: how === "unsure" ? ["පටිගත", "ශ්‍රී"] : [], why: how === "unsure" ? ["words", "invented"] : [], headline: "ඔයා කියන එකම කියවනවා!", caption: LONG_CAPTION, tries: 1, credits: 6, cost_lkr: 10, notes: [], memory: { headline: "x" } } });
+  await root.rpc("lami_finish", { p_job: job, p_result: { ok: true, path, good: how !== "unsure", wrong: how === "unsure" ? ["පටිගත", "ශ්‍රී"] : [], why: how === "unsure" ? ["words", "invented"] : [], headline: "ඔයා කියන එකම කියවනවා!", caption: LONG_CAPTION, tries: 1, credits: 6, cost_lkr: 10, notes: [], memory: { headline: "x" }, ...(video ? {} : { look: { world: "paper", scene: "A kitchen made of paper", colours: ["#d62828", "#220000", "#ffffff"], letters: "round", tone: "vivid", idea: "secret" } }) } });
 });
 await new Promise((r) => hook.listen(N8N, "127.0.0.1", r));
 
@@ -465,8 +465,20 @@ const dinaStory = async () => {
   check("the order asks for a new look, with the shop's taste and real details", j.style === "Let Lami choose" && m.likes.join() === "Food night,Price cards" && m.kind === "Food" && m.order_label === "ORDER NOW" && m.delivery_line === "HOME DELIVERY RS. 300" && JSON.stringify(m.post) === JSON.stringify([["Special now", "සති අන්තයේ විතරයි"]]) && m.details.some(([k, x]) => k === "Packs and prices" && x.includes("; ")) && m.colours.length === 2, JSON.stringify(m));
   const more = p.getByRole("region", { name: "තව ඩිසයින් එකක්" }).getByRole("link");
   check("a finished post offers the same product in 3 other designs", (await more.count()) === 3); await look(p, "phone-89-si-result"); await go(d, p.url().replace(/^https?:\/\/[^/]+/, "")); await look(d, "desk-89-si-result");
+  // 👍 and 👎: kept at once, can be taken back, and the next order knows them.
+  const vote = async () => (await sql("select j.result->'rating' r from public.lami_jobs j join public.lami_shops s on s.id = j.shop_id where s.owner_id = $1 and j.kind <> 'video' and j.step = 'done' order by j.created_at desc limit 1", [dina.id]))[0]?.r;
+  const box = p.getByRole("region", { name: "ඔයාගේ අදහස" }), thumb = (n) => box.getByRole("button", { name: n });
+  await thumb("ආසයි").click(); await until("a like is kept", async () => (await vote())?.v === 1); await look(p, "phone-90-si-liked");
+  await thumb("ආසයි").click(); await until("a second tap takes it back", async () => !(await vote())); check("a like can be taken back", !(await thumb("අදහස").count()));
+  await thumb("ආස නෑ").click(); await thumb("දේවල් වැඩියි").click(); await thumb("පාට").click(); await thumb("අකුරු").click(); await thumb("අකුරු").click();
+  await until("fast taps", async () => (await vote())?.why?.join() === "colours,busy"); check("a dislike with reasons is kept, also when people tap fast", (await vote()).v === -1, JSON.stringify(await vote()));
+  check("the buttons are big enough for a thumb", (await box.getByRole("button").evaluateAll((l) => l.map((x) => x.getBoundingClientRect().height))).every((h) => h >= 32) && (await thumb("ආසයි").boundingBox()).height >= 44); await look(p, "phone-91-si-disliked");
+  await p.reload(); check("the vote is still there tomorrow", (await thumb("ආස නෑ").getAttribute("aria-pressed")) === "true" && (await thumb("පාට").getAttribute("aria-pressed")) === "true"); await go(d, p.url().replace(/^https?:\/\/[^/]+/, "")); await look(d, "desk-91-si-disliked");
+  const post = p.url(); await go(p, "/brain"); check("Lami's brain shows what he learned", await p.getByText("පින්තූරේ දේවල් අඩුවෙන්").isVisible() && await p.getByText("මේ පාට ලොකුවට දාන්නේ නෑ").isVisible()); await look(p, "phone-92-si-taste"); await go(d, "/brain"); await look(d, "desk-92-si-taste");
+  await go(p, "/posts"); check("All posts shows the vote", (await p.getByLabel("ආස නෑ").count()) === 1); await look(p, "phone-93-si-posts"); await p.goto(post);
   check("this post's answer is remembered", (await profile()).answers.special === "සති අන්තයේ විතරයි");
   await press(p, "අලුතෙන් හදන්න"); await win(p).getByRole("radio").nth(1).click(); await win(p).getByRole("button", { name: "ආයෙත් හදන්න" }).click(); await until("redo", async () => (await job()).kind === "redo"); j = await job();
+  check("the next order knows the votes", j.r.more?.taste?.better?.join() === "busy" && j.r.more.taste.colours.join() === "#d62828" && !j.r.more.taste.worlds.paper, JSON.stringify(j.r.more?.taste));
   check("a simpler try keeps this post's look and the details", j.r.style === "Let Lami choose" && j.r.more?.kind === "Food" && Boolean(j.r.more.again) && Boolean(j.r.change), JSON.stringify(j)); await ready(p);
   await press(p, "අලුතෙන් හදන්න"); await win(p).getByRole("radio").nth(0).click(); await win(p).getByRole("button", { name: "ආයෙත් හදන්න" }).click(); await until("new idea", async () => (await sql("select count(*)::int n from public.lami_jobs j join public.lami_shops s on s.id = j.shop_id where s.owner_id = $1 and j.kind = 'redo'", [dina.id]))[0].n === 2); j = await job();
   check("a new idea without words is a completely new look", j.r.style === "Let Lami choose" && j.r.more?.again === "", JSON.stringify(j.r.more)); await ready(p);
@@ -475,6 +487,7 @@ const dinaStory = async () => {
   await sql("insert into public.lami_products (shop_id, name, price, photo_path) select id, 'Kottu', '800', (select photo_path from public.lami_products x where x.shop_id = s.id limit 1) from public.lami_shops s where owner_id = $1", [dina.id]);
   await go(p, "/settings"); check("Settings shows the picked designs", await p.getByText("මිල කාඩ්").isVisible()); await look(p, "phone-88-si-settings");
   await go(p, "/welcome?step=7"); await p.locator(`input[value="Price cards"]`).dispatchEvent("click"); await press(p, "ඊළඟට"); await step(p, 8); await press(p, "සේව් කරන්න"); await p.waitForURL(/\/settings/); check("a finished shop can change its designs later", (await profile()).designs.join() === "Food night");
+  const { data: tried } = await dina.client.from("lami_jobs").update({ result: {} }).select(); check("votes can be changed only through the site", !tried?.length);
   const { data } = await dina.client.from("lami_profiles").update({ goal: "brand" }).select(); check("answers can be changed only through the site", !data?.length && (await profile()).goal === "orders");
 };
 

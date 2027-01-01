@@ -131,7 +131,8 @@ function unquote(v) {
 /** One PostgREST condition "col=op.value" → SQL. */
 function condition(alias, column, raw, values) {
   const [colPath, cast] = column.split("::");
-  const col = `${alias}.${ident(colPath)}${cast ? `::${ident(cast).replace(/"/g, "")}` : ""}`;
+  const [, json, arrow, key] = colPath.match(/^(\w+)(->>?)(\w+)$/) ?? []; // one step into a json column, like PostgREST
+  const col = `${alias}.${json ? `${ident(json)}${arrow}'${key}'` : ident(colPath)}${cast ? `::${ident(cast).replace(/"/g, "")}` : ""}`;
   let rest = raw;
   let not = false;
   if (rest.startsWith("not.")) {
