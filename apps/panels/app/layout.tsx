@@ -3,14 +3,16 @@ import "./globals.css";
 import { createServerClient } from "@retexia/supabase/server";
 import { ThemeStyle } from "@retexia/ui/theme-style";
 import type { Metadata, Viewport } from "next";
-import { DM_Mono, DM_Sans, Noto_Sans_Sinhala, Outfit } from "next/font/google";
+import { DM_Mono, Noto_Sans_Sinhala, Outfit } from "next/font/google";
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { CompanyFooter } from "@/components/company-footer";
 import { Providers } from "@/components/providers";
 import { SupportBanner } from "@/components/support-banner";
 
 const outfit = Outfit({ subsets: ["latin"], weight: ["300", "400", "500"], variable: "--font-outfit", display: "swap" });
-const dmSans = DM_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-dm-sans", display: "swap" });
+// Our own file, so a build never waits for Google (app/fonts/README.md).
+const dmSans = localFont({ src: "./fonts/dm-sans-latin.woff2", weight: "400 600", variable: "--font-dm-sans", display: "swap" });
 const dmMono = DM_Mono({ subsets: ["latin"], weight: ["400"], variable: "--font-dm-mono", display: "swap" });
 const sinhala = Noto_Sans_Sinhala({ subsets: ["sinhala"], weight: ["400", "500"], variable: "--font-sinhala", display: "swap", preload: false });
 
