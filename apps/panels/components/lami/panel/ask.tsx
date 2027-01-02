@@ -79,7 +79,7 @@ export function AskLami({ shop, talk, products, next }: { shop: string; talk: Ta
         {mine ? <><p className="l-msg out">{mine}</p><div className="flex items-end gap-2.5"><Face size={32} mood="think" /><p className="l-msg in"><span className="l-dots" aria-label={t("Lami is thinking", "ලාමි හිතනවා")}><i /><i /><i /></span></p></div></> : null}
         <div ref={end} />
       </div>
-      <form className="sticky bottom-[calc(68px+env(safe-area-inset-bottom))] flex items-end gap-2 rounded-lg border border-line-strong bg-surface-raised p-2 shadow-soft lg:bottom-4" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
+      <form className="l-bar sticky bottom-[calc(82px+env(safe-area-inset-bottom))] flex items-end gap-2 p-2 lg:bottom-4" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
         <textarea
           value={text} rows={1} maxLength={1500} onChange={(e) => setText(e.target.value)} aria-label={t("Write to Lami", "ලාමිට ලියන්න")} placeholder={t("Ask or tell him anything…", "ඕන දෙයක් අහන්න, කියන්න…")}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }}

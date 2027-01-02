@@ -74,7 +74,7 @@ export default async function Home() {
       <section className="l-hero grid gap-6 p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
         <div className="grid gap-5">
           <div className="flex items-start gap-4">
-            <span className="grid size-16 shrink-0 place-items-center rounded-full bg-white sm:size-20"><Face size={48} mood={working.length ? "draw" : needs ? "hi" : "happy"} /></span>
+            <span className="l-orb size-16 sm:size-20"><Face size={48} mood={working.length ? "draw" : needs ? "hi" : "happy"} /></span>
             <div className="min-w-0">
               <h1 className="text-[26px] leading-tight sm:text-[34px]">{t(`Hi ${shop.name}!`, `හායි ${shop.name}!`)}</h1>
               <p className="mt-1.5 max-w-[46ch] text-[16px] leading-relaxed sm:text-[18px]">{status}</p>
@@ -84,11 +84,11 @@ export default async function Home() {
             <AskBox quick={[t("Plan my week", "මගේ සතිය සැලසුම් කරන්න"), t("What should I post today?", "අද මොනවද පෝස්ට් කරන්නේ?"), ...(next ? [t(`Make an idea for ${next.en}`, `${next.si} එකට අදහසක් දෙන්න`)] : []), t("How did we do this month?", "මේ මාසේ කොහොමද?")]} />
           </div>
         </div>
-        <dl className="grid grid-cols-3 gap-x-6 gap-y-1 border-t border-white/25 pt-4 lg:grid-cols-1 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
+        <dl className="grid grid-cols-3 gap-2.5 lg:w-[230px] lg:grid-cols-1">
           {([[n.by_lami + n.comments_answered, t("answers by Lami", "ලාමි දුන්න උත්තර")], [n.orders, t("orders", "ඕඩර්ස්")], [n.posts + n.videos, t("posts and videos", "පෝස්ට් සහ වීඩියෝ")]] as const).map(([value, label]) => (
-            <div key={label} className="flex flex-col-reverse justify-end lg:flex-row-reverse lg:items-baseline lg:justify-end lg:gap-2"><dt className="text-[13px] leading-snug text-white/90">{label}</dt><dd className="font-display text-[28px] leading-tight tabular-nums">{value}</dd></div>
+            <div key={label} className="l-stat flex flex-col-reverse justify-end lg:flex-row-reverse lg:items-baseline lg:justify-end lg:gap-2.5"><dt className="text-[13px] leading-snug text-white/90">{label}</dt><dd className="font-display text-[28px] leading-tight tabular-nums">{value}</dd></div>
           ))}
-          <div className="col-span-3 text-[12px] text-white/80 lg:col-span-1">{t("last 30 days", "පහුගිය දවස් 30")}</div>
+          <div className="l-since col-span-3 w-fit rounded-full px-3 py-1 text-[12px] text-white lg:col-span-1">{t("last 30 days", "පහුගිය දවස් 30")}</div>
         </dl>
       </section>
 

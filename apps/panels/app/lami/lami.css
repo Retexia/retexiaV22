@@ -1,4 +1,4 @@
-/* Lami wears Retexia's own colours (light and dark), like Retexia Post. */
+/* Lami's own pieces. The sky, the glass and the light around a box you write in are in dream.css. */
 .lami {
   --l-blue: var(--rx-brand);
   --l-blue-deep: color-mix(in oklab, var(--rx-brand) 86%, black);
@@ -13,7 +13,6 @@
   --l-green: var(--rx-success);
   --l-head: var(--font-lami), var(--font-lami-si), system-ui, sans-serif;
   --l-body: var(--font-dm-sans), var(--font-sinhala), system-ui, sans-serif;
-  background: var(--rx-surface);
   color: var(--l-ink);
   font-family: var(--l-body);
   min-height: 100dvh;
@@ -22,8 +21,6 @@
 .lami :where(h1, h2, h3, legend) { font-family: var(--l-head); letter-spacing: -0.01em; text-wrap: balance; }
 .lami[lang="si"] :where(p, li, dd, dt, label, small) { line-height: 1.65; }
 .lami[lang="si"] :where(h1, h2, h3, legend) { letter-spacing: 0; }
-.lami :where(button, a, input, textarea, select, label):focus-visible,
-.lami label:has(input:focus-visible) { outline: 3px solid var(--l-blue); outline-offset: 3px; }
 /* A long row inside a card scrolls by itself; it must never make the page wider than the phone. */
 .lami :where(fieldset, section, form, .grid > *) { min-width: 0; }
 .lami input[type="radio"].l-hide, .lami input[type="checkbox"].l-hide, .lami input[type="file"].l-hide { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
@@ -31,7 +28,7 @@
 /* ------------------------------------------------------------- the talk --- */
 .l-talk { display: flex; align-items: flex-end; gap: 10px; }
 .l-bubble {
-  background: var(--l-white); border: 1px solid var(--l-line); border-radius: 18px 18px 18px 4px; padding: 14px 18px; max-width: min(620px, 100%); min-width: 0; overflow-wrap: anywhere;
+  background: var(--l-white); border: 1px solid var(--l-line); border-radius: 24px 24px 24px 6px; padding: 16px 20px; box-shadow: var(--rx-shadow-sm); max-width: min(620px, 100%); min-width: 0; overflow-wrap: anywhere;
   animation: l-in 380ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; transform-origin: 0 100%;
 }
 .l-bubble h1 { font-size: clamp(20px, 4.6vw, 26px); line-height: 1.2; font-weight: 600; }
@@ -45,9 +42,8 @@
   display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; padding: 11px 24px; border-radius: 999px;
   background: var(--l-blue); color: var(--l-on); font-weight: 600; font-size: 16px; line-height: 1.25; text-align: center; transition: background 160ms, transform 160ms;
 }
-.l-main:hover { background: var(--l-blue-deep); }
-.l-main:active { transform: scale(0.98); }
-.l-main:disabled, .l-soft:disabled { opacity: 0.55; cursor: default; transform: none; }
+.l-main:disabled { cursor: default; }
+.l-soft:disabled { opacity: 0.55; cursor: default; transform: none; }
 .l-soft {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 1px solid var(--l-line); background: var(--l-white); color: var(--l-ink);
   font-weight: 500; font-size: 15px; line-height: 1.25; text-align: center; transition: background 160ms;
@@ -59,16 +55,15 @@
 .l-link:hover { text-decoration: underline; }
 
 /* -------------------------------------------------------------- blocks --- */
-.l-card { background: var(--l-white); border: 1px solid var(--l-line); border-radius: 16px; padding: 20px; box-shadow: var(--rx-shadow-sm, 0 1px 2px #0000000d); }
+.l-card { background: var(--l-white); border: 1px solid var(--l-line); border-radius: 24px; padding: 20px; box-shadow: var(--rx-shadow-sm); }
 @media (width >= 48rem) { .l-card { padding: 24px; } }
 .l-h2 { font-size: 18px; line-height: 1.3; font-weight: 600; }
 .l-field { display: block; }
 .l-field > span:first-child { display: block; font-weight: 600; margin-bottom: 6px; }
 .l-field small, .l-note { color: var(--l-soft); font-size: 14px; line-height: 1.5; }
 .lami[lang="si"] .l-field small, .lami[lang="si"] .l-note { line-height: 1.65; }
-.l-input { width: 100%; min-height: 46px; padding: 10px 14px; border-radius: 12px; background: var(--l-mist); color: var(--l-ink); border: 1px solid var(--l-line); font-size: 16px; }
+.l-input { width: 100%; min-height: 46px; padding: 10px 14px; color: var(--l-ink); font-size: 16px; }
 .l-input::placeholder { color: var(--l-soft); }
-.l-input:focus { border-color: var(--l-blue); background: var(--l-white); outline: none; }
 textarea.l-input { min-height: 108px; resize: vertical; }
 .l-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .l-chip { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 7px 16px; border-radius: 999px; border: 1px solid var(--l-line); background: var(--l-white); font-weight: 500; font-size: 15px; cursor: pointer; transition: background 140ms, color 140ms; }
@@ -80,9 +75,10 @@ textarea.l-input { min-height: 108px; resize: vertical; }
 /* ------------------------------------------------------------ pictures --- */
 .l-pic { display: block; position: relative; overflow: hidden; border-radius: 14px; background: var(--l-mist); }
 .l-pic img, .l-pic video { display: block; width: 100%; height: 100%; object-fit: cover; }
-.l-pick { position: relative; display: block; cursor: pointer; border-radius: 16px; border: 1px solid var(--l-line); background: var(--l-white); padding: 7px 7px 11px; transition: box-shadow 160ms; }
-.l-pick:has(input:checked) { box-shadow: 0 0 0 3px var(--l-blue); }
-.l-pick .l-tick { position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; border-radius: 99px; background: var(--l-blue); color: #fff; display: grid; place-items: center; opacity: 0; transform: scale(0.5); transition: 180ms cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+.l-pick { position: relative; display: block; cursor: pointer; border-radius: 22px; border: 1px solid var(--l-line); background: var(--l-white); padding: 7px 7px 11px; box-shadow: var(--rx-shadow-sm); transition: box-shadow 200ms, transform 200ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+@media (hover: hover) { .l-pick:hover { transform: translateY(-3px); box-shadow: var(--rx-shadow-lg); } }
+.l-pick:has(input:checked) { border-color: transparent; box-shadow: 0 0 0 2.5px var(--l-blue), 0 20px 44px -18px rgb(86 74 226 / 0.6); }
+.l-pick .l-tick { position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; border-radius: 99px; background: var(--l-blue); color: var(--l-on); display: grid; place-items: center; opacity: 0; transform: scale(0.5); transition: 180ms cubic-bezier(0.2, 0.9, 0.3, 1.4); }
 .l-pick:has(input:checked) .l-tick { opacity: 1; transform: none; }
 .l-row { display: grid; grid-auto-flow: column; grid-auto-columns: 150px; gap: 12px; overflow-x: auto; padding: 6px; margin: -6px; scroll-snap-type: x proximity; scrollbar-width: thin; }
 .l-row > * { scroll-snap-align: start; scroll-margin-left: 6px; }
@@ -130,43 +126,63 @@ textarea.l-input { min-height: 108px; resize: vertical; }
 /* ------------------------------------------------ phone bar and pages --- */
 .l-page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 14px 16px 28px; }
 @media (width >= 48rem) { .l-page { padding: 36px 40px 56px; } }
-.l-tabs { position: fixed; inset: auto 0 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; background: color-mix(in oklab, var(--rx-surface-raised) 94%, transparent); backdrop-filter: blur(12px); border-top: 1px solid var(--l-line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
-.l-tabs a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; border-radius: 12px; color: var(--l-soft); font-size: 11.5px; line-height: 1.25; font-weight: 500; text-align: center; }
-.l-tabs a[aria-current="page"] { color: var(--l-blue); }
-.l-tabs a.make span.dot { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: var(--l-blue); color: var(--l-on); }
+.l-tabs { position: fixed; inset: auto 10px calc(8px + env(safe-area-inset-bottom)); z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; background: color-mix(in oklab, var(--l-window) 88%, transparent); backdrop-filter: blur(24px) saturate(1.7); border: 1px solid var(--l-edge); border-radius: 26px; box-shadow: var(--rx-shadow-lg); padding: 5px; }
+.l-tabs a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; border-radius: 20px; color: var(--l-soft); font-size: 11.5px; line-height: 1.25; font-weight: 500; text-align: center; }
+.l-tabs a[aria-current="page"]:not(.make) { color: var(--l-blue); background: linear-gradient(120deg, rgb(70 110 255 / 0.17), rgb(150 84 232 / 0.14)); font-weight: 600; }
+.l-tabs a.make span.dot { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 19px; background: var(--l-blue); color: var(--l-on); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), var(--l-glow); }
 .l-tabs em { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 18px; padding: 0 5px; border-radius: 99px; background: var(--l-blue); color: var(--l-on); font-style: normal; font-size: 11px; line-height: 18px; }
 @media (width >= 64rem) { .l-tabs { display: none; } }
-@media (width < 64rem) { .lami:has(.l-tabs) ~ footer { padding-bottom: calc(92px + env(safe-area-inset-bottom)); } }
-.lami ~ footer { background: var(--rx-surface-sunk); }
+@media (width < 64rem) { .lami:has(.l-tabs) ~ footer { padding-bottom: calc(104px + env(safe-area-inset-bottom)); } }
 
 /* one button that stays in reach on phones, always fully above the bar */
-.l-dock { position: sticky; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 20; margin: 0 -16px; padding: 18px 16px 12px; background: linear-gradient(to top, var(--rx-surface) calc(100% - 22px), transparent); }
+.l-dock { position: sticky; bottom: calc(74px + env(safe-area-inset-bottom)); z-index: 20; margin: 0 -16px; padding: 18px 16px 10px; }
+/* What slides under the button melts away instead of stopping at a hard edge. */
+.l-dock::before { content: ""; position: absolute; z-index: -1; inset: -6px 0 -90px; pointer-events: none; backdrop-filter: blur(14px); background: color-mix(in oklab, var(--rx-surface) 74%, transparent); mask-image: linear-gradient(to top, transparent, #000 86px, #000 calc(100% - 30px), transparent); }
 /* On a phone the main button always stands on the bottom menu, also under a tall picture. */
 @media (width < 64rem) {
   .l-dock:not(.bare) { position: fixed; left: 0; right: 0; margin: 0; }
-  .lami:has(.l-dock:not(.bare)) { padding-bottom: 84px; }
+  .lami:has(.l-dock:not(.bare)) { padding-bottom: 92px; }
 }
 .l-dock.bare { bottom: 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
-@media (width >= 64rem) { .l-dock, .l-dock.bare { position: static; max-width: 420px; margin: 0; padding: 0; background: none; } }
+@media (width >= 64rem) { .l-dock, .l-dock.bare { position: static; max-width: 420px; margin: 0; padding: 0; } .l-dock::before { display: none; } }
 
 /* ------------------------------------------------------- Home's top card --- */
-.l-hero { position: relative; overflow: hidden; border-radius: 20px; color: #fff; background: radial-gradient(120% 140% at 88% -10%, #6ea4ff 0%, transparent 46%), radial-gradient(90% 120% at 0% 110%, #1638a8 0%, transparent 60%), #1d4fbe; }
-.l-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(#ffffff2e 1px, transparent 1.3px); background-size: 22px 22px; mask-image: linear-gradient(110deg, transparent 45%, #000); }
+.l-hero {
+  position: relative; overflow: hidden; isolation: isolate; border-radius: 32px; color: #fff; border: 1px solid rgb(255 255 255 / 0.28); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 36px 70px -34px rgb(74 52 200 / 0.85);
+  background: linear-gradient(112deg, #2049dd 0%, #4638d2 40%, #8238c8 72%, #b8408f 100%);
+}
+/* Clouds of light drift inside the card. */
+.l-hero::before { content: ""; position: absolute; inset: -40%; pointer-events: none; animation: l-clouds 26s ease-in-out infinite alternate;
+  background: radial-gradient(26% 34% at 34% 30%, rgb(96 158 255 / 0.62), transparent 72%), radial-gradient(24% 32% at 72% 30%, rgb(214 120 255 / 0.5), transparent 72%), radial-gradient(24% 24% at 60% 78%, rgb(255 158 140 / 0.58), transparent 72%), radial-gradient(18% 22% at 46% 74%, rgb(72 196 255 / 0.4), transparent 72%); }
+@keyframes l-clouds { from { transform: translate3d(-4%, -3%, 0) rotate(-4deg); } to { transform: translate3d(6%, 5%, 0) rotate(8deg) scale(1.1); } }
+.l-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.8; background-image: radial-gradient(1.3px 1.3px at 24px 30px, #fff, transparent), radial-gradient(1px 1px at 96px 74px, #ffffffb3, transparent), radial-gradient(1.6px 1.6px at 158px 22px, #ffffffd9, transparent), radial-gradient(1px 1px at 190px 118px, #fff, transparent), radial-gradient(1.2px 1.2px at 60px 132px, #ffffff99, transparent); background-size: 220px 160px; mask-image: linear-gradient(104deg, transparent 38%, #000 92%); animation: l-twinkle 6s ease-in-out infinite alternate; }
+@keyframes l-twinkle { from { opacity: 0.35; } to { opacity: 0.9; } }
+.l-hero.page { border: 0; border-radius: 0; box-shadow: none; mask-image: linear-gradient(#000 calc(100% - 110px), transparent); }
 .l-hero > * { position: relative; z-index: 1; }
-.l-ask { display: flex; align-items: center; gap: 8px; border-radius: 999px; background: #fff; color: #14213d; padding: 5px 5px 5px 18px; box-shadow: 0 10px 30px #0b1f5a40; }
-.l-ask input { flex: 1; min-width: 0; min-height: 42px; background: none; font-size: 16px; outline: none; }
-.l-ask input::placeholder { color: #5c6885; }
-.l-ask button { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 99px; background: #1d4fbe; color: #fff; }
-.l-ask:focus-within { outline: 3px solid #ffffffb3; outline-offset: 2px; }
-.l-quick { border: 1px solid #ffffff59; background: #ffffff1f; color: #fff; border-radius: 999px; min-height: 40px; padding: 7px 14px; font-size: 14px; font-weight: 500; line-height: 1.3; transition: background 140ms; }
-.l-quick:hover { background: #ffffff3d; }
+/* Lami stands in a slow ring of light. */
+.l-orb { position: relative; isolation: isolate; display: grid; flex: none; place-items: center; border-radius: 50%; box-shadow: 0 0 0 11px rgb(255 255 255 / 0.14), 0 0 44px 8px rgb(255 255 255 / 0.3), 0 18px 34px -8px rgb(20 12 90 / 0.6); }
+.l-orb::before { content: ""; position: absolute; z-index: -1; inset: -5px; border-radius: 50%; background: conic-gradient(#7cc4ff, #b79bff, #ff9fc8, #ffd39a, #7cc4ff); animation: l-turn 9s linear infinite; }
+.l-orb::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 50%; background: #fff; }
+@keyframes l-turn { to { transform: rotate(1turn); } }
+.l-stat { border: 1px solid rgb(255 255 255 / 0.24); border-radius: 20px; background: rgb(28 12 92 / 0.34); padding: 10px 14px; }
+.l-since { background: rgb(28 12 92 / 0.34); }
+.l-ask { display: flex; align-items: center; gap: 8px; border-radius: 999px; background: rgb(255 255 255 / 0.94); color: #131d45; padding: 6px 6px 6px 20px; box-shadow: 0 18px 44px -16px rgb(14 8 80 / 0.7); transition: background 180ms, box-shadow 220ms; }
+.l-ask input { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; }
+.l-ask input::placeholder { color: #55608a; }
+.l-ask button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 99px; background: linear-gradient(115deg, #2b62ee, #5548e2 52%, #9446d8); color: #fff; }
+.l-ask:focus-within { background: #fff; box-shadow: 0 0 0 5px rgb(255 255 255 / 0.32), 0 22px 54px -14px rgb(14 8 80 / 0.8); }
+.l-quicks { display: flex; flex-wrap: wrap; gap: 8px; }
+/* On a phone the ideas are one row you can push sideways, so the things that need you stay in sight. */
+@media (width < 40rem) { .l-quicks { flex-wrap: nowrap; overflow-x: auto; margin-inline: -20px; padding-inline: 20px; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 34px), transparent); } .l-quicks > * { flex: none; } }
+.l-quick { border: 1px solid #ffffff4d; background: rgb(28 12 92 / 0.26); color: #fff; border-radius: 999px; min-height: 40px; padding: 7px 14px; font-size: 14px; font-weight: 500; line-height: 1.3; transition: background 140ms; }
+.l-quick:hover { background: rgb(28 12 92 / 0.48); }
 
 /* ------------------------------------------------------- chat pictures --- */
 .l-chat { display: flex; flex-direction: column; gap: 6px; }
 .l-msg { max-width: 82%; width: fit-content; padding: 9px 13px; border-radius: 16px; overflow-wrap: anywhere; white-space: pre-wrap; font-size: 15px; line-height: 1.45; animation: l-in 260ms ease-out both; }
 .lami[lang="si"] .l-msg { line-height: 1.6; }
 .l-msg.in { align-self: flex-start; background: var(--in, var(--rx-surface-sunk)); color: var(--in-ink, var(--rx-ink)); border-bottom-left-radius: 5px; }
-.l-msg.out { align-self: flex-end; background: var(--out, var(--rx-brand)); color: var(--out-ink, var(--rx-on-brand)); border-bottom-right-radius: 5px; }
+.l-msg.out { align-self: flex-end; background: var(--out, var(--l-grad)); color: var(--out-ink, var(--rx-on-brand)); border-bottom-right-radius: 5px; }
 .l-msg small { display: block; margin-top: 3px; font-size: 11.5px; opacity: 0.82; }
 .l-noteline { align-self: center; border-radius: 99px; background: var(--rx-success-soft); color: var(--rx-success); padding: 5px 14px; font-size: 13px; font-weight: 500; }
 .l-skin { background: var(--wall); }

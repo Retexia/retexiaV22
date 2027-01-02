@@ -312,6 +312,9 @@ const annStory = async () => {
   await go(p, "/posts"); await look(p, "phone-24-posts"); await go(d, "/posts"); await look(d, "desk-24-posts"); await go(d, "/"); await look(d, "desk-25-home");
 
   // settings and Sinhala, with very long names
+  const lines = (sel) => p.locator(sel).first().evaluate(async (e) => { e.focus(); await new Promise((r) => setTimeout(r, 400)); const out = []; for (let x = e, i = 0; x && i < 6; x = x.parentElement, i++) { const c = getComputedStyle(x); if (c.outlineStyle !== "none" && parseFloat(c.outlineWidth) > 0) out.push(`outline ${x.tagName}`); if (/0px 0px 0px [1-9]/.test(c.boxShadow)) out.push(`glow ${x.tagName}`); } return out.join(", "); });
+  const around = []; for (const [page, sel, want] of [["/", ".l-ask input", "glow FORM"], ["/ask", ".l-bar textarea", "glow FORM"], ["/customers", "main input[name=q]", "glow INPUT"], ["/settings", "main input.l-input", "glow INPUT"], ["/settings", "main textarea", "glow TEXTAREA"]]) { await go(p, page); const got = await lines(sel); if (got !== want) around.push(`${page} ${sel}: ${got || "nothing"}`); }
+  check("a box you press gets one soft light, never two borders", !around.length, around.join(" | "));
   await go(p, "/settings"); await p.getByLabel("Your own rules").fill("Never use red."); await p.locator("fieldset", { hasText: "Posts in" }).last().locator(".l-chip", { hasText: "English" }).click(); await p.getByText("Dark luxury").click(); await p.locator("label.l-chip", { hasText: "සිංහල" }).click(); await look(p, "phone-26-settings");
   await press(p, "Save changes"); await p.getByText("සේව් වුණා").first().waitFor();
   const [s] = await sql("select style, rules, ui_language, post_language from public.lami_shops where owner_id = $1", [ann.id]);

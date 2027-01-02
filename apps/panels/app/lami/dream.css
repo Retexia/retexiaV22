@@ -1,0 +1,198 @@
+/* Lami's sky: a slow dawn behind everything, and glass on top of it.
+   Everything here starts at html:has(.lami) or .lami, so the other products keep their own look.
+   The glass is made by changing Retexia's colour variables, so every shared card, menu and window follows. */
+
+/* ------------------------------------------------------------ colours --- */
+html:has(.lami) {
+  --rx-surface: #f3f5ff;
+  --rx-surface-raised: rgb(255 255 255 / 0.66);
+  --rx-surface-sunk: rgb(92 112 228 / 0.09);
+  --rx-line: rgb(70 88 190 / 0.15);
+  --rx-line-strong: #7985b7;
+  --rx-ink: #131d45;
+  --rx-ink-muted: #3d4870;
+  --rx-brand: #2747c2;
+  --rx-brand-hover: #1f3a9f;
+  --rx-brand-soft: rgb(84 110 255 / 0.13);
+  --rx-brand-halo: rgb(84 110 255 / 0.2);
+  --rx-on-brand: #ffffff;
+  --rx-link: #2747c2;
+  --rx-success: #0f6236;
+  --rx-success-soft: rgb(38 190 120 / 0.19);
+  --rx-warning: #744800;
+  --rx-warning-soft: rgb(255 186 56 / 0.3);
+  --rx-danger: #a81b2b;
+  --rx-danger-soft: rgb(255 86 100 / 0.16);
+  --rx-shadow-sm: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 1px 2px rgb(38 46 130 / 0.05), 0 16px 36px -18px rgb(62 70 190 / 0.34);
+  --rx-shadow-lg: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 44px 90px -26px rgb(54 56 176 / 0.46), 0 10px 24px -10px rgb(38 46 130 / 0.2);
+  --rx-focus-ring: 0 0 #0000;
+  --rx-radius-sm: 8px;
+  --rx-radius-md: 14px;
+  --rx-radius-lg: 24px;
+
+  --l-grad: linear-gradient(115deg, #2b62ee 0%, #5548e2 52%, #9446d8 100%);
+  --l-glow: 0 12px 28px -10px rgb(86 74 226 / 0.62);
+  --l-chart-1: #c2417f;
+  --l-chart-2: #2c50d3;
+  --l-edge: rgb(255 255 255 / 0.8);
+  --l-glass: rgb(255 255 255 / 0.5);
+  --l-solid: rgb(250 251 255 / 0.97);
+  --l-window: rgb(250 251 255 / 0.84);
+  --l-field: rgb(255 255 255 / 0.62);
+  --l-field-on: rgb(255 255 255 / 0.94);
+  --l-field-line: rgb(74 92 186 / 0.3);
+  --l-ring: rgb(92 98 255 / 0.2);
+  --l-sky-base: linear-gradient(180deg, #dfe8ff 0%, #ebe9ff 46%, #fdeef3 100%);
+  --l-sky-1:
+    radial-gradient(38% 42% at 20% 22%, rgb(122 170 255 / 0.72), transparent 72%),
+    radial-gradient(34% 40% at 78% 20%, rgb(190 160 255 / 0.66), transparent 72%),
+    radial-gradient(40% 36% at 74% 80%, rgb(255 178 206 / 0.62), transparent 72%);
+  --l-sky-2:
+    radial-gradient(34% 34% at 26% 78%, rgb(140 226 236 / 0.55), transparent 72%),
+    radial-gradient(30% 30% at 58% 48%, rgb(255 222 190 / 0.5), transparent 74%),
+    radial-gradient(26% 30% at 92% 56%, rgb(150 176 255 / 0.5), transparent 74%);
+}
+html.dark:has(.lami) {
+  --rx-surface: #0a0e26;
+  --rx-surface-raised: rgb(158 176 255 / 0.1);
+  --rx-surface-sunk: rgb(4 6 26 / 0.36);
+  --rx-line: rgb(170 186 255 / 0.15);
+  --rx-line-strong: #8390c6;
+  --rx-ink: #f0f3ff;
+  --rx-ink-muted: #b9c2e6;
+  --rx-brand: #bccbff;
+  --rx-brand-hover: #d8e1ff;
+  --rx-brand-soft: rgb(126 150 255 / 0.19);
+  --rx-brand-halo: rgb(126 150 255 / 0.26);
+  --rx-on-brand: #0b1030;
+  --rx-link: #bccbff;
+  --rx-success: #7be6ab;
+  --rx-success-soft: rgb(52 200 130 / 0.18);
+  --rx-warning: #ffd479;
+  --rx-warning-soft: rgb(255 184 60 / 0.17);
+  --rx-danger: #ffb4b4;
+  --rx-danger-soft: rgb(255 90 110 / 0.18);
+  --rx-shadow-sm: inset 0 1px 0 rgb(200 212 255 / 0.13), 0 18px 40px -20px rgb(0 0 12 / 0.75);
+  --rx-shadow-lg: inset 0 1px 0 rgb(200 212 255 / 0.18), 0 44px 90px -24px rgb(0 0 12 / 0.9);
+
+  --l-grad: linear-gradient(115deg, #8fb6ff 0%, #b3a8ff 52%, #e2a6f4 100%);
+  --l-glow: 0 12px 34px -10px rgb(150 140 255 / 0.55);
+  --l-chart-1: #f59ac0;
+  --l-chart-2: #5f86ff;
+  --l-edge: rgb(190 204 255 / 0.19);
+  --l-glass: rgb(20 26 66 / 0.5);
+  --l-solid: rgb(22 28 64 / 0.98);
+  --l-window: rgb(20 26 62 / 0.86);
+  --l-field: rgb(6 9 34 / 0.42);
+  --l-field-on: rgb(6 9 34 / 0.68);
+  --l-field-line: rgb(168 184 255 / 0.3);
+  --l-ring: rgb(150 160 255 / 0.26);
+  --l-sky-base: linear-gradient(180deg, #0a0d26 0%, #10123a 52%, #1b1238 100%);
+  --l-sky-1:
+    radial-gradient(40% 44% at 18% 20%, rgb(54 92 230 / 0.5), transparent 72%),
+    radial-gradient(36% 42% at 80% 18%, rgb(122 66 220 / 0.46), transparent 72%),
+    radial-gradient(40% 36% at 74% 84%, rgb(196 62 140 / 0.34), transparent 72%);
+  --l-sky-2:
+    radial-gradient(34% 34% at 24% 80%, rgb(20 150 170 / 0.32), transparent 72%),
+    radial-gradient(28% 30% at 56% 50%, rgb(70 70 210 / 0.34), transparent 74%),
+    radial-gradient(24% 30% at 94% 58%, rgb(40 110 230 / 0.32), transparent 74%);
+}
+
+/* ------------------------------------------------------------ the sky --- */
+html:has(.lami) { background: var(--l-sky-base) fixed var(--rx-surface); }
+html:has(.lami) body { background: none; }
+/* Two big soft layers move slowly against each other. On phones the sky stands still: the glass bars would have to blur it again all day, and that costs battery. */
+html:has(.lami) body::before, html:has(.lami) body::after { content: ""; position: fixed; z-index: -1; inset: -22vmax; pointer-events: none; }
+html:has(.lami) body::before { background: var(--l-sky-1); animation: l-drift-1 46s ease-in-out infinite alternate; }
+html:has(.lami) body::after { background: var(--l-sky-2); animation: l-drift-2 38s ease-in-out infinite alternate; }
+@keyframes l-drift-1 { from { transform: translate3d(-3%, -2%, 0) rotate(-3deg); } to { transform: translate3d(5%, 4%, 0) rotate(5deg) scale(1.08); } }
+@keyframes l-drift-2 { from { transform: translate3d(4%, 3%, 0) scale(1.06); } to { transform: translate3d(-5%, -4%, 0) rotate(-6deg); } }
+.lami { position: relative; background: none; }
+/* Night has a few quiet stars. */
+.dark .lami::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.55;
+  background-image: radial-gradient(1.2px 1.2px at 30px 40px, #fff, transparent), radial-gradient(1px 1px at 130px 90px, #cfd8ff, transparent), radial-gradient(1.4px 1.4px at 210px 170px, #fff, transparent), radial-gradient(1px 1px at 80px 210px, #e9d8ff, transparent), radial-gradient(1px 1px at 260px 30px, #cfd8ff, transparent);
+  background-size: 290px 250px; mask-image: linear-gradient(#000, transparent 70%);
+}
+html:has(.lami) ::selection { background-color: #c9d3ff; color: #131d45; }
+html:has(.lami) body > footer { background: none; border-color: var(--rx-line); }
+
+/* ------------------------------------------------------ cards of glass --- */
+.lami .bg-surface-raised.border-line:not(:hover), .l-card, .l-bubble, .l-pick { border-color: var(--l-edge); }
+.lami .bg-surface-raised.shadow-soft:not(button, a) { background-image: linear-gradient(140deg, rgb(255 255 255 / 0.34), transparent 46%); }
+.dark .lami .bg-surface-raised.shadow-soft:not(button, a) { background-image: linear-gradient(140deg, rgb(190 204 255 / 0.09), transparent 46%); }
+.lami .bg-surface { background-color: rgb(255 255 255 / 0.4); }
+.dark .lami .bg-surface { background-color: rgb(8 11 38 / 0.34); }
+/* A card you can press lifts towards you. */
+.lami .group > .shadow-soft { transition: transform 220ms cubic-bezier(0.2, 0.8, 0.3, 1), box-shadow 220ms, border-color 160ms; }
+@media (hover: hover) { .lami .group:hover > .shadow-soft { transform: translateY(-3px); box-shadow: var(--rx-shadow-lg); border-color: color-mix(in oklab, var(--rx-brand) 42%, transparent); } }
+
+/* Windows, menus and messages sit on top of other words, so their glass is thicker. */
+.lami dialog { background: var(--l-window); border-color: var(--l-edge); backdrop-filter: blur(30px) saturate(1.5); }
+.lami dialog::backdrop { background: rgb(58 62 150 / 0.28); backdrop-filter: blur(7px); }
+.dark .lami dialog::backdrop { background: rgb(2 3 18 / 0.58); }
+.lami [role="menu"], .lami .recharts-default-tooltip { background: var(--l-solid) !important; border-color: var(--l-edge) !important; box-shadow: var(--rx-shadow-lg); }
+html:has(.lami) [data-sonner-toast] { background: var(--l-solid); border-color: var(--l-edge); }
+.lami option { background: #fff; color: #131d45; }
+.dark .lami option { background: #161c42; color: #f0f3ff; }
+
+/* ----------------------------------------------------- colour and light --- */
+.lami .bg-brand, .l-main, .l-you, .l-chip:has(input:checked), .l-pick .l-tick, .l-tabs a.make span.dot, .l-tabs em { background-image: var(--l-grad); }
+.lami :is(button, a).bg-brand, .l-main { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.34), var(--l-glow); transition: transform 180ms cubic-bezier(0.2, 0.8, 0.3, 1), box-shadow 180ms, filter 180ms; }
+@media (hover: hover) { .lami :is(button, a).bg-brand:hover:not(:disabled), .l-main:hover:not(:disabled) { filter: brightness(1.07) saturate(1.08); transform: translateY(-1px); } }
+.lami :is(button, a).bg-brand:active, .l-main:active { transform: scale(0.98); }
+/* A button that waits is pale but solid, so nothing behind it shines through. */
+.lami button.bg-brand:disabled, .l-main:disabled { opacity: 1; background-image: linear-gradient(115deg, #b9c9fb, #c2bcf5 52%, #d6bdf0); color: #39437a; box-shadow: none; }
+.dark .lami button.bg-brand:disabled, .dark .l-main:disabled { background-image: linear-gradient(115deg, #35447f, #403a80 52%, #54397a); color: #c5cdf0; }
+.lami main h1.type-h1 { width: fit-content; padding-block: 0.08em; background: linear-gradient(100deg, var(--rx-ink) 20%, #5b3fd0 110%); background-clip: text; -webkit-background-clip: text; color: transparent; }
+.dark .lami main h1.type-h1 { background-image: linear-gradient(100deg, #fff 20%, #c3b2ff 110%); }
+.lami :is(input[type="range"], input[type="checkbox"], input[type="radio"]) { accent-color: var(--rx-brand); }
+
+/* ------------------------------------------- one soft light around a box --- */
+/* Keyboard focus on buttons and links: one clear line. */
+.lami :is(button, a, summary, [tabindex], [role="log"]):focus-visible,
+.lami label:has(input:is([type="radio"], [type="checkbox"], [type="file"], [type="color"]):focus-visible) { outline: 2.5px solid var(--rx-brand); outline-offset: 3px; }
+.l-hero :is(button, a):focus-visible { outline-color: #fff; }
+/* Every box you write in: a glass field. Press it and the field itself lights up, nothing is drawn around it twice. */
+.lami :is(input:not([type="radio"], [type="checkbox"], [type="range"], [type="color"], [type="file"]), textarea, select) {
+  border: 1px solid var(--l-field-line); border-radius: 14px; background-color: var(--l-field); outline: none;
+  box-shadow: inset 0 1px 3px rgb(40 50 140 / 0.07); transition: border-color 180ms, background-color 180ms, box-shadow 220ms;
+}
+@media (hover: hover) { .lami :is(input:not([type="radio"], [type="checkbox"], [type="range"], [type="color"], [type="file"]), textarea, select):hover:not(:focus, :disabled) { border-color: color-mix(in oklab, var(--rx-brand) 55%, transparent); } }
+.lami :is(input:not([type="radio"], [type="checkbox"], [type="range"], [type="color"], [type="file"]), textarea, select):focus {
+  border-color: var(--rx-brand); background-color: var(--l-field-on); outline: none;
+  box-shadow: 0 0 0 4px var(--l-ring), 0 12px 30px -14px rgb(86 74 226 / 0.5);
+}
+.lami :is(input, textarea, select)[aria-invalid="true"] { border-color: var(--rx-danger); }
+/* A box with its own button (ask, chat): the whole bar lights up and the field inside stays quiet. */
+.lami .l-bar { border: 1px solid var(--l-field-line); border-radius: 26px; background: var(--l-window); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--rx-shadow-sm); transition: border-color 180ms, box-shadow 220ms; }
+.lami .l-bar:focus-within { border-color: var(--rx-brand); box-shadow: 0 0 0 4px var(--l-ring), 0 18px 44px -18px rgb(86 74 226 / 0.6); }
+.lami :is(.l-bar, .l-ask) :is(input, textarea):is(*, :hover, :focus) { border: 0; border-radius: 0; background: none; box-shadow: none; }
+/* The practice chat is a picture of a real phone: always light. */
+.lami .l-phone input { border-color: transparent; border-radius: 999px; background-color: #f0f2f5; color: #101b20; }
+.lami .l-phone input:focus { border-color: #2747c2; background-color: #fff; }
+
+/* ------------------------------------------------------- the glass frame --- */
+.l-shell > div { background: none; }
+.l-shell > div > aside { z-index: 31; top: 12px; height: calc(100dvh - 24px); margin: 12px 0 12px 12px; overflow: hidden; border: 1px solid var(--l-edge); border-radius: 28px; background: var(--l-glass); backdrop-filter: blur(26px) saturate(1.6); box-shadow: var(--rx-shadow-sm); }
+.l-shell > div > aside nav { scrollbar-width: none; mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 26px), transparent); padding-top: 10px; }
+.l-shell :is(aside, dialog) nav a { border-radius: 14px; }
+.l-shell :is(aside, dialog) nav a:hover:not([aria-current]) { background: var(--l-glass); }
+.l-shell :is(aside, dialog) nav a[aria-current="page"] { background: linear-gradient(100deg, rgb(64 104 255 / 0.26), rgb(150 84 232 / 0.2)); box-shadow: inset 0 0 0 1px var(--l-edge), 0 10px 22px -14px rgb(86 74 226 / 0.8); font-weight: 600; }
+/* The choices on top of a page: one glass pill. */
+.l-shell main nav.border-b { width: fit-content; max-width: 100%; margin: 0; padding: 4px; gap: 2px; border: 1px solid var(--l-edge); border-radius: 999px; background: var(--l-glass); box-shadow: var(--rx-shadow-sm); scrollbar-width: none; }
+.l-shell main nav.border-b a { border: 0; border-radius: 999px; padding: 8px 14px; }
+.l-shell main nav.border-b a[aria-current] { background: var(--l-field-on); box-shadow: 0 6px 16px -8px rgb(86 74 226 / 0.55); }
+.dark .l-shell main nav.border-b a[aria-current] { background: rgb(150 168 255 / 0.24); }
+/* What scrolls up goes soft before it leaves. */
+.l-shell > div > div::before { content: ""; position: fixed; z-index: 29; inset: 0 0 auto; height: 46px; pointer-events: none; backdrop-filter: blur(12px); mask-image: linear-gradient(#000 45%, transparent); }
+.l-shell > div > div > header { top: 12px; height: 58px; margin: 12px 16px 0; border: 1px solid var(--l-edge); border-radius: 22px; background: var(--l-glass); backdrop-filter: blur(24px) saturate(1.6); box-shadow: var(--rx-shadow-sm); }
+@media (width < 48rem) { .l-shell > div > div > header { top: 8px; height: 54px; margin: 8px 10px 0; padding-inline: 10px; border-radius: 20px; } }
+.lami dialog.h-dvh { border: 0; border-radius: 0 28px 28px 0; background: var(--l-window); }
+
+@media (prefers-reduced-motion: reduce), (hover: none), (width < 64rem) { html:has(.lami) body::before, html:has(.lami) body::after { animation: none; } }
+/* People who asked their phone for less see-through get solid cards. */
+@media (prefers-reduced-transparency: reduce) {
+  html:has(.lami) { --rx-surface-raised: #ffffff; --l-glass: #ffffff; --l-window: #ffffff; --l-field: #ffffff; }
+  html.dark:has(.lami) { --rx-surface-raised: #1b2250; --l-glass: #161c42; --l-window: #161c42; --l-field: #0d1230; }
+}

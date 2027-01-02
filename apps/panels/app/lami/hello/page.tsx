@@ -30,10 +30,10 @@ export default async function Hello() {
   ];
   return (
     <main className="overflow-hidden">
-      <section className="l-hero !rounded-none">
+      <section className="l-hero page">
         <div className="mx-auto max-w-[1180px] px-5 md:px-10">
-          <div className="flex items-center justify-between py-5"><span className="flex items-center gap-2.5 text-[20px] font-semibold [font-family:var(--l-head)]"><span className="grid size-9 place-items-center rounded-full bg-white"><Face size={26} /></span>Lami <span className="text-[15px] font-normal text-white/85">{t("by Retexia", "Retexia වෙතින්")}</span></span><span className="[&_.l-link]:!text-white"><LangSwitch /></span></div>
-          <div className="grid items-center gap-14 pt-8 pb-16 lg:grid-cols-[1.15fr_1fr] lg:gap-10 lg:pt-12 lg:pb-24">
+          <div className="flex items-center justify-between py-5"><span className="flex items-center gap-2.5 text-[20px] font-semibold [font-family:var(--l-head)]"><span className="l-orb size-9"><Face size={26} /></span>Lami <span className="text-[15px] font-normal text-white/85">{t("by Retexia", "Retexia වෙතින්")}</span></span><span className="[&_.l-link]:!text-white"><LangSwitch /></span></div>
+          <div className="grid items-center gap-14 pt-8 pb-36 lg:grid-cols-[1.15fr_1fr] lg:gap-10 lg:pt-12 lg:pb-36">
             <div className="grid gap-6">
               <h1 className={cn("leading-[1.04] font-semibold", lang === "si" ? "text-[clamp(34px,7.4vw,60px)] !leading-[1.25]" : "text-[clamp(44px,10.5vw,82px)]")}>{t("Your social media, done by Lami.", "ඔයාගේ සෝෂල් මීඩියා, ලාමි බලාගන්නවා.")}</h1>
               <p className="max-w-[34ch] text-[clamp(18px,2.4vw,22px)] leading-relaxed text-white/95">{t("He makes the posts, answers the comments, replies on WhatsApp, Messenger and Instagram, and takes the orders. You just say yes.", "පෝස්ට් හදනවා, කමෙන්ට් වලට උත්තර දෙනවා, WhatsApp, Messenger, Instagram බලාගන්නවා, ඕඩර්ස් ගන්නවා. ඔයා හරි කිව්වම ඇති.")}</p>
@@ -45,7 +45,7 @@ export default async function Hello() {
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-[1180px] gap-20 px-5 py-20 md:px-10 lg:gap-28 lg:py-28">
+      <div className="mx-auto grid max-w-[1180px] gap-20 px-5 pt-6 pb-20 md:px-10 lg:gap-28 lg:pt-8 lg:pb-28">
         <section className="grid items-center gap-10 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
           <div className="grid gap-5"><Big>{t("Posts people stop for", "මිනිස්සු නවත්තන පෝස්ට්")}</Big><Text>{t("One phone photo is enough. Lami finds a funny idea, makes the picture, writes the Sinhala, then reads every word again before he shows you.", "ෆෝන් එකෙන් ගත්ත එක ෆොටෝ එකක් ඇති. ලාමි හිනා යන අදහසක් හොයලා, පින්තූරේ හදලා, සිංහල ලියලා, හැම වචනෙම ආයෙත් කියවලා තමයි ඔයාට පෙන්නන්නේ.")}</Text><Text>{t("One tap turns it into a short video.", "එක පාරක් එබුවම ඒක පොඩි වීඩියෝ එකක් වෙනවා.")}</Text><p className="type-body text-ink-muted">{t("This poster and this video were made by Lami.", "මේ පෝස්ටරයයි වීඩියෝ එකයි හැදුවේ ලාමි.")}</p></div>
           <div className="relative mx-auto grid w-full max-w-[560px] grid-cols-2 items-end gap-4">
@@ -84,12 +84,12 @@ export default async function Hello() {
         </section>
 
         <section className="grid gap-4 md:grid-cols-2">
-          <div className="grid content-start gap-5 rounded-[22px] bg-brand-soft p-7 md:p-9"><PartyPopper size={28} className="text-brand" aria-hidden /><h2 className="text-[26px] leading-tight font-semibold text-ink">{t("He knows Sri Lanka", "ලංකාව ගැන දන්නවා")}</h2><ul className="grid gap-2.5">{days.map((d) => <li key={d.day + d.en} className="flex items-baseline justify-between gap-4 text-[16.5px] text-ink"><span>{lang === "si" ? d.si : d.en}</span><span className="shrink-0 text-ink-muted">{shortDay(d.day, lang)}</span></li>)}</ul><p className="type-body text-ink-muted">{t("Your posts are ready before the day comes.", "දවස එන්න කලින් පෝස්ට් ලෑස්තියි.")}</p></div>
-          <div className="grid content-start gap-5 rounded-[22px] bg-surface-sunk p-7 md:p-9"><ShieldCheck size={28} className="text-success" aria-hidden /><h2 className="text-[26px] leading-tight font-semibold text-ink">{t("You stay the boss", "ලොක්කා ඔයා")}</h2><ul className="grid gap-3 text-[16.5px] leading-relaxed text-ink">{[t("Nothing is posted before you say yes, unless you switch on autopilot.", "ඔයා හරි කියනකන් මුකුත් පෝස්ට් වෙන්නේ නෑ. ඕන නම් විතරක් ඔටෝපයිලට් දාන්න."), t("He never invents prices, offers or reviews.", "මිල, ඕෆර්ස්, රිවීව්ස් තනියම හදන්නේ නෑ."), t("Hard questions and angry customers come to you.", "අමාරු ප්‍රශ්න, තරහ ගිය කස්ටමර්ස්ලා ඔයාට දෙනවා."), t("Only Meta's official way, so your page stays safe.", "Meta නිල ක්‍රමය විතරයි, ඒ නිසා පේජ් එක ආරක්ෂිතයි.")].map((x) => <li key={x} className="flex gap-3"><Hand size={18} aria-hidden className="mt-1 shrink-0 text-brand" />{x}</li>)}</ul></div>
+          <div className="grid content-start gap-5 rounded-[28px] border border-line bg-surface-raised p-7 shadow-soft md:p-9"><PartyPopper size={28} className="text-brand" aria-hidden /><h2 className="text-[26px] leading-tight font-semibold text-ink">{t("He knows Sri Lanka", "ලංකාව ගැන දන්නවා")}</h2><ul className="grid gap-2.5">{days.map((d) => <li key={d.day + d.en} className="flex items-baseline justify-between gap-4 text-[16.5px] text-ink"><span>{lang === "si" ? d.si : d.en}</span><span className="shrink-0 text-ink-muted">{shortDay(d.day, lang)}</span></li>)}</ul><p className="type-body text-ink-muted">{t("Your posts are ready before the day comes.", "දවස එන්න කලින් පෝස්ට් ලෑස්තියි.")}</p></div>
+          <div className="grid content-start gap-5 rounded-[28px] border border-line bg-surface-raised p-7 shadow-soft md:p-9"><ShieldCheck size={28} className="text-success" aria-hidden /><h2 className="text-[26px] leading-tight font-semibold text-ink">{t("You stay the boss", "ලොක්කා ඔයා")}</h2><ul className="grid gap-3 text-[16.5px] leading-relaxed text-ink">{[t("Nothing is posted before you say yes, unless you switch on autopilot.", "ඔයා හරි කියනකන් මුකුත් පෝස්ට් වෙන්නේ නෑ. ඕන නම් විතරක් ඔටෝපයිලට් දාන්න."), t("He never invents prices, offers or reviews.", "මිල, ඕෆර්ස්, රිවීව්ස් තනියම හදන්නේ නෑ."), t("Hard questions and angry customers come to you.", "අමාරු ප්‍රශ්න, තරහ ගිය කස්ටමර්ස්ලා ඔයාට දෙනවා."), t("Only Meta's official way, so your page stays safe.", "Meta නිල ක්‍රමය විතරයි, ඒ නිසා පේජ් එක ආරක්ෂිතයි.")].map((x) => <li key={x} className="flex gap-3"><Hand size={18} aria-hidden className="mt-1 shrink-0 text-brand" />{x}</li>)}</ul></div>
         </section>
       </div>
 
-      <section className="l-hero !rounded-none"><div className="mx-auto grid max-w-[1180px] justify-items-center gap-6 px-5 py-20 text-center"><span className="grid size-28 place-items-center rounded-full bg-white shadow-[0_16px_40px_#0b1f5a66]"><Face size={78} mood="happy" /></span><h2 className="max-w-[18ch] text-[clamp(32px,6vw,54px)] leading-tight font-semibold">{t("Ready when you are.", "ඔයා ලෑස්ති නම්, මමත් ලෑස්තියි.")}</h2>{start}</div></section>
+      <section className="px-4 md:px-8"><div className="l-hero mx-auto grid max-w-[1180px] justify-items-center gap-6 px-5 py-20 text-center"><span className="l-orb size-28"><Face size={78} mood="happy" /></span><h2 className="max-w-[18ch] text-[clamp(32px,6vw,54px)] leading-tight font-semibold">{t("Ready when you are.", "ඔයා ලෑස්ති නම්, මමත් ලෑස්තියි.")}</h2>{start}</div></section>
       <footer className="mx-auto grid max-w-[1180px] gap-3 px-5 py-8 text-[15px] text-ink-muted md:px-10">
         <p className="max-w-[76ch] leading-relaxed">{t("To make a post, Lami sends your product photo and the details you typed to the AI services that draw and write it (kie.ai and OpenAI). Other shops can't see your things.", "පෝස්ට් එකක් හදද්දී, ඔයාගේ බඩුවේ ෆොටෝ එකයි ඔයා ටයිප් කරපු විස්තරයි ඒක අඳින සහ ලියන AI සේවා වලට (kie.ai, OpenAI) යවනවා. ඔයාගේ දේවල් වෙන කඩවලට පේන්නේ නැහැ.")}</p>
         <p className="flex flex-wrap gap-x-5 gap-y-1">{([["/lami", t("About Lami", "ලාමි ගැන")], ["/privacy", t("Privacy", "පෞද්ගලිකත්වය")], ["/terms", t("Terms", "කොන්දේසි")], ["/data-deletion", t("Delete my data", "මගේ දත්ත මකන්න")], ["/contact", t("Contact", "අමතන්න")]] as const).map(([to, x]) => <a key={to} href={`${webUrl()}${to}`} className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-ink">{x}</a>)}</p>
@@ -100,7 +100,7 @@ export default async function Hello() {
 const Big = ({ children }: { children: ReactNode }) => <h2 className="max-w-[18ch] text-[clamp(30px,5.4vw,50px)] leading-[1.12] font-semibold text-ink">{children}</h2>;
 const Text = ({ children }: { children: ReactNode }) => <p className="max-w-[46ch] text-[18px] leading-relaxed text-ink-muted">{children}</p>;
 const Tile = ({ wide, icon, title, text, children }: { wide?: boolean; icon: ReactNode; title: string; text: string; children: ReactNode }) => (
-  <div className={cn("grid content-between gap-6 rounded-[22px] border border-line bg-surface-raised p-6 md:p-7", wide ? "md:col-span-3" : "md:col-span-2")}>
+  <div className={cn("grid content-between gap-6 rounded-[28px] border border-line bg-surface-raised p-6 shadow-soft md:p-7", wide ? "md:col-span-3" : "md:col-span-2")}>
     <div className="grid gap-2.5"><span className="text-brand [&_svg]:size-7" aria-hidden>{icon}</span><h3 className="text-[21px] font-semibold text-ink">{title}</h3><p className="text-[16.5px] leading-relaxed text-ink-muted">{text}</p></div>
     <div className="grid gap-2.5">{children}</div>
   </div>

@@ -25,7 +25,7 @@ export function AskBox({ quick }: { quick: string[] }) {
         <input value={text} maxLength={1500} disabled={Boolean(busy)} onChange={(e) => setText(e.target.value)} aria-label={t("Tell Lami anything", "ලාමිට ඕන දෙයක් කියන්න")} placeholder={busy ? t("Lami is thinking…", "ලාමි හිතනවා…") : t("Tell Lami anything…", "ලාමිට ඕන දෙයක් කියන්න…")} />
         <button disabled={Boolean(busy)} aria-label={t("Send", "යවන්න")}>{busy ? <LoaderCircle size={20} className="animate-spin" aria-hidden /> : <ArrowUp size={20} strokeWidth={2.4} aria-hidden />}</button>
       </form>
-      <div className="flex flex-wrap gap-2">{quick.map((q) => <button key={q} type="button" className="l-quick" disabled={Boolean(busy)} onClick={() => void send(q)}>{q}</button>)}</div>
+      <div className="l-quicks">{quick.map((q) => <button key={q} type="button" className="l-quick" disabled={Boolean(busy)} onClick={() => void send(q)}>{q}</button>)}</div>
     </div>
   );
 }

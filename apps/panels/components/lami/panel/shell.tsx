@@ -58,7 +58,7 @@ export function LamiShell({ children, shop, waiting, posts, email, webUrl }: { c
   const used = posts.limit ? Math.min(100, Math.round(((posts.limit - posts.left) / posts.limit) * 100)) : 0;
   const other = lang === "en" ? "si" : "en";
   return (
-    <>
+    <div className="l-shell">
       <PanelShell
         brand={<span className="flex items-center gap-2"><Face size={26} /><span className="font-display text-[20px] text-brand">Lami</span><span className="rounded-sm bg-brand-soft px-1.5 py-0.5 type-caption text-brand">Retexia</span></span>}
         groups={groups}
@@ -99,6 +99,6 @@ export function LamiShell({ children, shop, waiting, posts, email, webUrl }: { c
           </Link>
         ))}
       </nav>
-    </>
+    </div>
   );
 }
